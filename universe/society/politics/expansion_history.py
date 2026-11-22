@@ -14,7 +14,8 @@ which the code visits the systems. An action dated at or after the horizon is no
 
 The pending action of a system is rolled from its own generator (SystemHistory.next_action). The slots of its entity's
 profile decide between a new star, an enlargement and a new settlement; the time each takes is a Gaussian draw, divided
-by the tech factor, which grows with time for everybody.
+by the tech factor, which grows with time for everybody. An enlargement is of an ordinary settlement only. The portal
+base is not drawn: it steps up with the total size of its system (common/design/portal_base_size.md).
 
 A new star (settling.py). The settling system draws a candidate from the stars in reach, weighted by colour, by
 direction away from Sol and by distance. If the drawn star is already settled, the settling is dropped: the action is
@@ -40,6 +41,7 @@ from datetime import datetime, timedelta
 from enum import Enum
 import heapq
 import logging
+import math
 import random
 from typing import TYPE_CHECKING, Dict, List, Optional
 
@@ -56,7 +58,12 @@ logger = logging.getLogger(__name__)
 
 HORIZON = datetime(750, 1, 1)  # the history runs at least to here, or to the game date if that is later
 SOL_FOUNDED = datetime(518, 1, 1)
-CACHE_VERSION = 1  # bumped whenever the run changes what it makes, so an old cache is not read as the new history
+CACHE_VERSION = 2  # bumped whenever the run changes what it makes, so an old cache is not read as the new history
+
+
+def portal_base_size_for(total: int) -> int:
+    """The size of the portal base of a system whose settlements add up to `total` (see common/design/portal_base_size.md)."""
+    return 1 + int(2 * math.log10(total))
 
 
 class Action(Enum):
@@ -120,8 +127,10 @@ class SystemHistory:
         profile = self.entity.expansion_profile
         while True:
             tech_factor: float = self._time_tech_factor(self.cur_time, profile.tech_factor)
+            # One slot per ordinary settlement: the portal base is not enlarged by the draw (see the module docstring).
+            ordinary: int = len(self.settlements) - 1
             rolled: int = self.my_random.randint(
-                1, profile.slots_for_new_star + len(self.settlements) + profile.slots_for_new_settlement)
+                1, profile.slots_for_new_star + ordinary + profile.slots_for_new_settlement)
             if rolled <= profile.slots_for_new_star:
                 if self.size < profile.size_for_new_star:
                     continue
@@ -129,11 +138,8 @@ class SystemHistory:
                 return Pending(self._after(cost), Action.NEW_STAR)
             cost = self.my_random.gauss(self.UPGRADE_AVG, self.UPGRADE_SIG) / tech_factor
             when: datetime = self._after(cost)
-            if rolled <= profile.slots_for_new_star + len(self.settlements):
-                index: int = rolled - profile.slots_for_new_star - 1
-                if index == 0:  # the portal base gets enhanced rarely. Try again.
-                    index = self.my_random.randint(0, len(self.settlements) - 1)
-                return Pending(when, Action.ENLARGEMENT, index)
+            if rolled <= profile.slots_for_new_star + ordinary:
+                return Pending(when, Action.ENLARGEMENT, rolled - profile.slots_for_new_star)
             return Pending(when, Action.NEW_SETTLEMENT)
 
     def settlement_sizes_at(self, date: datetime) -> List[int]:
@@ -289,9 +295,20 @@ class ExpansionHistory:
         elif pending.action is Action.ENLARGEMENT:
             system.grow(pending.when)
             system.settlements[pending.index].append(pending.when)
+            self._grow_portal_base(system, pending.when)
         else:
             system.grow(pending.when)
             system.settlements.append([pending.when])
+            self._grow_portal_base(system, pending.when)
+
+    @staticmethod
+    def _grow_portal_base(system: SystemHistory, when: datetime) -> None:
+        """The portal base steps up each time the system's total size reaches a new portal_base_size_for value, at the
+        date of the step that reaches it (see common/design/portal_base_size.md)."""
+        base: List[datetime] = system.settlements[0]
+        while len(base) < portal_base_size_for(sum(len(dates) for dates in system.settlements)):
+            system.grow(when)
+            base.append(when)
 
     def log_results(self) -> None:
         """Logs the header, the dropped settlings, then the results (see results_text)."""

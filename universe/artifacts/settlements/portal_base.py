@@ -53,7 +53,7 @@ class PortalBase(Body, Settlement):
     def has_settlements(self) -> bool:
         return True
     kind = SettlementKind.PORTAL_BASE
-    TODO_FROM_SIZE = 2
+    TBD_FROM_SIZE = 2
     MOUTH_DEPTH = 48.0  # m, from the ring's centre to the mouth of the hangar, at the reference radius (100 m)
     BERTH_CLEARANCE = 200.0  # m, how far in front of the mouth the ship is put when the pilot leaves
     DOCK_MAX_SPEED = 1.0  # m/s relative to the base: the ship docks only below this, inside the docking place
@@ -92,7 +92,9 @@ class PortalBase(Body, Settlement):
             self.is_altered = True
 
     def _generate_name(self, rnd: random.Random) -> str:
-        return "Protecting-" + rnd.choice(self._stellar_system.political_entity.portal_base_names)
+        entity = self._stellar_system.political_entity
+        assert entity is not None, "Portal bases exist only in systems with a political entity"
+        return "Protecting-" + rnd.choice(entity.portal_base_names)
 
     def get_max_maintenance(self) -> float:
         return 0.9
@@ -140,7 +142,9 @@ class PortalBase(Body, Settlement):
 
     def place_details(self) -> list[str]:
         system = self._stellar_system
-        return [self.name, system.star.name, system.political_entity.name]
+        entity = system.political_entity
+        assert entity is not None, "Portal bases exist only in systems with a political entity"
+        return [system.star.name, entity.name]  # the screen has the name already
 
     @property
     def body(self) -> Body:
@@ -191,8 +195,8 @@ class PortalBase(Body, Settlement):
         return self.first_on_duty(KOMISAR)
 
     def place_after_leaving(self, ship: Ship) -> None:
-        """The ship is put in front of the hangar, at rest, facing the star with the base behind it (forward along -z, up
-        along +y)."""
+        """The ship is put in front of the hangar, at rest, facing the star with the base behind it
+        (forward along -z, up along +y)."""
         position = self.approach_position()
         ship.position.set_vector((position.x, position.y, position.z))
         ship.velocity.set_vector((0.0, 0.0, 0.0))
@@ -217,5 +221,6 @@ class PortalBase(Body, Settlement):
         return (
             f"### Portal base {self.name}\n"
             f"* Fixed over the star, {self.height / AU:.2f} AU along its pole\n"
+            f"* Size: {self.size}\n"
             f"* Crew: {len(self.staff)}"
         )

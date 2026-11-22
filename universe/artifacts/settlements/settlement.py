@@ -64,8 +64,8 @@ class Settlement(Updatable):
     roles: Dict[Role, int] = {COM_OFFICER: 1, DOCKMASTER: 1, COORDINATOR: 1}
     # The roles the pilot can call on in their office (the Offices of the settlement screen), in the order shown.
     offices: Tuple[Role, ...] = (COORDINATOR,)
-    # The size from which a kind's effects are not made yet: a visit then shows a TODO message (see prepare).
-    TODO_FROM_SIZE: int
+    # The size from which a kind's effects are not made yet: a visit then shows a message (see prepare).
+    TBD_FROM_SIZE: int
     # The kind of settlement: what the missions' terms are looked up by (see settlement_kind.py).
     kind: SettlementKind
     name: str  # each kind sets its own name
@@ -184,7 +184,8 @@ class Settlement(Updatable):
         raise NotImplementedError
 
     def place_details(self) -> list[str]:
-        """Three lines that name the settlement's place (the screen's details): what it is on, its star, its entity."""
+        """The lines that name the settlement's place, under its name on the screen: what it is on, its star, its entity.
+        Never its own name again: the screen shows it already."""
         raise NotImplementedError
 
     # region Staff
@@ -357,11 +358,11 @@ class Settlement(Updatable):
         ''' Prepare for visit. Also called when the Km2 with the settlement is built and when a save loads.'''
         if self.size >= 5:  # no effect of sizes from 5 on exists yet: this marks where one is to be made
             logger.error(f"Size {self.size} for {self.kind.value}")
-        if self.size >= self.TODO_FROM_SIZE:
+        if self.size >= self.TBD_FROM_SIZE:
             from common.messages import Message, show_message
             show_message(Message(
-                title='TODO',
-                text=f"{self.address()} is size {self.size}. Its effects from size {self.TODO_FROM_SIZE} on are not"
+                title='TBD',
+                text=f"{self.address()} is size {self.size}. Its effects from size {self.TBD_FROM_SIZE} on are not"
                      " made yet.",
             ))
         self.generate_staff()

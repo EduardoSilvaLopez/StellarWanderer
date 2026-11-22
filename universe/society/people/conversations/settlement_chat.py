@@ -248,9 +248,78 @@ class SettlementChat(Conversation):
             ] \
             if x is not None
         )
+        is_initial: bool = self.place.stellar_system.is_initial
+        if not is_initial:
+            if sym < 20:
+                return random.choice(self.unfriendly_rejections(soc))
+            if sym < 80:
+                if emp < 20:
+                    if soc < 20:
+                        return "Hello."
+                    if soc < 80:
+                        return "Hello, pilot. Nothing has killed you yet? <wicked smile>"
+                    return (
+                        f"{you}. We will see how much you last. Space is hard. I hope it's not me who has to retrieve"
+                        " your body."
+                    )
+                if emp < 80:
+                    if soc < 20:
+                        return "A pilot. Hi."
+                    if soc < 80:
+                        return f"Hello, {you}, I am {self_present}. How are you?"
+                    return (
+                        f"{you}. Welcome. How are things going? Remember to take care about your ship, ok?"
+                        " I don't want to have to retreive you from the wrack."
+                    )
+                if soc < 20:
+                    return f"Ah... yeah. Cool. Name's {first}. {role.capitalize()}. You ok?"
+                if soc < 80:
+                    return (
+                        f"Hello, {you}, I am {self_present}. How are you? How has space treated you lately?"
+                    )
+                return (
+                    f"Hello, {you}. How are you? How's life going? What have you been doing?"
+                    " Have you heard any news? Let us sit and chat. Do you want a coffee? I need a coffee!"
+                )
+            # High sym
+            if emp < 20:
+                if soc < 20:
+                    return "<Smirks, makes a salutation gesture>"
+                if soc < 80:
+                    return (
+                        f"The great {you}. How can I do for you, your Highness?"
+                    )
+                return (
+                    f"If it is not the great {you}! To what do we owe this visit?"
+                    " I thought you had already appeared crushed inside a wrack somewhere."
+                )
+            if emp < 80:
+                if soc < 20:
+                    return "You. Welcome. <warm, shy smile>"
+                if soc < 80:
+                    return (
+                        f"{you}. Hello, friend, I am {self_present}. Tell us everything, how are you doing?"
+                    )
+                return (
+                    f"Nice to meet you, {you}! I have heard good things about you. How are you doing?"
+                    f" Do you want a coffee? Something... stronger? I am {self_present}, by the way."
+                )
+            if soc < 20:
+                return "<Bright, wide smile and nod>"
+            if soc < 80:
+                return (
+                    f"{you}, hello there, friend! I heard good things about you. Do you need something, how can we"
+                    f" help you? Oh, I am {self_present}, by the way."
+                )
+            return (
+                f"Nice to meet you, {you}! How are you doing? I am {self_present}."
+                "\n\nI have heard about you. Good things! Do you want a coffee? Or maybe something... stronger?"
+                "Something to smoke?"
+                "\n\nHow is space treating you? Have you seen Kaiselin? Tell me!"
+            )
+
         is_noobie: bool = self.date_time < NOOBIE_UNTIL
         noobie_or_not: str = 'The noobie' if is_noobie else you  # always at the start of a sentence
-
         if emp < 20:
             if soc < 20:
                 if sym < 20:
@@ -275,8 +344,9 @@ class SettlementChat(Conversation):
                 elif sym < 80:
                     return (
                         f"Yeah, I know. {noobie_or_not}. We will see how much you last. Space is hard."
-                        " Paladin Xi wants to rush things, wants everybody on board. He has killed already some."
-                        " People like you."
+                        + (" Paladin Xi wants to rush things, wants everybody on board. He has killed already some."
+                           if is_initial else "")
+                        + " People like you."
                     )
                 else:
                     return (
@@ -311,7 +381,8 @@ class SettlementChat(Conversation):
                     )
                 elif sym < 80:
                     return (
-                        "So here we have you, Paladin Xi's last discovery. He wants everybody on space."
+                        f"So here we have you, Paladin Xi's last discovery."
+                        f"{' He wants everybody on space.' if is_initial else ''}"
                         " Take care. It is unforgiving. No beacon signal can save you if you are too far away,"
                         " drifting between planets. Noobies get killed."
                     )
@@ -346,7 +417,8 @@ class SettlementChat(Conversation):
                 else:
                     return (
                         f"Nice to meet you, {you}! Heard good things about you."
-                        f"\n\nHow is space treating you? Paladin Xi is not a bad guy, but he is ruthless. I see"
+                        f"\n\nHow is space treating you?"
+                        f"{' Paladin Xi is not a bad guy, but he is ruthless.' if is_initial else ''} I see"
                         f" the ships you people start with. Ugh."
                     )
             else:  # noqa: PLR5501 - High soc
@@ -358,7 +430,8 @@ class SettlementChat(Conversation):
                     )
                 elif sym < 80:
                     return (
-                        "So here we have you, Paladin Xi's last discovery! He wants everybody on space.\n\n"
+                        "So here we have you, Paladin Xi's last discovery!"
+                        " He wants everybody on space.\n\n"
                         " I get, we need the PGMs, and more valuable asteroids, but the belts are dangerous."
                         " People have been killed. No beacon signal can save you if you are too far away,"
                         f" drifting between planets. Be careful, {'noobie' if is_noobie else you}, ok?"
@@ -369,7 +442,7 @@ class SettlementChat(Conversation):
                         f"Nice to meet you, {you}! How are you doing?"
                         "\n\nI have heard about you. Good things! Do you want a coffee? Or maybe something... stronger?"
                         "\n\nHow is space treating you? Have you seen the portal?"
-                        " Making our Paladin Xi proud? Tell me!"
+                        f"{' Making our Paladin Xi proud?' if is_initial else ''} Tell me!"
                     )
 
     def talk_present_yourself_further_times(self) -> str:
@@ -823,7 +896,9 @@ class SettlementChat(Conversation):
         else:
             pieces.append(f"I work here as a {person.role.name} from {person.work_hours_text()}.")
         if person.education >= 70:
-            pieces.append(f"I got my diploma in {person.diploma_place()}.")
+            diploma: str = person.diploma_place()
+            pieces.append("I got my diploma there." if diploma == person.place_of_birth
+                          else f"I got my diploma in {diploma}.")
         elif person.education >= 20:
             pieces.append("I wanted to work, not study.")
         shift: Optional[int] = None if person.role.shifts == 1 and person.role.vacation == 0 \
@@ -851,6 +926,9 @@ class SettlementChat(Conversation):
         thing said, and a they always says it."""
         person = self.interlocutor
         said: str = self._pick_life(self._life_pieces(high, warm, self_description), fewest, most)
+        # "there" needs the birthplace said before it; the pieces are drawn at random, so it may not be.
+        if "I got my diploma there." in said and f"born in {person.place_of_birth}" not in said:
+            said = said.replace("I got my diploma there.", f"I got my diploma in {person.place_of_birth}.")
         mismatch: bool = person.pronoun is person.Pronoun.THEY \
             or (person.pronoun is person.Pronoun.SHE and person.physiology > 50) \
             or (person.pronoun is person.Pronoun.HE and person.physiology <= 50)
@@ -1588,7 +1666,7 @@ class SettlementChat(Conversation):
         current = gem.current_environment.galaxy.tidings.collect_for(today, self.place.stellar_system, self.place)
         if not current:
             if soc < 20:
-                return "No news."
+                return "Nothing to tell."
             if soc < 80:
                 return "Nothing new. Quiet days."
             return "I know nothing new... do you? Has something happened?"
@@ -1599,7 +1677,9 @@ class SettlementChat(Conversation):
         if soc < 20:
             return text
         if soc < 80:
-            return f"I have heard that {text.lower()}"
+            # Names keep their capitals; only the article that opens a tiding goes down ("A ship" -> "a ship").
+            lowered: str = "a " + text[2:] if text.startswith("A ") else text
+            return f"I have heard that {lowered}"
 
         does_like: bool = \
             (selected.happening == Happening.SETTLEMENT_FOUNDED and selected.scope == Scope.SYSTEM) \
@@ -1609,9 +1689,9 @@ class SettlementChat(Conversation):
             (selected.happening == Happening.SYSTEM_SETTLED and selected.scope == Scope.MANKIND) \
             or selected.happening == Happening.SHIP_LOST
         if does_like:
-            return f"Yes! Have you heard? {text.capitalize()} Wow!"
+            return f"Yes! Have you heard? {text} Wow!"
         elif does_dislike:
-            return f"Yes... {text.capitalize()} We must be careful."
+            return f"Yes... {text} We must be careful."
         else:
             return f"Yes, I heard that {text}"
 

@@ -9,21 +9,25 @@ The replay runs from the settlement's founding (not before STAFFING_START) to th
 date moves. When several things happen at the same instant, the departures come first (by hire order), then the
 enlargements, and the hires follow, role by role.
 
+A retirement or an arrest is told as a tiding of its settlement only (the source at the end of this module).
+
 The rota is made from the people present: in each role the newest `teams` members are the substitutes and the rest are
 cut into teams in order of hire, so any change reshuffles teams and shifts. That is intended.
 """
 
 from __future__ import annotations
 import heapq
-from datetime import datetime
-from typing import TYPE_CHECKING, Dict, List, Optional
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Dict, Iterator, List, Optional
 
+from universe.society.politics import tidings
 from universe.structure import seeds
 
 if TYPE_CHECKING:
     from universe.society.people.person import Person
     from universe.society.people.role import Role
     from universe.artifacts.settlements.settlement import Settlement
+    from universe.structure.stellar_system import StellarSystem
 
 STAFFING_START = datetime(620, 1, 1)  # an older settlement starts with the staff of its size at this date
 
@@ -40,6 +44,8 @@ class Staffing:
         self.teams: Dict[Role, int] = {}  # the teams of each role now, from the settlement's size
         self._present: Dict[Role, List[Person]] = {}
         self._gone: set[int] = set()  # indices of the people who have left
+        self.retirements: List[tuple[datetime, Person]] = []  # when each retirement was replayed, in order
+        self.arrests: List[tuple[datetime, Person]] = []  # the same for the departures by an arrest
         self._arranged: Dict[Role, List[Person]] = {}  # cache of arranged(), cleared at every change
         # (date, kind, order): order is the hire index of a departure, the position in the dates of an enlargement
         self._events: List[tuple[datetime, int, int]] = [
@@ -61,7 +67,7 @@ class Staffing:
             while self._events and self._events[0][0] == when:
                 _, kind, order = heapq.heappop(self._events)
                 if kind == _DEPARTURE:
-                    self._leave(order)
+                    self._leave(order, when)
                 else:
                     self.teams = self.settlement.teams_at_size(order + 1)
             self._fill(when)
@@ -74,11 +80,15 @@ class Staffing:
         """Schedules the departure of `person` at `when` (an arrest); the next `advance` to that date carries it out."""
         heapq.heappush(self._events, (when, _DEPARTURE, self.everyone.index(person)))
 
-    def _leave(self, index: int) -> None:
+    def _leave(self, index: int, when: datetime) -> None:
         if index not in self._gone:
             self._gone.add(index)
             person = self.everyone[index]
             self._present[person.role].remove(person)
+            if person.retirement_at <= when:
+                self.retirements.append((when, person))
+            else:
+                self.arrests.append((when, person))
 
     def _fill(self, when: datetime) -> None:
         """Hires, role by role, until every role has the members its teams ask for."""
@@ -114,3 +124,16 @@ class Staffing:
     def staff(self) -> List[Person]:
         """Everyone present, in the order of the roles and then of `arranged`."""
         return [person for role in self.teams for person in self.arranged(role)]
+
+
+@tidings.source
+def _retirements(system: StellarSystem, first: date, last: date) -> Iterator[tidings.Event]:
+    """Each retirement and arrest in a settlement of this system is a tiding of that settlement only."""
+    for settlement in system.settlements():
+        settlement.generate_staff()
+        for kind, departures in ((tidings.Happening.RETIREMENT, settlement.staffing.retirements),
+                                 (tidings.Happening.ARREST, settlement.staffing.arrests)):
+            for when, person in departures:
+                if first <= when.date() <= last:
+                    subject: str = f"{person.role.name} {person.name} {person.surname}"
+                    yield tidings.Event(when.date(), kind, system, subject=subject, settlement=settlement)

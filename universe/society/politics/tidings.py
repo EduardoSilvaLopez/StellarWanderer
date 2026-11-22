@@ -31,6 +31,7 @@ class Tiding:
     day: date
     scope: Scope
     text: str
+    settlement: Optional[Settlement] = None  # only for the settlement scope: the one it is told in
 
 
 class Happening(Enum):
@@ -42,6 +43,8 @@ class Happening(Enum):
     STORM_BORN = 'storm born'
     SHIP_LOST = 'ship lost'
     SHIP_RESCUED = 'ship rescued'
+    RETIREMENT = 'retirement'
+    ARREST = 'arrest'
 
 @dataclass(frozen=True)
 class Event:
@@ -51,6 +54,7 @@ class Event:
     system: Optional[StellarSystem] = None  # where it happened, when that is one system
     entity: Optional[PoliticalEntity] = None  # who did it
     subject: str = ''  # the name of whom or what it happened to
+    settlement: Optional[Settlement] = None  # where it happened, when that is one settlement
     facts: Mapping[str, Any] = field(default_factory=dict)  # whatever else the source knows
 
 
@@ -108,18 +112,24 @@ def _tiding_of(event: Event, system: StellarSystem) -> Optional[Tiding]:
         return None
     match event.happening:
         case Happening.SETTLEMENT_FOUNDED:
-            text = f"{event.subject.capitalize()} was founded."
+            text = f"{event.subject} was founded."
         case Happening.SETTLEMENT_ENLARGED:
-            text = f"{event.subject.capitalize()} was enlarged."
+            text = f"{event.subject} was enlarged."
         case Happening.WATER_EMERGENCY:
-            text = f"{event.subject.capitalize()} had a water emergency."
+            text = f"{event.subject} had a water emergency."
         case Happening.STORM_BORN:
             width = int(float(f"{2.0 * event.facts['radius'] / 1000:.1g}"))  # one digit: 4000 Km, not 4005 Km
-            text = f"A storm {width} Km wide broke out on {event.subject.capitalize()}."
+            text = f"A storm {width} Km wide broke out on {event.subject}."
         case Happening.SHIP_LOST:
             text = "A ship failed. We could not save the pilot."
         case Happening.SHIP_RESCUED:
             text = "A pilot used the beacon on time and could be rescued alive."
+        case Happening.RETIREMENT:
+            return Tiding(event.happening, event.day, Scope.SETTLEMENT, f"{event.subject} retired.",
+                          event.settlement)
+        case Happening.ARREST:
+            return Tiding(event.happening, event.day, Scope.SETTLEMENT, f"{event.subject} was arrested.",
+                          event.settlement)
         case _:
             return None
     return Tiding(event.happening, event.day, Scope.SYSTEM, text)
@@ -154,8 +164,11 @@ class Tidings:
                 each(system, first, last) for each in _SOURCES]:
             for event in events:
                 tiding = _tiding_of(event, system)
-                if tiding is not None and _is_current(tiding, today):
-                    result.append(tiding)
+                if tiding is None or not _is_current(tiding, today):
+                    continue
+                if tiding.scope is Scope.SETTLEMENT and tiding.settlement is not settlement:
+                    continue  # told only in its own settlement
+                result.append(tiding)
 
         self._cached_key = key
         self._cached = result
