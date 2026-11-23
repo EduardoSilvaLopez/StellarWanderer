@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Generator, Iterator, Optional
 
 if TYPE_CHECKING:
     from universe.society.people.person import Ethnicity
@@ -61,16 +61,31 @@ class BiggestPlaces:
 
     def at(self, entity: PoliticalEntity, date: datetime) -> Biggest:
         """The biggest places of `entity` as of the start of the year of `date`."""
-        key: tuple[str, int] = (entity.name, date.year)
-        if key not in self._lists:
-            self._lists[key] = self._rank(entity, datetime(date.year, 1, 1))
-        return self._lists[key]
+        for _ in self.warm_up(entity, date):
+            pass
+        return self._lists[(entity.name, date.year)]
 
-    def _rank(self, entity: PoliticalEntity, when: datetime) -> Biggest:
+    def warm_up(self, entity: PoliticalEntity, date: datetime) -> Iterator[None]:
+        """The work of `at` in steps, one system built each, for a caller that shares it out among its frames (the
+        first mask of a new game, while the pilot types). Once it ends, `at` has the list ready; stopping early loses
+        nothing, since each built system is kept."""
+        key: tuple[str, int] = (entity.name, date.year)
+        if key in self._lists:
+            return
+        steps = self._rank(entity, datetime(date.year, 1, 1))
+        try:
+            while True:
+                next(steps)
+                yield
+        except StopIteration as done:
+            self._lists[key] = done.value
+
+    def _rank(self, entity: PoliticalEntity, when: datetime) -> Generator[None, None, Biggest]:
         """Takes the systems from the biggest on, building one only if it can still enter the lists (a world is not
         bigger than its system, and a settlement not bigger than the biggest of its system); equal sizes are told apart
         by the seeds, so the lists do not depend on which systems were skipped. The names are the ones of the real
-        places, with the hand-given ones of the entity's oldest places (OldestPlaces)."""
+        places, with the hand-given ones of the entity's oldest places (OldestPlaces). A generator: each step is one
+        system built (see warm_up), and its result the lists."""
         named: Optional[OldestNames] = self._galaxy.oldest_places.names_of(entity)
         systems: list[tuple[SystemHistory, int]] = sorted(
             ((system, sum(system.settlement_sizes_at(when))) for system in self._galaxy.history.all_systems
@@ -94,6 +109,7 @@ class BiggestPlaces:
                 name, ethnicity = named.settlements.get(row.seed, (row.name, None)) if named else (row.name, None)
                 worlds[row.world_seed] = (worlds.get(row.world_seed, (0, '', ''))[0] + size, world, row.system)
                 settlements.append((size, row.seed, Place(name, world, row.system, size, ethnicity)))
+            yield
         top_worlds = sorted(((-size, seed, name, in_system) for seed, (size, name, in_system) in worlds.items()))
         top_settlements = sorted(settlements, key=lambda item: (-item[0], item[1]))
         return Biggest(

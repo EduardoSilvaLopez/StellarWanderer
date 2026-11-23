@@ -9,7 +9,7 @@ from typing import List, Optional, Tuple
 import pygame
 
 from universe.society.people.contact import Connection, Contact, distribute_sympathy, draw_contact, is_allowed
-from universe.society.people.contact import profile_fields
+from universe.society.people.contact import is_possible, profile_fields
 from universe.society.people.pilot_identity import PilotIdentity
 from .dialog import DialogResult
 from .dialog_fonts import body_font
@@ -17,7 +17,7 @@ from .form_controls import ChoiceField, draw_box
 from .message_dialog import ACCENT, ACCENT_DIM, BUTTON_FILL, BUTTON_FILL_HOVER, MessageDialog, TEXT_COLOR
 from common.messages import Message
 
-RANDOMIZE, ADD, FINISH = 0, 1, 2  # the buttons, left to right
+BACK, RANDOMIZE, ADD, FINISH = 0, 1, 2, 3  # the buttons, left to right
 CONNECTIONS: Tuple[Connection, ...] = tuple(Connection)
 LABEL_COLOR = (120, 175, 175)
 PORTRAIT_SIZE = (128, 192)  # the portraits are 512 x 768
@@ -30,9 +30,10 @@ class ContactsDialog(MessageDialog):
     them (Name to Role, in plain words). The contacts added so far are listed at the right: a click on one shows it, and
     Delete (the button, or the key) removes it.
 
-    Randomize draws another person; with a connection chosen, one that fits it (the combo shows the connections the
-    person fits, and the rest dimmed). Add keeps the person with the connection chosen; Finish ends: the sympathy pool is
-    shared among the contacts (see distribute_sympathy), and the result is ('done', the list of Contact). ('exit',
+    Back drops every contact and ends with ('back', None), for the first mask to open again with what the pilot wrote.
+    Randomize draws another person; with a connection chosen, one that fits it (the combo offers the connections the
+    pilot can still have, the rest dimmed, and choosing one brings a new person that fits it). Add keeps the person
+    with the connection chosen; Finish ends: the sympathy pool is shared among the contacts (see distribute_sympathy), and the result is ('done', the list of Contact). ('exit',
     None) when the window is closed. Esc and a right-click do nothing."""
 
     WIDTH = 960
@@ -44,7 +45,7 @@ class ContactsDialog(MessageDialog):
     VISIBLE_ROWS = 11
 
     def __init__(self, identity: PilotIdentity) -> None:
-        super().__init__(Message(title='CONTACTS', text='', buttons=['Randomize', 'Add', 'Finish']))
+        super().__init__(Message(title='CONTACTS', text='', buttons=['Back', 'Randomize', 'Add', 'Finish']))
         self.identity: PilotIdentity = identity
         self.added: List[Contact] = []
         first: Optional[Contact] = draw_contact(identity, self.added)
@@ -70,13 +71,13 @@ class ContactsDialog(MessageDialog):
     # region Layout
     @property
     def _button_width(self) -> int:
-        """Three buttons share one row: Randomize, Add and Finish."""
-        return (self.WIDTH - 2 * self.MARGIN - 2 * self.BUTTON_GAP) // 3
+        """Four buttons share one row: Back, Randomize, Add and Finish."""
+        return (self.WIDTH - 2 * self.MARGIN - 3 * self.BUTTON_GAP) // 4
 
     def _layout_buttons(self) -> List[pygame.Rect]:
         top = self.HEIGHT - self.MARGIN + 6 - self.BUTTON_HEIGHT
         return [pygame.Rect(self.MARGIN + index * (self._button_width + self.BUTTON_GAP), top, self._button_width,
-                            self.BUTTON_HEIGHT) for index in range(3)]
+                            self.BUTTON_HEIGHT) for index in range(4)]
     # endregion
 
     # region State
@@ -94,13 +95,18 @@ class ContactsDialog(MessageDialog):
         """The combo for the person on show: the connections they fit, and the chosen one. An added contact's is fixed."""
         shown = self.shown
         self.combo.locked = self.selected is not None
-        self.combo.enabled = [is_allowed(connection, shown.person, self.identity, self.added)
-                              for connection in CONNECTIONS]
+        self.combo.enabled = [is_possible(connection, self.identity, self.added) for connection in CONNECTIONS]
         self.combo.value = CONNECTIONS.index(shown.connection) if shown.connection is not None else None
 
     def _choose_connection(self, index: int) -> None:
-        self.draft.choose(CONNECTIONS[index], self.identity.surname)
-        self.status = ''
+        """A new person that fits the connection chosen, in place of the one on show."""
+        connection = CONNECTIONS[index]
+        contact = draw_contact(self.identity, self.added, connection)
+        if contact is None:
+            self.status = "Nobody fits that connection. Try again."
+            return
+        contact.choose(connection, self.identity.surname)
+        self.draft, self.status = contact, ''
         self._refresh()
 
     def _randomize(self) -> None:
@@ -231,7 +237,9 @@ class ContactsDialog(MessageDialog):
 
         result = super().handle_event(event)
         if result is not None and result[0] == 'close':
-            if result[1] == RANDOMIZE:
+            if result[1] == BACK:
+                return ('back', None)
+            elif result[1] == RANDOMIZE:
                 self._randomize()
             elif result[1] == ADD:
                 self._add()

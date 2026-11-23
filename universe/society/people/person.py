@@ -88,27 +88,17 @@ def _nudged(value: float, change: float) -> float:
     offset = math.copysign(10 * math.log2(1 + abs(ruler) * math.log(2) / 10), ruler)
     return apply_directly + max(0, min(100, 50 + offset))
 
-# The curves of physiology and attraction (see _skewed): at 20 or 80, a bump with a tail to the far end, lifted at both
-# ends by a straight floor (a pure Beta would be zero there); at 50, a gauss.
-SKEW_BUMP_WEIGHT = 0.354  # the share of the bump in the mix, the rest being the floor
-SKEW_FLOOR_TILT = 0.62  # the floor falls from 1 at 0 to 1 - SKEW_FLOOR_TILT at 1
-SKEW_MAX_DENSITY = 1.5  # above the highest point of the mix, for the rejection sampling
-SKEW_GAUSS_SPREAD = 20.0
+# The spread of the physiology and attraction of she and he around their pole (see _pole): about 75% of them land on
+# their own side of the scale, the bands of physiognomy, which makes about half of all people cis.
+POLE_SPREAD = 21.0
 
 
-def _skewed(centre: float, my_random: random.Random) -> float:
-    """A value from 0 to 100 that is most likely at `centre` (20, 50 or 80). Those at 80 mirror those at 20."""
-    if centre == 50:
-        while True:
-            value: float = my_random.gauss(50, SKEW_GAUSS_SPREAD)
-            if 0 <= value <= 100:
-                return value
+def _pole(centre: float, my_random: random.Random) -> float:
+    """A value from 0 to 100, a gauss around `centre` (15 or 85), redrawn until it lies within 0 to 100."""
     while True:
-        x: float = my_random.random()
-        bump: float = 30 * x * (1 - x) ** 4  # the Beta(2, 5) density, peak at 0.2
-        density: float = SKEW_BUMP_WEIGHT * bump + (1 - SKEW_BUMP_WEIGHT) * (1 - SKEW_FLOOR_TILT * x)
-        if my_random.random() * SKEW_MAX_DENSITY < density:
-            return 100 * (1 - x if centre > 50 else x)
+        value: float = my_random.gauss(centre, POLE_SPREAD)
+        if 0 <= value <= 100:
+            return value
 
 
 class Ethnicity(Enum):
@@ -176,8 +166,9 @@ class Person:
         COMMUNITY = 2
 
     # The pronoun sets the physiology (the centre of its curve) and the attraction (the mirror one), as for the pilot.
-    PHYSIOLOGY_CENTRE: dict = {Pronoun.SHE: 20, Pronoun.THEY: 50, Pronoun.HE: 80}
-    ATTRACTION_CENTRE: dict = {Pronoun.SHE: 80, Pronoun.THEY: 50, Pronoun.HE: 20}
+    # A they has no centre: both are uniform (see _roll_identity).
+    PHYSIOLOGY_CENTRE: dict = {Pronoun.SHE: 15, Pronoun.HE: 85}
+    ATTRACTION_CENTRE: dict = {Pronoun.SHE: 85, Pronoun.HE: 15}
 
     # region Generation
     def __init__(self, seed: int, residency: Settlement, role: Role, hired_at: datetime) -> None:
@@ -196,6 +187,7 @@ class Person:
         self.entity: political_entity.PoliticalEntity = entity
 
         self.longevity: float = my_random.random()  # read later, to work out when they die (see lifespan_of)
+        self.education: float = my_random.uniform(0, 100)  # second, so that the contacts' role can depend on it
         self._roll_identity(my_random)
         self._roll_traits(my_random, dependent=False)
         seconds_after_birth: float = (my_random.random() * (age_max - age_min) + age_min) * 365.2425 * 24 * 60 * 60
@@ -224,7 +216,8 @@ class Person:
     def contact(cls, seed: int, entity: political_entity.PoliticalEntity, dob: datetime, now: datetime) -> Person:
         """A person from scratch, not hired by any settlement: somebody the pilot knows (see contact.py). Their date of
         birth is given, so that the age is chosen before the person is made (under `lifespan_of(seed)`, for them to be
-        alive). The age gives the role: a Child, a Student, or one of the roles by their frequencies. Everything else
+        alive). The age gives the role: a Child, a Student (up to 15, or up to 19 with a university education), or one
+        of the roles by their frequencies. Everything else
         is drawn as for the staff, and they live in a place drawn like a birthplace, as of `now`, kept as text."""
         person: Person = cls.__new__(cls)
         my_random = random.Random(seed)
@@ -233,8 +226,11 @@ class Person:
         person.dob = dob
         person.hired_at = now
         person.longevity = my_random.random()
+        person.education = my_random.uniform(0, 100)
         age: float = (now - dob).total_seconds() / SECONDS_PER_YEAR
-        person.role = CHILD if age < CHILD_AGE_MAX else STUDENT if age < STUDENT_AGE_MAX else my_random.choices(
+        # The teens who go to university are Students; the others, from 16, work.
+        studying: bool = age < DEPENDENT_AGE_MAX or (age < STUDENT_AGE_MAX and person.education >= UNIVERSITY_FROM)
+        person.role = CHILD if age < CHILD_AGE_MAX else STUDENT if studying else my_random.choices(
             WORKING_ROLES, weights=[role.frequency for role in WORKING_ROLES])[0]
         person._roll_identity(my_random)
         person._roll_traits(my_random, dependent=age < DEPENDENT_AGE_MAX)
@@ -250,8 +246,12 @@ class Person:
         rnd: float = my_random.random()
         self.pronoun: Person.Pronoun = Person.Pronoun.SHE if rnd < 0.45 else Person.Pronoun.THEY if rnd < 0.55 \
             else Person.Pronoun.HE
-        self.physiology: float = _skewed(Person.PHYSIOLOGY_CENTRE[self.pronoun], my_random)
-        self.attracted_to: float = _skewed(Person.ATTRACTION_CENTRE[self.pronoun], my_random)
+        if self.pronoun is Person.Pronoun.THEY:  # no centre: physiology and attraction are each uniform, independent
+            self.physiology = my_random.uniform(0.0, 100.0)
+            self.attracted_to = my_random.uniform(0.0, 100.0)
+        else:
+            self.physiology = _pole(Person.PHYSIOLOGY_CENTRE[self.pronoun], my_random)
+            self.attracted_to = _pole(Person.ATTRACTION_CENTRE[self.pronoun], my_random)
 
         # Each name has its own language, kept for the relatives that will be generated from them. The pronoun gives
         # the list of names; they take the side of the physiology, where over 50 is male.
@@ -305,7 +305,6 @@ class Person:
             self.sociability100 + my_random.gauss(0, 10)
             )
         self.perception: float = my_random.uniform(0, 100)
-        self.education: float = my_random.uniform(0, 100)
         self.sexuality: float = my_random.uniform(0, 100)
         self.ideology: float = my_random.random()  # a placeholder: the ideologies of the entity will read it
         self.rising: Person.Rising = Person.Rising.FAMILY if my_random.random() < RISING_FAMILY_SHARE \
@@ -424,9 +423,8 @@ class Person:
             else 'adult' if self.age < 45\
             else 'mature' if self.age < 65\
             else 'old'
-        # Who works without a university diploma starts early: they are shown as young, whatever their age.
-        if self.age >= STUDENT_AGE_MAX and self.role not in (CHILD, STUDENT) and self.education < UNIVERSITY_FROM \
-                and self.retirement_at > gem.current_environment.date_time:
+        # A teen who works, for having no university education, is shown as young.
+        if self.age < STUDENT_AGE_MAX and self.role not in (CHILD, STUDENT):
             age_group = 'young'
 
         occupations: list[str] = [self.role.portrait, 'uniform']

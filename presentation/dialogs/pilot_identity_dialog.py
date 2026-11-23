@@ -30,11 +30,11 @@ PRONOUNS = (Person.Pronoun.SHE, Person.Pronoun.THEY, Person.Pronoun.HE)
 RISINGS = (Person.Rising.FAMILY, Person.Rising.COMMUNITY)
 # What a pronoun sets: (physiology, attracted to). Both run from extreme female (0) to extreme male (100).
 PRONOUN_SETTINGS = {
-    Person.Pronoun.SHE: (20, 80),
+    Person.Pronoun.SHE: (15, 85),
     Person.Pronoun.THEY: (50, 50),
-    Person.Pronoun.HE: (80, 20),
+    Person.Pronoun.HE: (85, 15),
 }
-PRONOUN_MARKS = (20, 50, 80)  # the presets, drawn as ticks on the physiology and attraction tracks
+PRONOUN_MARKS = (15, 50, 85)  # the presets, drawn as ticks on the physiology and attraction tracks
 
 
 class PilotIdentityDialog(MessageDialog):
@@ -75,7 +75,8 @@ class PilotIdentityDialog(MessageDialog):
         return [pygame.Rect(self.MARGIN + index * (self._button_width + self.BUTTON_GAP), top, self._button_width,
                             self.BUTTON_HEIGHT) for index in range(2)]
 
-    def __init__(self) -> None:
+    def __init__(self, identity: Optional[PilotIdentity] = None) -> None:
+        """`identity` is what the pilot wrote before, when they come back from the contacts: the fields start with it."""
         super().__init__(Message(title='WHO ARE YOU?', text='', buttons=['Randomize', 'Continue']))
         body = body_font(self.BODY_SIZE)
         left = self.text_rect.left
@@ -110,12 +111,11 @@ class PilotIdentityDialog(MessageDialog):
             for index, rising in enumerate(RISINGS)
         }
         self.rising: Person.Rising = Person.Rising.FAMILY
-        _, month, day = DEFAULT_DATE_OF_BIRTH
-        self.month_box = NumberField(pygame.Rect(left, boxes_y, 120, self.BOX_HEIGHT), range(1, 13), 2, month)
-        self.day_box = NumberField(pygame.Rect(left + 140, boxes_y, 90, self.BOX_HEIGHT), range(1, 32), 2, day)
+        year, month, day = DEFAULT_DATE_OF_BIRTH
         years = range(EARLIEST_DATE_OF_BIRTH[0], LATEST_DATE_OF_BIRTH[0] + 1)
-        self.year_box = NumberField(pygame.Rect(left + 250, boxes_y, 110, self.BOX_HEIGHT), years, 3,
-                                    DEFAULT_DATE_OF_BIRTH[0])
+        self.year_box = NumberField(pygame.Rect(left, boxes_y, 110, self.BOX_HEIGHT), years, 3, year)
+        self.month_box = NumberField(pygame.Rect(left + 130, boxes_y, 120, self.BOX_HEIGHT), range(1, 13), 2, month)
+        self.day_box = NumberField(pygame.Rect(left + 270, boxes_y, 90, self.BOX_HEIGHT), range(1, 32), 2, day)
 
         pronoun_width = (self.COLUMN_WIDTH - 2 * self.PRONOUN_GAP) // len(PRONOUNS)
         self.pronoun_rects = {
@@ -152,14 +152,14 @@ class PilotIdentityDialog(MessageDialog):
             ("Surname", surname_label_x, names_y + text_y),
             ("Rising", rising_label_x, names_y + text_y),
             ("D.O.B.", left, heading_y),
-            ("Month", left, caption_y),
-            ("Day", left + 140, caption_y),
-            ("Year", left + 250, caption_y),
+            ("Year", left, caption_y),
+            ("Month", left + 130, caption_y),
+            ("Day", left + 270, caption_y),
             ("Pronoun", right, heading_y),
         ]
         # Tab order: the names, the rising, the date, the traits, the pronoun, then the sliders of the right column
         self._controls: List[object] = [
-            self.first_name_box, self.surname_box, *RISINGS, self.month_box, self.day_box, self.year_box,
+            self.first_name_box, self.surname_box, *RISINGS, self.year_box, self.month_box, self.day_box,
             self.beauty, self.perception, self.education,
             *PRONOUNS,
             self.physiology, self.attracted_to, self.sexuality,
@@ -168,6 +168,8 @@ class PilotIdentityDialog(MessageDialog):
         self._drag: Optional[Slider] = None  # the slider the mouse is dragging
         self._mouse: Tuple[int, int] = (-1, -1)
         self._sync_days()
+        if identity is not None:
+            self._load(identity)
 
     @property
     def is_valid(self) -> bool:
@@ -211,6 +213,19 @@ class PilotIdentityDialog(MessageDialog):
         physiology, attracted_to = PRONOUN_SETTINGS[pronoun]
         self.physiology.value, self.attracted_to.value = float(physiology), float(attracted_to)
 
+    def _load(self, identity: PilotIdentity) -> None:
+        """Fills every field with what the pilot wrote before."""
+        self.first_name_box.text = identity.first_name
+        self.surname_box.text = identity.surname
+        self.year_box.value, self.month_box.value, self.day_box.value = identity.date_of_birth
+        self._clamp_date()
+        if identity.pronoun is not None:
+            self._choose_pronoun(identity.pronoun)
+        self.physiology.value, self.attracted_to.value = identity.physiology, identity.attracted_to
+        self.sexuality.value = identity.sexuality
+        self.rising = identity.rising
+        self.beauty.value, self.perception.value, self.education.value =             identity.beauty, identity.perception, identity.education
+
     def _randomize(self) -> None:
         """Fills every field from a person made from scratch, as the people of the game are, of an age the dates of birth
         allow. The three traits keep their total: the two the person has are set, and the third takes what is left."""
@@ -241,10 +256,10 @@ class PilotIdentityDialog(MessageDialog):
 
     def _commit_all(self) -> None:
         """Ends the typing in the number boxes and closes their lists: what was typed is kept. The date is brought
-        back into range only when the year was typed, since it comes last in the order of the boxes (Month, Day, Year):
-        a day typed before the year is not cut down to the year that is about to change."""
+        back into range only when the year was typed, since the year comes first in the order of the boxes (Year,
+        Month, Day, ISO): a month or day typed before the year is not cut down to the year that is about to change."""
         year_typed = self.year_box.typed is not None
-        for number in (self.month_box, self.day_box, self.year_box):
+        for number in (self.year_box, self.month_box, self.day_box):
             number.commit()
             number.is_open = False
         if year_typed:
@@ -361,7 +376,7 @@ class PilotIdentityDialog(MessageDialog):
         focused = self._controls[self._control_index]
         self.first_name_box.draw(surface, font, focused is self.first_name_box)
         self.surname_box.draw(surface, font, focused is self.surname_box)
-        for number in (self.month_box, self.day_box, self.year_box):
+        for number in (self.year_box, self.month_box, self.day_box):
             number.draw(surface, font, focused is number)
         for choice, rect in [*self.pronoun_rects.items(), *self.rising_rects.items()]:
             chosen = choice is self.pronoun or choice is self.rising
@@ -375,7 +390,7 @@ class PilotIdentityDialog(MessageDialog):
             high_text = font.render(high, True, TEXT_COLOR)
             surface.blit(high_text, (slider.rect.right - high_text.get_width(), ends_y))
             slider.draw(surface, focused is slider)
-        for number in (self.month_box, self.day_box, self.year_box):  # the open lists over everything else
+        for number in (self.year_box, self.month_box, self.day_box):  # the open lists over everything else
             number.draw_list(surface, font)
     # endregion
 

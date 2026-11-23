@@ -24,7 +24,7 @@ Controls:
 from __future__ import annotations
 from collections import defaultdict
 from functools import partial
-from typing import Optional, Tuple
+from typing import Iterator, Optional, Tuple
 import math
 import multiprocessing
 import os
@@ -120,13 +120,15 @@ def resize_window(width: int, height: int) -> pygame.Surface:
 
 
 def run_modal_dialog(
-        dialog: Dialog, screen: pygame.Surface, gui: OpenGLGui, fonts: FontCache, clock: pygame.time.Clock
+        dialog: Dialog, screen: pygame.Surface, gui: OpenGLGui, fonts: FontCache, clock: pygame.time.Clock,
+        background: Optional[Iterator[None]] = None
         ) -> Tuple[DialogResult, pygame.Surface]:
     """Show `dialog` above the frozen game until it returns a result.
 
     Game time is paused for as long as this runs: nothing that advances it (the game clock, movement,
     scanner, the update queue) is called here, the game frame behind the dialog
-    is just re-rendered unchanged. Returns the result and the (possibly resized) window."""
+    is just re-rendered unchanged. Each frame takes one step of `background`, work for a later dialog that is shared out
+    here, while the pilot is busy. Returns the result and the (possibly resized) window."""
     player = player_module.current_player
     if player.ship.laser.firing:
         player.ship.laser.cease_fire()
@@ -143,6 +145,8 @@ def run_modal_dialog(
             result = dialog.handle_event(dialog.localize_event(event, pygame.display.get_window_size()))
             if result is not None:
                 break
+        if background is not None and result is None:
+            next(background, None)
         gui.draw(screen, fonts, gem.current_environment, player,
                  top_layer=dialog.compose_overlay(pygame.display.get_window_size()))
         pygame.display.flip()
@@ -400,11 +404,18 @@ def main() -> None:
 
         # A new game: the pilot says who they are first, then Xi's message follows (shown at the next frame's start).
         if not player.first_name:
-            result, screen = run_modal_dialog(PilotIdentityDialog(), screen, gui, fonts, clock)
-            if result[0] == 'exit':
-                break
-            identity = result[1]
-            result, screen = run_modal_dialog(ContactsDialog(identity), screen, gui, fonts, clock)
+            # The contacts are born in places ranked from the history, slow to make the first time: it is done by
+            # steps, while the pilot fills the first mask.
+            warm_up = gem.current_environment.galaxy.biggest_places.warm_up(THOSE_WHO_SHARE, EPOCH)
+            identity = None
+            while True:  # the contacts' Back returns to the first mask, with what the pilot wrote
+                result, screen = run_modal_dialog(PilotIdentityDialog(identity), screen, gui, fonts, clock, warm_up)
+                if result[0] == 'exit':
+                    break
+                identity = result[1]
+                result, screen = run_modal_dialog(ContactsDialog(identity), screen, gui, fonts, clock)
+                if result[0] != 'back':
+                    break
             if result[0] == 'exit':
                 break
             player.apply_identity(identity)

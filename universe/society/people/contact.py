@@ -122,22 +122,34 @@ class Contact:
                        loaded['sympathy'])
 
 
-def is_allowed(connection: Connection, person: Person, identity: PilotIdentity, added: Sequence[Contact]) -> bool:
-    """Whether `person` can be `connection` of the pilot, given the contacts already added (see the module's docstring).
-    Ages are in whole years at the start of the game."""
-    gap: int = person.age - identity.age_at(EPOCH)  # how many years older than the pilot
-    elder: bool = gap >= AGE_GAP
+def is_possible(connection: Connection, identity: PilotIdentity, added: Sequence[Contact]) -> bool:
+    """Whether the pilot can have another contact of this `connection`, whoever the person is: what the pilot and the
+    contacts already added allow (the family, the progenitors, an ex needing an adult with some sexuality)."""
     family: bool = identity.rising is Person.Rising.FAMILY
     mains: int = sum(1 for contact in added if contact.connection is Connection.MAIN_PROGENITOR)
     progenitors: int = sum(1 for contact in added if contact.connection is Connection.PROGENITOR)
     match connection:
         case Connection.MAIN_PROGENITOR:
-            return family and elder and mains == 0 and progenitors < 2
+            return family and mains == 0 and progenitors < 2
         case Connection.PROGENITOR:
             if family:
-                return elder and progenitors < 3 and not (mains and progenitors)
-            return elder and progenitors == 0  # raised by the Community: one progenitor at most
-        case Connection.TUTOR:
+                return progenitors < 3 and not (mains and progenitors)
+            return progenitors == 0  # raised by the Community: one progenitor at most
+        case Connection.EX:
+            return identity.age_at(EPOCH) >= STUDENT_AGE_MAX and identity.sexuality >= LOW_BELOW
+        case _:
+            return True
+
+
+def is_allowed(connection: Connection, person: Person, identity: PilotIdentity, added: Sequence[Contact]) -> bool:
+    """Whether `person` can be `connection` of the pilot, given the contacts already added (see the module's docstring).
+    Ages are in whole years at the start of the game."""
+    if not is_possible(connection, identity, added):
+        return False
+    gap: int = person.age - identity.age_at(EPOCH)  # how many years older than the pilot
+    elder: bool = gap >= AGE_GAP
+    match connection:
+        case Connection.MAIN_PROGENITOR | Connection.PROGENITOR | Connection.TUTOR:
             return elder
         case Connection.FELLOW:
             return abs(gap) <= FELLOW_SPREAD
@@ -181,6 +193,8 @@ def draw_contact(identity: PilotIdentity, added: Sequence[Contact], connection: 
     """A new person for the pilot to know. With a connection, one that fits it (None if none is found in MAX_TRIES
     draws); without, anybody who is alive. The person is a draft: the pilot has not chosen the connection yet."""
     my_random = my_random or random.Random()
+    if connection is not None and not is_possible(connection, identity, added):
+        return None
     low, high = _age_window(connection, identity.age_at(EPOCH))
     for _ in range(MAX_TRIES):
         seed: int = my_random.getrandbits(63)
