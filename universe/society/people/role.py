@@ -16,6 +16,8 @@ STAFF_AGE_MIN = 25  # the age range of the staff when hired; a role raises it wi
 STAFF_AGE_MAX = 60
 RETIREMENT_AGE_MIN = 65  # the age range of the retirement; a positive `age_raise` raises it too, so a leader hired at
 RETIREMENT_AGE_MAX = 70  # the top of the hiring range never retires at once
+CHILD_AGE_MAX = 13  # below this age a person is a Child, and from it to STUDENT_AGE_MAX a Student (a teen)
+STUDENT_AGE_MAX = 20  # from this age on a person is an adult
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,7 @@ class Role:
     age_raise: int = 0  # years added to both ends of the age range
     reputation_bonus: float = 0.0  # added to the reputation of each person if positive, multiplied if negative
     portrait: str = 'uniform'  # the part of the portrait file names (common/resources/portraits) that the role uses
+    frequency: float = 0.0  # Just a number to compare with others, no real probability.
 
     @property
     def team_size(self) -> int:
@@ -45,6 +48,7 @@ BUILDER = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=50,
     )
 BUREAUCRAT = Role(
     'bureaucrat',
@@ -55,6 +59,7 @@ BUREAUCRAT = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=20,
     )
 COM_OFFICER = Role(
     'person',
@@ -64,6 +69,7 @@ COM_OFFICER = Role(
     ideal_for=(60, 50, 60),
     shifts=3,
     vacation=0.33,
+    frequency=1,
     )
 DOCKMASTER = Role(
     'outpost_dockmaster',
@@ -73,6 +79,7 @@ DOCKMASTER = Role(
     ideal_for=(65, 45, 50),
     shifts=3,
     vacation=0.33,
+    frequency=0.1,
     )
 ENGINEER = Role(
     'engineer',
@@ -83,6 +90,7 @@ ENGINEER = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=20,
     )
 FARMER = Role(
     'farmer',
@@ -93,6 +101,7 @@ FARMER = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=100,
     )
 GUNNER = Role(
     'gunner',
@@ -102,6 +111,7 @@ GUNNER = Role(
     ideal_for=(70, 30, 30),
     shifts=3,
     vacation=0.0,
+    frequency=0.1,
     )
 JANITOR = Role(
     'janitor',
@@ -111,6 +121,7 @@ JANITOR = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=100,
     )
 RESEARCHER = Role(
     'researcher',
@@ -122,6 +133,7 @@ RESEARCHER = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=1,
     )
 SECURITY = Role(
     'security',
@@ -132,6 +144,7 @@ SECURITY = Role(
     ideal_for=(60, 45, 50),
     shifts=3,
     vacation=0.33,
+    frequency=5,
     )
 SMITH = Role(
     'smith',
@@ -143,6 +156,7 @@ SMITH = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=50,
     )
 STEVEDORE = Role(
     'stevedore',
@@ -153,6 +167,7 @@ STEVEDORE = Role(
     shifts=3,
     vacation=0.33,
     portrait="hydroponic",
+    frequency=1,
     )
 
 # Leaders are always available but work when they please.
@@ -165,6 +180,7 @@ COORDINATOR = Role(
     ideal_for=(70, 50, 60),
     shifts=1,
     vacation=0.0,
+    frequency=0.01,
     )
 KOMISAR = Role(
     'komisar',
@@ -176,6 +192,7 @@ KOMISAR = Role(
     shifts=1,
     vacation=0.0,
     portrait="hydroponic",
+    frequency=0.1,
     )
 CAPTAIN = Role(
     'chief_captain',
@@ -186,6 +203,7 @@ CAPTAIN = Role(
     ideal_for=(65, 45, 60),
     shifts=1,
     vacation=0.0,
+    frequency=0.2,
     )
 RINGMASTER = Role(
     'ringmaster',
@@ -197,4 +215,33 @@ RINGMASTER = Role(
     shifts=1,
     vacation=0.0,
     portrait="hydroponic",
+    frequency=0.001,
     )
+
+# What a person who is not hired is: a minor (see Person.contact). A frequency of 0, they are never drawn, and no
+# settlement has them as staff. Their portraits are the ones for their age (child: street, teen: hydroponic). Their
+# title comes from their reputation: Dependent under 16, Student from then to 19.
+CHILD = Role(
+    'child',
+    'Child',
+    personality_bonus=(0, 0, 0),  #loy, emp, soc
+    ideal_for=(50, 50, 50),
+    shifts=1,
+    vacation=0.0,
+    portrait="street",
+    )
+STUDENT = Role(
+    'student',
+    'Student',
+    personality_bonus=(0, 0, 0),  #loy, emp, soc
+    ideal_for=(50, 50, 50),
+    shifts=1,
+    vacation=0.0,
+    portrait="hydroponic",
+    )
+
+# The roles an adult may have, drawn by their frequencies.
+WORKING_ROLES: tuple[Role, ...] = (
+    BUILDER, BUREAUCRAT, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR, RESEARCHER, SECURITY, SMITH,
+    STEVEDORE, COORDINATOR, KOMISAR, CAPTAIN, RINGMASTER,
+)

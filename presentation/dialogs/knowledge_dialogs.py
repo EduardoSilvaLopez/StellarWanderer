@@ -17,6 +17,7 @@ import pygame
 from .dialog_fonts import body_font, title_font
 from .message_dialog import ACCENT, ACCENT_DIM, TEXT_COLOR, MessageDialog
 from .dialog import DialogResult
+from .form_controls import TabBar
 from . import search_box
 from common.messages import Message
 from .settlement_screen import HEAT_SHIELD_OPTIONS
@@ -43,6 +44,10 @@ COMMENT_PLACEHOLDER_COLOUR = (110, 120, 120)
 # dialog.
 TYPING_KEYS = (pygame.K_BACKSPACE, pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
 SEARCH_WIDTH = 240  # the search box at the right of the People dialog's title (see search_box.py)
+CONTACTS_TAB, KNOWN_TAB = 0, 1  # the tabs of the People dialog, left to right: the pilot's contacts, the people met
+PEOPLE_TABS = ('Contacts', 'Known')
+TAB_WIDTH = 110  # of each tab, at the left of the search box
+TAB_GAP = 16  # between the tabs and the search box
 
 
 class _ListDialog(MessageDialog):
@@ -399,9 +404,14 @@ class KnownPeopleDialog(_ListDialog):
 
     A search box at the right of the title filters the cards: only the people with the text in one of their fields'
     values (not the labels), in their name or in their comment are shown, ignoring case. The box is focused by a click
-    and typed into like a comment. A comment that makes its card stop matching drops the focus with the card."""
+    and typed into like a comment. A comment that makes its card stop matching drops the focus with the card.
+
+    Two tabs, at the left of the search box, choose what the list shows: "Known" (the default) is the people described
+    above, "Contacts" the people the pilot already knew when the game began (see contacts_dialog.py), each with its
+    connection and no comment box."""
 
     def __init__(self) -> None:
+        self._tab: int = KNOWN_TAB
         self._people: dict[int, Person] = {}  # seed -> Person, for each card that could be found again
         # (seed, index of the card's block, box inside that block)
         self._boxes: List[Tuple[int, int, pygame.Rect]] = []
@@ -409,11 +419,41 @@ class KnownPeopleDialog(_ListDialog):
         self._query: str = ''  # what the search box holds
         self._search_focused: bool = False  # whether the keys write into the search box
         super().__init__('People')
+        search = self._search_rect
+        self._tabs = TabBar(pygame.Rect(search.left - TAB_GAP - len(PEOPLE_TABS) * TAB_WIDTH, search.top,
+                                        len(PEOPLE_TABS) * TAB_WIDTH, search.height), PEOPLE_TABS, KNOWN_TAB)
 
     # region Cards
+    def _build_contacts(self, width: int) -> List[Tuple[pygame.Surface, int]]:
+        """The cards of the pilot's contacts that match the search: the connection, then what the Contacts mask showed."""
+        from universe.society.people import player as player_module
+        from universe.society.people.contact import profile_fields
+
+        self._people = {}
+        self._boxes = []
+        query = self._query.strip().casefold()
+        blocks: List[Tuple[pygame.Surface, int]] = []
+        for contact in player_module.current_player.contacts:
+            person = contact.person
+            fields = [('Connection', contact.connection.value if contact.connection is not None else '')] \
+                + profile_fields(person)
+            if query and not any(query in value.casefold() for value in [person.get_full_name()]
+                                 + [value for _, value in fields]):
+                continue
+            card, _ = self._render_card(person, person.seed, person.get_full_name(), fields, width, False)
+            blocks.append((card, SECTION_GAP))
+        if blocks:
+            return blocks
+        if query:
+            return self._message(f'Nobody matches "{self._query.strip()}".', width)
+        return self._message('You have no contacts.', width)
+
     def _build(self, width: int) -> List[Tuple[pygame.Surface, int]]:
         import game_environment as gem
         from universe.society.people import knowledge
+
+        if self._tab == CONTACTS_TAB:
+            return self._build_contacts(width)
 
         galaxy = gem.current_environment.galaxy
         settlements = [
@@ -467,12 +507,17 @@ class KnownPeopleDialog(_ListDialog):
 
     def _card(self, person: Optional[Person], seed: int, first_met_at: Optional[str],
               width: int) -> Tuple[pygame.Surface, Optional[pygame.Rect]]:
-        """One person: the portrait on the left, the name and the fields beside it, and under both, across the whole
-        card, the comment box (when the person could be found again). Returns the card and the box's rectangle inside
-        it."""
-        text_width = width - PORTRAIT_SIZE[0] - PORTRAIT_GAP
+        """One person the pilot has talked to: see _render_card, with the comment box when the person could be found
+        again."""
         name = person.get_full_name() if person is not None else 'Unknown person'
-        fields = self._fields(person, seed, first_met_at)
+        return self._render_card(person, seed, name, self._fields(person, seed, first_met_at), width,
+                                 person is not None)
+
+    def _render_card(self, person: Optional[Person], seed: int, name: str, fields: List[Tuple[str, str]], width: int,
+                     with_comment: bool) -> Tuple[pygame.Surface, Optional[pygame.Rect]]:
+        """One person: the portrait on the left, the name and the fields beside it, and under both, across the whole
+        card, the comment box (with `with_comment`). Returns the card and the box's rectangle inside it."""
+        text_width = width - PORTRAIT_SIZE[0] - PORTRAIT_GAP
 
         name_surface = title_font(20).render(name, True, ACCENT)
         lines: List[pygame.Surface] = []
@@ -483,7 +528,7 @@ class KnownPeopleDialog(_ListDialog):
 
         box: Optional[pygame.Rect] = None
         text_height = row_bottom
-        if person is not None:
+        if with_comment and person is not None:
             font = body_font(FIELD_SIZE)
             comment_lines = self._comment_lines(person.comment, width - 2
                                                 * COMMENT_PADDING) if person.comment else []
@@ -511,7 +556,7 @@ class KnownPeopleDialog(_ListDialog):
             card.blit(line, (x, y))
             y += line.get_height() + 2
 
-        if person is not None and box is not None:
+        if with_comment and person is not None and box is not None:
             self._draw_box(card, box, person, seed == self._focus)
         return card, box
 
@@ -561,6 +606,16 @@ class KnownPeopleDialog(_ListDialog):
         else:
             pygame.key.stop_text_input()
 
+    def _set_tab(self, tab: int) -> None:
+        """Shows the people of another tab, from the top; a comment being typed is left."""
+        if tab == self._tab:
+            return
+        self._set_focus(None)
+        self._tab = tab
+        self._tabs.selected = tab
+        self.scroll = 0
+        self._layout_text()
+
     def _change_query(self, query: str) -> None:
         """The search changed: the list is built again, from the top."""
         self._query = query
@@ -606,6 +661,10 @@ class KnownPeopleDialog(_ListDialog):
                 self._change_comment(comment + '\n')
             return None
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            tab = self._tabs.tab_at(event.pos)
+            if tab is not None:
+                self._set_tab(tab)
+                return None
             on_scroll_bar = self._max_scroll > 0 and self.scroll_bar.track.collidepoint(event.pos)
             if not on_scroll_bar:  # a press on the scroll bar keeps the focus: typing brings the box back into view
                 if self._search_rect.collidepoint(event.pos):
@@ -623,6 +682,7 @@ class KnownPeopleDialog(_ListDialog):
     def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
         self._draw_search(surface)
+        self._tabs.draw(surface, body_font(FIELD_SIZE))
 
     @property
     def _search_rect(self) -> pygame.Rect:

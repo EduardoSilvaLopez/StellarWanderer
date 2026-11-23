@@ -1,4 +1,5 @@
-"""The controls of a form dialog: a text box, a number box with a list of its values, and a slider from 0 to 100.
+"""The controls of a form dialog: a text box, a number box with a list of its values, a slider from 0 to 100, a box
+that takes one of a list of choices, and a row of tabs.
 
 They draw themselves and hold their own value. The dialog decides which one has the focus, and what a change means
 (the rules between the values are the dialog's, not the control's)."""
@@ -185,3 +186,90 @@ class Slider:
         pygame.draw.rect(surface, ACCENT, thumb, 2)
         if focused:
             pygame.draw.rect(surface, ACCENT, self.rect.inflate(8, 8), 1)
+
+
+class ChoiceField:
+    """A box that shows one of a list of choices, picked from a list opened by the arrow at its right. A choice may be
+    disabled: the list shows it dimmed and does not take it. `value` is the index of the choice, None while nothing is
+    chosen (the box then shows `placeholder`)."""
+
+    ROW_HEIGHT = 30
+    ARROW_WIDTH = 26
+    DIMMED = (110, 120, 120)
+
+    def __init__(self, rect: pygame.Rect, labels: Sequence[str], placeholder: str = '') -> None:
+        self.rect: pygame.Rect = rect
+        self.labels: Sequence[str] = labels
+        self.placeholder: str = placeholder
+        self.value: Optional[int] = None
+        self.enabled: list[bool] = [True] * len(labels)  # whether each choice can be taken
+        self.locked: bool = False  # a locked box shows its choice, and opens no list
+        self.is_open: bool = False
+
+    @property
+    def list_rect(self) -> pygame.Rect:
+        return pygame.Rect(self.rect.left, self.rect.bottom, self.rect.width, len(self.labels) * self.ROW_HEIGHT)
+
+    def toggle_list(self) -> None:
+        self.is_open = not self.is_open and not self.locked
+
+    def option_at(self, pos: Tuple[int, int]) -> Optional[int]:
+        """The choice of the open list under `pos`, None when the list is not there."""
+        rect = self.list_rect
+        if not self.is_open or not rect.collidepoint(pos):
+            return None
+        return (pos[1] - rect.top) // self.ROW_HEIGHT
+
+    def draw(self, surface: pygame.Surface, font: pygame.font.Font, active: bool) -> None:
+        draw_box(surface, self.rect, (active or self.is_open) and not self.locked)
+        shown = self.placeholder if self.value is None else self.labels[self.value]
+        colour = self.DIMMED if self.value is None or self.locked else TEXT_COLOR
+        text = font.render(shown, True, colour)
+        surface.blit(text, (self.rect.x + 10, self.rect.y + (self.rect.height - text.get_height()) // 2))
+        if self.locked:
+            return
+        arrow = pygame.Rect(self.rect.right - self.ARROW_WIDTH, self.rect.top, self.ARROW_WIDTH, self.rect.height)
+        up, down = (4, -4) if self.is_open else (-4, 4)
+        pygame.draw.polygon(surface, ACCENT, [(arrow.centerx - 7, arrow.centery - up),
+                                              (arrow.centerx + 7, arrow.centery - up),
+                                              (arrow.centerx, arrow.centery + down)])
+
+    def draw_list(self, surface: pygame.Surface, font: pygame.font.Font) -> None:
+        if not self.is_open:
+            return
+        rect = self.list_rect
+        pygame.draw.rect(surface, BUTTON_FILL, rect)
+        for index, label in enumerate(self.labels):
+            row = pygame.Rect(rect.left, rect.top + index * self.ROW_HEIGHT, rect.width, self.ROW_HEIGHT)
+            chosen = index == self.value
+            if chosen:
+                pygame.draw.rect(surface, BUTTON_FILL_HOVER, row)
+            colour = ACCENT if chosen else TEXT_COLOR if self.enabled[index] else self.DIMMED
+            text = font.render(label, True, colour)
+            surface.blit(text, (row.x + 10, row.y + (row.height - text.get_height()) // 2))
+        pygame.draw.rect(surface, ACCENT, rect, 2)
+
+
+class TabBar:
+    """A row of tabs side by side in `rect`, one of them selected."""
+
+    def __init__(self, rect: pygame.Rect, labels: Sequence[str], selected: int) -> None:
+        self.rect: pygame.Rect = rect
+        self.labels: Sequence[str] = labels
+        self.selected: int = selected
+
+    def tab_rect(self, index: int) -> pygame.Rect:
+        width = self.rect.width // len(self.labels)
+        return pygame.Rect(self.rect.left + index * width, self.rect.top, width, self.rect.height)
+
+    def tab_at(self, pos: Tuple[int, int]) -> Optional[int]:
+        return next((index for index in range(len(self.labels)) if self.tab_rect(index).collidepoint(pos)), None)
+
+    def draw(self, surface: pygame.Surface, font: pygame.font.Font) -> None:
+        for index, label in enumerate(self.labels):
+            rect = self.tab_rect(index)
+            chosen = index == self.selected
+            pygame.draw.rect(surface, BUTTON_FILL_HOVER if chosen else BUTTON_FILL, rect)
+            pygame.draw.rect(surface, ACCENT if chosen else ACCENT_DIM, rect, 2)
+            text = font.render(label, True, ACCENT if chosen else TEXT_COLOR)
+            surface.blit(text, text.get_rect(center=rect.center))

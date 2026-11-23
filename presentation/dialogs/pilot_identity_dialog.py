@@ -1,26 +1,33 @@
-"""The pilot's identity dialog: names, date of birth, three traits, and the pronoun with the physiology and attraction
-it sets. Asked at the start of a new game."""
+"""The pilot's identity dialog: names, how they were raised, date of birth, three traits, and the pronoun with the
+physiology and attraction it sets. Asked at the start of a new game; the contacts follow (contacts_dialog.py)."""
 
 from __future__ import annotations
 import calendar
 from typing import List, Optional, Tuple
 import pygame
 
+from universe.society.people.contact import random_pilot
 from universe.society.people.person import Person
 from universe.society.people.pilot_identity import PilotIdentity
+from universe.structure.constants import EPOCH
 from .dialog import DialogResult
 from .dialog_fonts import body_font
 from .form_controls import NumberField, Slider, TextField, draw_box
 from .message_dialog import ACCENT, MessageDialog, TEXT_COLOR
 from common.messages import Message
 
-NAME_MAX_LENGTH = 20
+NAME_MAX_LENGTH = 16
 # The dates of birth run from the first to the last date given here (year, month, day), inclusive.
 EARLIEST_DATE_OF_BIRTH = (640, 1, 1)
 LATEST_DATE_OF_BIRTH = (680, 1, 1)
 DEFAULT_DATE_OF_BIRTH = (650, 1, 1)
 TRAIT_TOTAL = 150  # beauty + perception + education
+# The ages at the start of the game that the dates of birth allow: what Randomize draws from.
+YOUNGEST_AGE = EPOCH.year - LATEST_DATE_OF_BIRTH[0]
+OLDEST_AGE = EPOCH.year - EARLIEST_DATE_OF_BIRTH[0]
+RANDOMIZE, CONTINUE = 0, 1  # the buttons, left to right
 PRONOUNS = (Person.Pronoun.SHE, Person.Pronoun.THEY, Person.Pronoun.HE)
+RISINGS = (Person.Rising.FAMILY, Person.Rising.COMMUNITY)
 # What a pronoun sets: (physiology, attracted to). Both run from extreme female (0) to extreme male (100).
 PRONOUN_SETTINGS = {
     Person.Pronoun.SHE: (20, 80),
@@ -31,13 +38,14 @@ PRONOUN_MARKS = (20, 50, 80)  # the presets, drawn as ticks on the physiology an
 
 
 class PilotIdentityDialog(MessageDialog):
-    """Asks for the pilot's first name, surname, date of birth, beauty, perception, education, pronoun, physiology,
-    attraction and sexuality. The left column holds the date and the three traits, the right one the pronoun and the
-    three sliders that follow it.
+    """Asks for the pilot's first name, surname, rising (a family or the Community), date of birth, beauty, perception,
+    education, pronoun, physiology, attraction and sexuality. The left column holds the date and the three traits, the
+    right one the pronoun and the three sliders that follow it. Randomize, at the left of Continue, fills everything with
+    a person made as the people of the game are, of the age the dates of birth allow.
 
     Results: ('done', PilotIdentity) when Continue is pressed (or Enter in the surname box) with both names and a
-    pronoun given; ('exit', None) when the window is closed. Esc and a right-click do nothing: the pilot must say who
-    they are.
+    pronoun given (until then Continue is shaded); ('exit', None) when the window is closed. Esc and a right-click do
+    nothing: the pilot must say who they are.
 
     The three traits always add up to TRAIT_TOTAL: a slider moves the other two by half as much, the other way, and it
     stops where one of them would leave 0 to 100. A pronoun sets physiology and attraction (PRONOUN_SETTINGS), which the
@@ -57,8 +65,18 @@ class PilotIdentityDialog(MessageDialog):
     TRACK_HEIGHT = 30
     PRONOUN_GAP = 10
 
+    @property
+    def _button_width(self) -> int:
+        """Two buttons share one row: Randomize at the left of Continue."""
+        return (self.WIDTH - 2 * self.MARGIN - self.BUTTON_GAP) // 2
+
+    def _layout_buttons(self) -> List[pygame.Rect]:
+        top = self.HEIGHT - self.MARGIN + 6 - self.BUTTON_HEIGHT
+        return [pygame.Rect(self.MARGIN + index * (self._button_width + self.BUTTON_GAP), top, self._button_width,
+                            self.BUTTON_HEIGHT) for index in range(2)]
+
     def __init__(self) -> None:
-        super().__init__(Message(title='WHO ARE YOU?', text='', buttons=['Continue']))
+        super().__init__(Message(title='WHO ARE YOU?', text='', buttons=['Randomize', 'Continue']))
         body = body_font(self.BODY_SIZE)
         left = self.text_rect.left
         right = left + self.COLUMN_WIDTH + self.COLUMN_GAP
@@ -71,13 +89,27 @@ class PilotIdentityDialog(MessageDialog):
         sliders_y = boxes_y + self.BOX_HEIGHT + 34
         text_y = (self.BOX_HEIGHT - body.get_linesize()) // 2  # a label, centred on a box
 
-        # the names share one row: first name, then surname, each with its label before it
-        surname_label_x = left + self.LABEL_WIDTH + 300 + 30
-        surname_x = surname_label_x + 100
-        self.first_name_box = TextField(pygame.Rect(left + self.LABEL_WIDTH, names_y, 300, self.BOX_HEIGHT),
-                                        NAME_MAX_LENGTH)
-        self.surname_box = TextField(pygame.Rect(surname_x, names_y, right + self.COLUMN_WIDTH - surname_x,
-                                                 self.BOX_HEIGHT), NAME_MAX_LENGTH)
+        # the names and the rising share one row, each with its label before it: first name, surname, and the buttons of
+        # the rising; the boxes of the names share what the labels and the buttons leave
+        row_width = 2 * self.COLUMN_WIDTH + self.COLUMN_GAP
+        label_gap, field_gap = 10, 22
+        rising_width = max(body.size(rising.name.capitalize())[0] for rising in RISINGS) + 28
+        label_widths = [body.size(label)[0] for label in ("First name", "Surname", "Rising")]
+        name_width = (row_width - sum(label_widths) - 3 * label_gap - 2 * field_gap - 2 * rising_width
+                      - self.PRONOUN_GAP) // 2
+        first_x = left + label_widths[0] + label_gap
+        surname_label_x = first_x + name_width + field_gap
+        surname_x = surname_label_x + label_widths[1] + label_gap
+        rising_label_x = surname_x + name_width + field_gap
+        rising_x = rising_label_x + label_widths[2] + label_gap
+        self.first_name_box = TextField(pygame.Rect(first_x, names_y, name_width, self.BOX_HEIGHT), NAME_MAX_LENGTH)
+        self.surname_box = TextField(pygame.Rect(surname_x, names_y, name_width, self.BOX_HEIGHT), NAME_MAX_LENGTH)
+        self.rising_rects: dict[Person.Rising, pygame.Rect] = {
+            rising: pygame.Rect(rising_x + index * (rising_width + self.PRONOUN_GAP), names_y, rising_width,
+                                self.BOX_HEIGHT)
+            for index, rising in enumerate(RISINGS)
+        }
+        self.rising: Person.Rising = Person.Rising.FAMILY
         _, month, day = DEFAULT_DATE_OF_BIRTH
         self.month_box = NumberField(pygame.Rect(left, boxes_y, 120, self.BOX_HEIGHT), range(1, 13), 2, month)
         self.day_box = NumberField(pygame.Rect(left + 140, boxes_y, 90, self.BOX_HEIGHT), range(1, 32), 2, day)
@@ -118,15 +150,16 @@ class PilotIdentityDialog(MessageDialog):
         self._labels: List[Tuple[str, int, int]] = [
             ("First name", left, names_y + text_y),
             ("Surname", surname_label_x, names_y + text_y),
+            ("Rising", rising_label_x, names_y + text_y),
             ("D.O.B.", left, heading_y),
             ("Month", left, caption_y),
             ("Day", left + 140, caption_y),
             ("Year", left + 250, caption_y),
             ("Pronoun", right, heading_y),
         ]
-        # Tab order: the names, the date, the traits, the pronoun, then the sliders of the right column
+        # Tab order: the names, the rising, the date, the traits, the pronoun, then the sliders of the right column
         self._controls: List[object] = [
-            self.first_name_box, self.surname_box, self.month_box, self.day_box, self.year_box,
+            self.first_name_box, self.surname_box, *RISINGS, self.month_box, self.day_box, self.year_box,
             self.beauty, self.perception, self.education,
             *PRONOUNS,
             self.physiology, self.attracted_to, self.sexuality,
@@ -177,6 +210,23 @@ class PilotIdentityDialog(MessageDialog):
         self.pronoun = pronoun
         physiology, attracted_to = PRONOUN_SETTINGS[pronoun]
         self.physiology.value, self.attracted_to.value = float(physiology), float(attracted_to)
+
+    def _randomize(self) -> None:
+        """Fills every field from a person made from scratch, as the people of the game are, of an age the dates of birth
+        allow. The three traits keep their total: the two the person has are set, and the third takes what is left."""
+        person = random_pilot(YOUNGEST_AGE, OLDEST_AGE)
+        self.first_name_box.text = person.name[:NAME_MAX_LENGTH]
+        self.surname_box.text = person.surname[:NAME_MAX_LENGTH]
+        self.year_box.value, self.month_box.value, self.day_box.value = person.dob.year, person.dob.month, person.dob.day
+        self._clamp_date()
+        self._choose_pronoun(person.pronoun)
+        self.physiology.value, self.attracted_to.value = person.physiology, person.attracted_to
+        self.sexuality.value = person.sexuality
+        self.rising = person.rising
+        for trait in self._traits:
+            trait.value = TRAIT_TOTAL / 3
+        self._move_traits(self.perception, person.perception)
+        self._move_traits(self.education, person.education)
     # endregion
 
     # region Focus and typing
@@ -217,6 +267,8 @@ class PilotIdentityDialog(MessageDialog):
     def _rect_of(self, control: object) -> pygame.Rect:
         if isinstance(control, Person.Pronoun):
             return self.pronoun_rects[control]
+        if isinstance(control, Person.Rising):
+            return self.rising_rects[control]
         return control.rect  # type: ignore[attr-defined]  # every other control has a rect
 
     def _key(self, event: pygame.event.Event) -> Optional[DialogResult]:
@@ -228,6 +280,8 @@ class PilotIdentityDialog(MessageDialog):
                 return self._done()
             if isinstance(control, Person.Pronoun):
                 self._choose_pronoun(control)
+            elif isinstance(control, Person.Rising):
+                self.rising = control
             self._move_focus(1)
         elif event.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN):
             step = 1 if event.key in (pygame.K_RIGHT, pygame.K_UP) else -1
@@ -264,6 +318,8 @@ class PilotIdentityDialog(MessageDialog):
                 self._set_slider(control, control.value_at(pos[0]))
             elif isinstance(control, Person.Pronoun):
                 self._choose_pronoun(control)
+            elif isinstance(control, Person.Rising):
+                self.rising = control
             return True
         self._commit_all()
         return False
@@ -289,6 +345,7 @@ class PilotIdentityDialog(MessageDialog):
             physiology=self.physiology.value,
             attracted_to=self.attracted_to.value,
             sexuality=self.sexuality.value,
+            rising=self.rising,
         ))
     # endregion
 
@@ -306,10 +363,10 @@ class PilotIdentityDialog(MessageDialog):
         self.surname_box.draw(surface, font, focused is self.surname_box)
         for number in (self.month_box, self.day_box, self.year_box):
             number.draw(surface, font, focused is number)
-        for pronoun, rect in self.pronoun_rects.items():
-            chosen = pronoun is self.pronoun
-            draw_box(surface, rect, chosen or focused is pronoun)
-            label = font.render(pronoun.name.capitalize(), True, ACCENT if chosen else TEXT_COLOR)
+        for choice, rect in [*self.pronoun_rects.items(), *self.rising_rects.items()]:
+            chosen = choice is self.pronoun or choice is self.rising
+            draw_box(surface, rect, chosen or focused is choice)
+            label = font.render(choice.name.capitalize(), True, ACCENT if chosen else TEXT_COLOR)
             surface.blit(label, label.get_rect(center=rect.center))
         for title, low, high, slider in self._slider_specs:
             surface.blit(font.render(title, True, TEXT_COLOR), (slider.rect.left, slider.rect.top - self.TITLE_GAP))
@@ -320,6 +377,14 @@ class PilotIdentityDialog(MessageDialog):
             slider.draw(surface, focused is slider)
         for number in (self.month_box, self.day_box, self.year_box):  # the open lists over everything else
             number.draw_list(surface, font)
+    # endregion
+
+    def _draw_buttons(self, surface: pygame.Surface) -> None:
+        super()._draw_buttons(surface)
+        if not self.is_valid:  # Continue waits for both names and a pronoun
+            shade = pygame.Surface(self.button_rects[CONTINUE].size, pygame.SRCALPHA)
+            shade.fill((0, 0, 0, 150))
+            surface.blit(shade, self.button_rects[CONTINUE])
     # endregion
 
     # region Events
@@ -344,6 +409,9 @@ class PilotIdentityDialog(MessageDialog):
 
         result = super().handle_event(event)
         if result is not None and result[0] == 'close':
-            return self._done() if result[1] == 0 else None  # Esc and right-click are no answer
+            if result[1] == RANDOMIZE:
+                self._randomize()
+                return None
+            return self._done() if result[1] == CONTINUE else None  # Esc and right-click are no answer
         return result
     # endregion

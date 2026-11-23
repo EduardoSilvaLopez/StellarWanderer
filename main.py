@@ -50,7 +50,7 @@ import universe.society.people.player as player_module
 from savefile import Savefile
 from presentation.dialogs import (
     Dialog, DialogResult, KnownSystemsDialog, Message, MessageDialog, KnownPeopleDialog, ShipSpecificationsDialog,
-    StartingDialog, PilotIdentityDialog, confirm,
+    StartingDialog, PilotIdentityDialog, ContactsDialog, confirm,
     PendingMissionsDialog, SettlementScreenDialog, next_pending_message, run_in_window, show_message
 )
 from universe.artifacts.settlements.outpost import Outpost
@@ -403,7 +403,12 @@ def main() -> None:
             result, screen = run_modal_dialog(PilotIdentityDialog(), screen, gui, fonts, clock)
             if result[0] == 'exit':
                 break
-            player.apply_identity(result[1])
+            identity = result[1]
+            result, screen = run_modal_dialog(ContactsDialog(identity), screen, gui, fonts, clock)
+            if result[0] == 'exit':
+                break
+            player.apply_identity(identity)
+            player.contacts = result[1]
             show_welcome(player)
             continue
 

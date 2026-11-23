@@ -7,6 +7,7 @@ from common import sound_events
 from common.messages import Message, show_message
 from universe.bodies.asteroids.asteroid import Asteroid
 from universe.society.missions import Mission
+from universe.society.people.contact import Contact
 from universe.society.people.person import Person
 from universe.society.people.pilot_identity import PilotIdentity
 from universe.artifacts.settlements.portal_base import PortalBase
@@ -57,6 +58,8 @@ class Player:
         self.physiology: float = 50.0
         self.attracted_to: float = 50.0
         self.sexuality: float = 50.0
+        self.rising: Person.Rising = Person.Rising.FAMILY
+        self.contacts: List[Contact] = []  # the people the pilot knew before the game, with their connections
         self.time_scale: int = 1  # Default time scale
         # The time scale before the caps lowered it last, and the one they lowered it to (see limit_time_scale)
         self._limited_from: int = 1
@@ -92,6 +95,7 @@ class Player:
         self.physiology = identity.physiology
         self.attracted_to = identity.attracted_to
         self.sexuality = identity.sexuality
+        self.rising = identity.rising
         return self
 
     def spawn_in_environment(self, environment: gem.GameEnvironment) -> Player:
@@ -283,6 +287,8 @@ class Player:
             'physiology': self.physiology,
             'attracted_to': self.attracted_to,
             'sexuality': self.sexuality,
+            'rising': self.rising.name,
+            'contacts': [contact.serialize() for contact in self.contacts],
             'time_scale': self.time_scale,
             'stellar_system': {'x': system.x, 'y': system.y, 'z': system.z},
             'orbit': orbit_number,
@@ -317,6 +323,8 @@ class Player:
         result.physiology = loaded_attributes['physiology']
         result.attracted_to = loaded_attributes['attracted_to']
         result.sexuality = loaded_attributes['sexuality']
+        result.rising = Person.Rising[loaded_attributes['rising']]
+        result.contacts = [Contact.deserialize(contact) for contact in loaded_attributes['contacts']]
         result.time_scale = loaded_attributes['time_scale']
         result.credits = loaded_attributes['credits']
 

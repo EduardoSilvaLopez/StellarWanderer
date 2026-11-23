@@ -885,8 +885,7 @@ class SettlementChat(Conversation):
         pieces.append(birth)
         if person.entity is political_entity.THOSE_WHO_SHARE:
             # Stable families are common; the other children are raised by the Community, in a collective house.
-            in_family: bool = random.Random(seeds.derive(person.seed, 'upbringing')).random() < 2 / 3
-            pieces.append("I grew up in a family." if in_family
+            pieces.append("I grew up in a family." if person.rising is Person.Rising.FAMILY
                           else "I grew up in a collective house.")
         if high:
             pieces.append(f"I had {person.childhood}, I would say." + (" But that's the past." if warm else ""))
@@ -911,7 +910,7 @@ class SettlementChat(Conversation):
             pieces.append("I work the evening shift, so I sleep late in the morning.")
         elif shift is not None:
             pieces.append("I'm a substitute, so my hours change all the time.")
-        # Those who were sent to the polischool and are out again (the Students in it cannot be reached at all).
+        # Those who were sent to the polischool and are out again (the ones in it, once that status exists, cannot be reached at all).
         if warm and person.entity is political_entity.THOSE_WHO_SHARE and person.reputation < 20 \
                 and random.Random(seeds.derive(person.seed, 'polischool')).random() < 1 / 2:
             pieces.append("I... went to polischool, but you probably know that already...")

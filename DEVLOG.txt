@@ -55,11 +55,13 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * "You can pass". 'sol>2>3>1' is size 185, 37 settlements from 12 down.
   * Extra: androgyne.
 
+### 2026-11-22 (12/12)
+
 * TRIP TO KAISELIN
 
-> STARTED: Extra time: 217h00' + 2h45 + 16:00 - 17:15 + 17:30 - 18:45
+> STARTED: Extra time: 219h15' + 10:30 - 16:00-
 
-  * We must restart.
+  * We must restart. PC's contacts.
 
 > BACKLOG
 
@@ -78,6 +80,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Havens 7-12: Present.
   * Routine of the NPCs
   * Havens: Enter.
+  * Open: contacts work somewhere... they should really.
   * City 13-18: Present.
   * City: Enter.
   * Metropolis 19-24: Present.

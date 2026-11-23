@@ -7,6 +7,7 @@ import logging
 import math
 import os
 import random
+from statistics import NormalDist
 from typing import TYPE_CHECKING, Any, Optional, Tuple
 
 import pygame
@@ -17,7 +18,8 @@ if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
 
 from universe.society.politics import political_entity
-from universe.society.people.role import (RETIREMENT_AGE_MAX, RETIREMENT_AGE_MIN, STAFF_AGE_MAX, STAFF_AGE_MIN, Role)
+from universe.society.people.role import (CHILD, CHILD_AGE_MAX, RETIREMENT_AGE_MAX, RETIREMENT_AGE_MIN, STAFF_AGE_MAX,
+                                          STAFF_AGE_MIN, STUDENT, STUDENT_AGE_MAX, WORKING_ROLES, Role)
 import game_environment as gem
 from common.paths import resource_path
 from universe.structure import seeds
@@ -124,11 +126,6 @@ ETHNICITY_SHARES: dict[Ethnicity, float] = {
     Ethnicity.ASIAN: 0.477, Ethnicity.WHITE: 0.261, Ethnicity.LATIN: 0.099, Ethnicity.BLACK: 0.063,
     Ethnicity.ARAB: 0.04, Ethnicity.INDIAN: 0.04, Ethnicity.INDONESIAN: 0.01, Ethnicity.SIKH: 0.01,
 }
-# The ethnicities with no portraits yet show those of a look-alike one.
-PORTRAIT_FALLBACKS: dict[Ethnicity, Ethnicity] = {
-    Ethnicity.ARAB: Ethnicity.LATIN, Ethnicity.INDIAN: Ethnicity.ASIAN, Ethnicity.SIKH: Ethnicity.ASIAN,
-    Ethnicity.INDONESIAN: Ethnicity.ASIAN,
-}
 # The languages a name takes after the ethnicity, with their shares; the rest of the time it takes any other.
 NATIVE_LANGUAGES: dict[Ethnicity, dict[str, float]] = {
     Ethnicity.ASIAN: {'chinese': 0.8}, Ethnicity.WHITE: {'english': 0.8}, Ethnicity.LATIN: {'spanish': 0.8},
@@ -143,6 +140,29 @@ LANGUAGE_WEIGHTS: dict[str, float] = {
 BORN_IN_SETTLEMENT_SHARE = 0.8  # of the people: born in one of the biggest settlements, not in a small city or a town
 ETHNICITY_BIRTH_WEIGHT = 5  # how much likelier a settlement of their own ethnicity is, if it has one
 DIPLOMA_AGE = 15  # in years after birth: the date of the biggest settlements a diploma is looked for in
+RISING_FAMILY_SHARE = 2 / 3  # of the people: raised in a family, the others by the Community
+LIFESPAN_MEAN = 80  # years: the longevity of a person (0 to 1) picks their lifespan in a gauss with this mean...
+LIFESPAN_SPREAD = 5  # ...and this standard deviation
+DEPENDENT_AGE_MAX = 16  # a minor below this age has the reputation of a Dependent, from it a Student's
+DEPENDENT_REPUTATION_RANGE = (-30.0, -10.01)  # the range of the 'Dependent' title
+UNIVERSITY_FROM = 70  # the education (0 to 100) from which a person went to university
+STUDENT_REPUTATION_MIN = -10.0  # the range of the 'Student' title goes from here to 0
+FEMALE_BELOW = 100 / 3  # the physiology that looks female below this value, androgyne up to MALE_ABOVE, male above it
+MALE_ABOVE = 200 / 3
+
+
+def physiognomy(physiology: float) -> str:
+    """How a physiology (0 to 100) looks: 'female', 'androgyne' or 'male'. It chooses the portrait, and it is what the
+    profiles show of the physiology and of the attraction."""
+    return 'female' if physiology < FEMALE_BELOW else 'androgyne' if physiology <= MALE_ABOVE else 'male'
+
+
+def lifespan_of(seed: int) -> float:
+    """The lifespan, in years, of the person with this seed: their longevity, the first draw of the seed, picks a value
+    in a gauss. A person may be given an age under it before they are generated (see Person.contact)."""
+    longevity: float = random.Random(seed).random()
+    return NormalDist(LIFESPAN_MEAN, LIFESPAN_SPREAD).inv_cdf(min(max(longevity, 1e-6), 1 - 1e-6))
+
 
 class Person:
 
@@ -151,6 +171,10 @@ class Person:
         THEY = 2
         HE = 3
 
+    class Rising(Enum):  # who raised them: a family, or the Community (the collective houses)
+        FAMILY = 1
+        COMMUNITY = 2
+
     # The pronoun sets the physiology (the centre of its curve) and the attraction (the mirror one), as for the pilot.
     PHYSIOLOGY_CENTRE: dict = {Pronoun.SHE: 20, Pronoun.THEY: 50, Pronoun.HE: 80}
     ATTRACTION_CENTRE: dict = {Pronoun.SHE: 80, Pronoun.THEY: 50, Pronoun.HE: 20}
@@ -158,9 +182,9 @@ class Person:
     # region Generation
     def __init__(self, seed: int, residency: Settlement, role: Role, hired_at: datetime) -> None:
         """A person as they were when hired for `role` at `hired_at`: the role shapes their age, reputation and traits
-        once, here, and they keep them if they change role. They leave at `departure_at`."""
+        once, here, and they keep them if they change role. They leave at `departure_at`. Every person draws their
+        longevity first, so that their lifespan can be told from the seed alone (see lifespan_of)."""
         my_random = random.Random(seed)
-        social_factor: float = SOCIAL_FACTOR
         age_min: int = STAFF_AGE_MIN + role.age_raise
         age_max: int = STAFF_AGE_MAX + role.age_raise
         self.seed: int = seed
@@ -171,6 +195,56 @@ class Person:
         assert entity is not None, "Settlements, and so their staff, exist only in systems with a political entity"
         self.entity: political_entity.PoliticalEntity = entity
 
+        self.longevity: float = my_random.random()  # read later, to work out when they die (see lifespan_of)
+        self._roll_identity(my_random)
+        self._roll_traits(my_random, dependent=False)
+        seconds_after_birth: float = (my_random.random() * (age_max - age_min) + age_min) * 365.2425 * 24 * 60 * 60
+        self.dob: datetime = hired_at - timedelta(seconds=seconds_after_birth)
+        self._roll_life(my_random, residency.stellar_system.name)  # an entity with no world yet: where they work
+        self._roll_end(my_random)
+        self._init_state(residency)
+        if self.seed in gem.current_environment.persons:
+            # Apply alterations.
+            my_alterations = gem.current_environment.persons[self.seed]
+            self.first_met_at = my_alterations['first_met_at']
+            self.comment = my_alterations.get('comment', '')
+            if my_alterations.get('last_communication_at'):
+                self.last_communication_at = datetime.fromisoformat(my_alterations['last_communication_at'])
+            self.status_changes = [(datetime.fromisoformat(when), kind)
+                                   for when, kind in my_alterations.get('status_changes', [])]
+            if 'sympathy' in my_alterations:
+                self.sympathy100 = my_alterations['sympathy']
+            if 'interactions' in my_alterations:
+                for dt_str, lines in my_alterations['interactions'].items():
+                    dt = datetime.fromisoformat(dt_str)
+                    self.interactions[dt] = lines
+            self.log_description()
+
+    @classmethod
+    def contact(cls, seed: int, entity: political_entity.PoliticalEntity, dob: datetime, now: datetime) -> Person:
+        """A person from scratch, not hired by any settlement: somebody the pilot knows (see contact.py). Their date of
+        birth is given, so that the age is chosen before the person is made (under `lifespan_of(seed)`, for them to be
+        alive). The age gives the role: a Child, a Student, or one of the roles by their frequencies. Everything else
+        is drawn as for the staff, and they live in a place drawn like a birthplace, as of `now`, kept as text."""
+        person: Person = cls.__new__(cls)
+        my_random = random.Random(seed)
+        person.seed = seed
+        person.entity = entity
+        person.dob = dob
+        person.hired_at = now
+        person.longevity = my_random.random()
+        age: float = (now - dob).total_seconds() / SECONDS_PER_YEAR
+        person.role = CHILD if age < CHILD_AGE_MAX else STUDENT if age < STUDENT_AGE_MAX else my_random.choices(
+            WORKING_ROLES, weights=[role.frequency for role in WORKING_ROLES])[0]
+        person._roll_identity(my_random)
+        person._roll_traits(my_random, dependent=age < DEPENDENT_AGE_MAX)
+        person._roll_life(my_random, entity.name)
+        person._roll_end(my_random)
+        person._init_state(person._generate_place_of_birth(my_random, entity.name, now)[1])
+        return person
+
+    def _roll_identity(self, my_random: random.Random) -> None:
+        """Ethnicity, pronoun, physiology, attraction, and each name with its own language."""
         self.race: Ethnicity = my_random.choices(list(ETHNICITY_SHARES), weights=list(ETHNICITY_SHARES.values()))[0]
 
         rnd: float = my_random.random()
@@ -189,13 +263,22 @@ class Person:
 
         self.name: str = _pick_name(my_random, f'{self.name_language}_{gender}_names.txt')
         self.surname: str = _pick_name(my_random, f'{self.surname_language}_{gender}_surnames.txt')
-        if role.reputation_bonus >= 0:
-            self.reputation: float = 5 * social_factor * my_random.gauss(1.0, 0.3) + role.reputation_bonus
+
+    def _roll_traits(self, my_random: random.Random, dependent: bool) -> None:
+        """Reputation, empathy, sociability and loyalty, shaped by the role. A minor under DEPENDENT_AGE_MAX is a
+        Dependent (`dependent`), whatever their role."""
+        role: Role = self.role
+        if dependent:
+            self.reputation: float = my_random.uniform(*DEPENDENT_REPUTATION_RANGE)
+        elif role is STUDENT:
+            self.reputation = my_random.uniform(STUDENT_REPUTATION_MIN, 0.0)
         else:
-            self.reputation: float = 5 * social_factor * my_random.gauss(1.0, 0.3) * -role.reputation_bonus
-        # Never below 0: a Student (a polischool departure, a status of the staffing history) is not made by chance.
-        # Generation is for a role for now; a future kind of generation (children, for one) may start lower.
-        self.reputation = max(self.reputation, 0.0)
+            if role.reputation_bonus >= 0:
+                self.reputation = 5 * SOCIAL_FACTOR * my_random.gauss(1.0, 0.3) + role.reputation_bonus
+            else:
+                self.reputation = 5 * SOCIAL_FACTOR * my_random.gauss(1.0, 0.3) * -role.reputation_bonus
+            # Never below 0: a reputation under it (a Student, a Dependent) is not made by chance.
+            self.reputation = max(self.reputation, 0.0)
 
         self.empathy100: float = my_random.random() * 100
         self.empathy100 = _nudged(self.empathy100, role.personality_bonus[1])
@@ -210,9 +293,10 @@ class Person:
 
         self.sympathy100: float = 50.0
 
-        seconds_after_birth: float = (my_random.random() * (age_max - age_min) + age_min) * 365.2425 * 24 * 60 * 60
-        self.dob: datetime = hired_at - timedelta(seconds=seconds_after_birth)
-        self.planet_of_birth, self.place_of_birth = self._generate_place_of_birth(my_random, residency)
+    def _roll_life(self, my_random: random.Random, fallback_world: str) -> None:
+        """What is drawn once the date of birth is known: the birthplace, childhood, hobby, what the person would be
+        ideal for, perception, education, sexuality, ideology and rising."""
+        self.planet_of_birth, self.place_of_birth = self._generate_place_of_birth(my_random, fallback_world, self.dob)
         self.childhood: str = self._generate_childhood(my_random)
         self.hobby: str = self._generate_hobby(my_random)
         self.ideal_role_dimensions: tuple = (
@@ -224,12 +308,19 @@ class Person:
         self.education: float = my_random.uniform(0, 100)
         self.sexuality: float = my_random.uniform(0, 100)
         self.ideology: float = my_random.random()  # a placeholder: the ideologies of the entity will read it
-        self.longevity: float = my_random.random()  # read later, to work out when they die
+        self.rising: Person.Rising = Person.Rising.FAMILY if my_random.random() < RISING_FAMILY_SHARE \
+            else Person.Rising.COMMUNITY
         my_random.random()  # Space for further characteristics.
-        retirement_age: float = my_random.uniform(RETIREMENT_AGE_MIN, RETIREMENT_AGE_MAX) + max(0, role.age_raise)
+
+    def _roll_end(self, my_random: random.Random) -> None:
+        """The retirement and the seed of the portrait: the last draws."""
+        retirement_age: float = my_random.uniform(RETIREMENT_AGE_MIN, RETIREMENT_AGE_MAX) + max(0, self.role.age_raise)
         self.retirement_at: datetime = self.dob + timedelta(seconds=retirement_age * SECONDS_PER_YEAR)
         self._icon_seed: int = my_random.getrandbits(63)
 
+    def _init_state(self, residency: Any) -> None:
+        """What the person starts with in the game: where they live (a settlement, or a text for the ones that are only
+        known), no portrait loaded, no talks, no comment."""
         self.residency: Any = residency
         self.last_communication_at: Optional[datetime] = None
 
@@ -245,22 +336,6 @@ class Person:
         # What happened to the person because of the pilot, with its date: (date, 'imprisoned'). Retirement is not
         # here: it comes from the seed.
         self.status_changes: list[tuple[datetime, str]] = []
-        if self.seed in gem.current_environment.persons:
-            # Apply alterations.
-            my_alterations = gem.current_environment.persons[self.seed]
-            self.first_met_at = my_alterations['first_met_at']
-            self.comment = my_alterations.get('comment', '')
-            if my_alterations.get('last_communication_at'):
-                self.last_communication_at = datetime.fromisoformat(my_alterations['last_communication_at'])
-            self.status_changes = [(datetime.fromisoformat(when), kind)
-                                   for when, kind in my_alterations.get('status_changes', [])]
-            if 'sympathy' in my_alterations:
-                self.sympathy100 = my_alterations['sympathy']
-            if 'interactions' in my_alterations:
-                for dt_str, lines in my_alterations['interactions'].items():
-                    dt = datetime.fromisoformat(dt_str)
-                    self.interactions[dt] = lines
-            self.log_description()
 
     def _roll_language(self, my_random: random.Random) -> str:
         """The language of one name: one of the ethnicity's own by their shares, else any other by its weight."""
@@ -273,18 +348,20 @@ class Person:
         others: list[str] = [language for language in LANGUAGE_WEIGHTS if language not in native]
         return my_random.choices(others, weights=[LANGUAGE_WEIGHTS[language] for language in others])[0]
 
-    def _generate_place_of_birth(self, my_random: random.Random, residency: Settlement) -> tuple[str, str]:
-        """Where they were born, as (world, place), among the biggest places of their entity in the year they were born
-        (see BiggestPlaces): mostly a settlement, by its size and likelier if its ethnicity is theirs; else a small city
-        or a town on a big world. The world is the place's own, so the two never disagree."""
-        biggest: Biggest = gem.current_environment.galaxy.biggest_places.at(self.entity, self.dob)
+    def _generate_place_of_birth(self, my_random: random.Random, fallback_world: str,
+                                 when: datetime) -> tuple[str, str]:
+        """A place, as (world, place), among the biggest places of their entity in the year of `when` (see
+        BiggestPlaces; the birthplace is the one of the year of birth): mostly a settlement, by its size and likelier if
+        its ethnicity is theirs; else a small city or a town on a big world, which is `fallback_world` if the entity has
+        none yet. The world is the place's own, so the two never disagree."""
+        biggest: Biggest = gem.current_environment.galaxy.biggest_places.at(self.entity, when)
         if biggest.settlements and my_random.random() < BORN_IN_SETTLEMENT_SHARE:
             place: Place = my_random.choices(biggest.settlements, weights=[
                 settlement.size * (ETHNICITY_BIRTH_WEIGHT if settlement.ethnicity == self.race else 1)
                 for settlement in biggest.settlements])[0]
             return place.world, f"{place.name}, {place.world}"
         world: str = my_random.choices(biggest.worlds, weights=[big.size for big in biggest.worlds])[0].name \
-            if biggest.worlds else residency.stellar_system.name  # an entity with no world yet: where they work
+            if biggest.worlds else fallback_world
         return world, ('a small city' if my_random.random() < 2 / 3 else 'a town') + ", " + world
 
     def diploma_place(self) -> str:
@@ -339,30 +416,31 @@ class Person:
         return self._icon
 
     def _load_icon(self, my_random: random.Random) -> None:
-        """The portrait, into `_icon`: one of the pictures for the person's occupation, race, age and gender, by the
-        seed. In a settlement the occupation is the role's `portrait`, or 'uniform' when the role has none for them."""
-        age_group: str = 'young' if self.age < 30\
+        """The portrait, into `_icon`: one of the pictures for the person's occupation, race, age and physiognomy, by
+        the seed. The occupation is the role's `portrait`, or 'uniform' when the role has none for them."""
+        age_group: str = 'child' if self.age < CHILD_AGE_MAX\
+            else 'teen' if self.age < STUDENT_AGE_MAX\
+            else 'young' if self.age < 30\
             else 'adult' if self.age < 45\
             else 'mature' if self.age < 65\
             else 'old'
+        # Who works without a university diploma starts early: they are shown as young, whatever their age.
+        if self.age >= STUDENT_AGE_MAX and self.role not in (CHILD, STUDENT) and self.education < UNIVERSITY_FROM \
+                and self.retirement_at > gem.current_environment.date_time:
+            age_group = 'young'
 
-        from universe.artifacts.settlements.settlement import Settlement
-        occupations: list[str] = [self.role.portrait, 'uniform'] if isinstance(self.residency, Settlement)\
-            else ['generic']
-        ethnicities: list[Ethnicity] = [self.race] + ([PORTRAIT_FALLBACKS[self.race]]
-                                                       if self.race in PORTRAIT_FALLBACKS else [])
+        occupations: list[str] = [self.role.portrait, 'uniform']
         portraits_dir = resource_path('portraits')
         try:
             names = os.listdir(portraits_dir)
         except OSError:
             names = []
 
-        # Sorted, so the same seed always picks the same portrait whatever order the OS lists the files in. The
-        # person's own ethnicity comes before their occupation.
+        # Sorted, so the same seed always picks the same portrait whatever order the OS lists the files in.
         candidates: list[str] = []
-        sex: str = 'male' if self.physiology > 50 else 'female'
-        prefixes: list[str] = [f"{occupation}.{ethnicity.name.lower()}.{age_group}.{sex}"
-                               for ethnicity in ethnicities for occupation in occupations]
+        look: str = physiognomy(self.physiology)
+        prefixes: list[str] = [f"{occupation}.{self.race.name.lower()}.{age_group}.{look}"
+                               for occupation in occupations]
         for prefix in prefixes:
             candidates = sorted(name for name in names if name.startswith(prefix))
             if candidates:
@@ -452,6 +530,8 @@ class Person:
         from universe.artifacts.settlements.settlement import Settlement
         if isinstance(self.residency, Settlement):
             result.append(('Residency', self.residency.residency_line()))
+        elif isinstance(self.residency, str):
+            result.append(('Residency', self.residency))
         return result
 
     def how_happy_with_role(self) -> int:
@@ -588,9 +668,14 @@ class Person:
             self.record()
         return self
 
+    def nudge_sympathy(self, change: float) -> Person:
+        """Changes the sympathy, without saving it: for the people who are not among those the pilot talked to."""
+        self.sympathy100 = _nudged(self.sympathy100, change)
+        return self
+
     def adjust_sympathy(self, change: float) -> Person:
         """Changes the sympathy and saves it (see record)."""
-        self.sympathy100 = _nudged(self.sympathy100, change)
+        self.nudge_sympathy(change)
         logger.debug(f"Sympathy of {self.get_full_name()} changed to {self.sympathy100:.2f}")
         return self.record()
     # endregion
