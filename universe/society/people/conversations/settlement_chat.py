@@ -903,14 +903,15 @@ class SettlementChat(Conversation):
                           else f"I got my diploma in {diploma}.")
         elif person.education >= 20:
             pieces.append("I wanted to work, not study.")
-        shift: Optional[int] = None if person.role.shifts == 1 and person.role.vacation == 0 \
-            else person.residency.shift_of(person)
-        if shift == 0:
-            pieces.append("I work the night shift, so I sleep through the day.")
-        elif shift == 1:
-            pieces.append("I work the day shift, so I sleep at night.")
-        elif shift == 2:
-            pieces.append("I work the evening shift, so I sleep late in the morning.")
+        shift: Optional[int] = None if person.role.always_on_duty else person.residency.shift_of(person)
+        if shift is not None and shift < person.role.shifts:
+            start: int = person.role.starts[shift]  # by when the shift starts: night, day or evening
+            if start < 6:
+                pieces.append("I work the night shift, so I sleep through the day.")
+            elif start < 12:
+                pieces.append("I work the day shift, so I sleep at night.")
+            else:
+                pieces.append("I work the evening shift, so I sleep late in the morning.")
         elif shift is not None:
             pieces.append("I'm a substitute, so my hours change all the time.")
         # Those sent to the polischool and out again (the ones still in it, once that status exists, are unreachable).

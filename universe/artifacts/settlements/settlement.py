@@ -17,7 +17,7 @@ from common.vector3 import Vector3
 import game_environment as gem
 from universe.structure import seeds
 from universe.artifacts.settlements.settlement_kind import SettlementKind
-from universe.society.people.role import COM_OFFICER, COORDINATOR, DOCKMASTER, STEVEDORE, Role
+from universe.society.people.role import COM_OFFICER, COORDINATOR, DOCKMASTER, SHIFT_HOURS, STEVEDORE, Role
 from universe.society.people.staffing import Staffing
 
 if TYPE_CHECKING:
@@ -27,11 +27,11 @@ if TYPE_CHECKING:
     from universe.artifacts.spaceships.ship import Ship
 
 DATE_FORMAT = '%Y-%m-%d %H:%M:%S.%f'  # the dates a settlement saves
-SHIFT_HOURS = 8  # a shift of the staff, from the start of the day: shift 0 at 00:00, shift 1 at 08:00, shift 2 at 16:00
 FREE_HOURS_AFTER_SHIFT = 6  # after a shift, free for this long, then resting for REST_HOURS (see _is_free)
 REST_HOURS = 8
 
 logger = logging.getLogger(__name__)
+
 
 class SettlementFocus(Enum):
     RESOURCE_EXTRACTION = 0
@@ -304,38 +304,64 @@ class Settlement(Updatable):
 
     # region Rota
     @staticmethod
-    def _shift_start(now: datetime, shift: int) -> datetime:
-        """The latest start, at or before `now`, of the 8-hour `shift` of the day (0, 1 or 2)."""
-        start = now.replace(hour=SHIFT_HOURS * shift, minute=0, second=0, microsecond=0)
+    def _shift_start(now: datetime, hour: int) -> datetime:
+        """The latest start, at or before `now`, of a shift that starts at `hour` of the day."""
+        start = now.replace(hour=hour, minute=0, second=0, microsecond=0)
         return start if start <= now else start - timedelta(days=1)
 
-    def _substitute_covers(self, role: Role, shift_start: datetime, team: int = 0) -> bool:
-        """Whether the substitute of `team` of `role` is on duty in the shift that starts at `shift_start`. It is a draw
-        from the settlement's seed and that start, so a shift always has the same answer, whatever the visits."""
+    @staticmethod
+    def _active_shifts(role: Role, now: datetime) -> List[Tuple[int, datetime]]:
+        """The shifts of `role` that are on at `now`, as (shift, start). The shifts of a role may overlap or leave a gap
+        (the day of a teacher); the role that is on duty all the time is always on its only shift."""
+        if role.always_on_duty:
+            return [(0, now.replace(hour=0, minute=0, second=0, microsecond=0))]
+        shifts = [(shift, Settlement._shift_start(now, hour)) for shift, hour in enumerate(role.starts)]
+        return [(shift, start) for shift, start in shifts if now - start < timedelta(hours=SHIFT_HOURS)]
+
+    def _substitute_covers(self, role: Role, shift: int, shift_start: datetime, team: int = 0) -> bool:
+        """Whether the substitute of `team` of `role` is on duty in the `shift` that starts at `shift_start`. It is a draw
+        from the settlement's seed and that start, so a shift always has the same answer, whatever the visits. The
+        substitute is one: when a shift that started earlier and is still on is covered, the member of this one is not on
+        leave, so a team never has two members on leave at once."""
         if role.vacation <= 0:
             return False
         keys = (role.seed_kind, shift_start.isoformat()) + ((team,) if team else ())
-        draw = random.Random(seeds.derive(self.seed, 'vacation', *keys))
-        return draw.random() < role.vacation
+        if random.Random(seeds.derive(self.seed, 'vacation', *keys)).random() >= role.vacation:
+            return False
+        for other, hour in enumerate(role.starts):
+            earlier = self._shift_start(shift_start, hour)
+            if other != shift and earlier < shift_start and shift_start - earlier < timedelta(hours=SHIFT_HOURS) \
+                    and self._substitute_covers(role, other, earlier, team):
+                return False
+        return True
 
-    def _pick_on_duty(self, role: Role, shift_start: datetime) -> None:
-        """The members of `role` on duty in the shift that starts at `shift_start`: one for each team, its shift member
-        or its substitute when the substitute covers that shift (see _substitute_covers)."""
+    def _pick_on_duty(self, role: Role, now: datetime) -> None:
+        """The members of `role` on duty at `now`: for each team and each shift that is on, its member or the substitute
+        when the substitute covers that shift (see _substitute_covers). Nobody, when no shift is on."""
         members = self.roster(role)
         size = role.team_size
         on_duty: List[Person] = []
         for team in range(self.teams_now()[role]):
             team_members = members[team * size:(team + 1) * size]
-            if self._substitute_covers(role, shift_start, team):
-                on_duty.append(team_members[role.shifts])
-            else:
-                on_duty.append(team_members[shift_start.hour // SHIFT_HOURS % role.shifts])
+            for shift, start in self._active_shifts(role, now):
+                covered = self._substitute_covers(role, shift, start, team)
+                on_duty.append(team_members[role.shifts if covered else shift])
         self.on_duty[role] = on_duty
 
     def _pick_all_on_duty(self, now: datetime) -> None:
-        shift_start = self._shift_start(now, now.hour // SHIFT_HOURS)
         for role in self.teams_now():
-            self._pick_on_duty(role, shift_start)
+            self._pick_on_duty(role, now)
+
+    def _next_change(self, after: datetime) -> datetime:
+        """The next time after `after` at which somebody may start or stop working: the starts and ends of the shifts of
+        the roles here (and the three shifts of the day, as the roles that are on duty all the time have no hours)."""
+        hours: set[int] = {0, 8, 16}
+        for role in self.teams_now():
+            for hour in role.starts:
+                hours.update((hour, (hour + SHIFT_HOURS) % 24))
+        midnight = after.replace(hour=0, minute=0, second=0, microsecond=0)
+        moments = [midnight + timedelta(days=day, hours=hour) for day in (0, 1) for hour in hours]
+        return min(moment for moment in moments if moment > after)
 
     @staticmethod
     def _is_free(elapsed: timedelta) -> bool:
@@ -346,16 +372,16 @@ class Settlement(Updatable):
         return hours >= SHIFT_HOURS and not rest_start <= hours < rest_start + REST_HOURS
 
     def _substitute_available(self, role: Role, now: datetime, team: int) -> bool:
-        """The substitute is not listed while covering the current shift; otherwise the rest after the latest shift he
-        covered among the last three (none: he is free)."""
-        current = self._shift_start(now, now.hour // SHIFT_HOURS)
-        if self._substitute_covers(role, current, team):
-            return False
-        for back in range(1, 4):
-            start = current - timedelta(hours=SHIFT_HOURS * back)
-            if self._substitute_covers(role, start, team):
-                return self._is_free(now - start)
-        return True
+        """The substitute is not listed while covering a shift; otherwise the rest after the latest shift they covered
+        in the last days (none: they are free)."""
+        latest: Optional[datetime] = None
+        for shift, hour in enumerate(role.starts):
+            for back in range(3):
+                start = self._shift_start(now, hour) - timedelta(days=back)
+                if self._substitute_covers(role, shift, start, team):
+                    latest = start if latest is None else max(latest, start)
+                    break
+        return latest is None or self._is_free(now - latest)
 
     def is_available(self, person: Person, now: datetime) -> bool:
         """Whether `person` is listed for a chat at `now`: not on vacation (the substitute covers their shift), not
@@ -363,7 +389,7 @@ class Settlement(Updatable):
         Dependents and Students are listed like anybody else. TODO: nobody sent to the polischool (a soft prison for
         adults whose reputation fell) is listed; that status does not exist yet."""
         role = person.role
-        if role.shifts == 1 and role.vacation == 0:
+        if role.always_on_duty:
             return True
         members = self.roster(role)
         if person not in members:
@@ -371,8 +397,8 @@ class Settlement(Updatable):
         team, shift = divmod(members.index(person), role.team_size)
         if shift == role.shifts:
             return self._substitute_available(role, now, team)
-        start = self._shift_start(now, shift)
-        if self._substitute_covers(role, start, team):
+        start = self._shift_start(now, role.starts[shift])
+        if self._substitute_covers(role, shift, start, team):
             return False
         return self._is_free(now - start)
 
@@ -394,11 +420,8 @@ class Settlement(Updatable):
                      " made yet.",
             ))
         self.generate_staff()
-        shift = gem.current_environment.date_time.hour // 8
         self._pick_all_on_duty(gem.current_environment.date_time)
-        self.next_update_at: datetime = gem.current_environment.date_time
-        self.next_update_at = self.next_update_at.replace(hour=8 * shift, minute=0, second=0, microsecond=0)
-        self.next_update_at += timedelta(hours=8)
+        self.next_update_at: datetime = self._next_change(gem.current_environment.date_time)
         if self not in update_queue:  # prepare runs each time ground near the settlement is made: one entry only
             update_queue.add(self)
 
@@ -517,13 +540,13 @@ class Settlement(Updatable):
         return min(when for when in due if when is not None)
 
     def update(self, game_date_time: datetime) -> None:
-        """What is due: the end of the handling, and the next employee on duty (the shifts are 8 hours)."""
+        """What is due: the end of the handling, and the next employee on duty (the change of shift)."""
         if self.handling_due_at is not None and self.handling_due_at <= game_date_time:
             import universe.society.people.player as gpp  # local: the player loads the world, which loads this module
             self._finish_handling(gpp.current_player.ship, game_date_time)
         self.generate_staff(game_date_time)
         if self.next_update_at <= game_date_time:
             self._pick_all_on_duty(game_date_time)
-            self.next_update_at += timedelta(hours=8)
+            self.next_update_at = self._next_change(game_date_time)
         update_queue.add(self)
     # endregion

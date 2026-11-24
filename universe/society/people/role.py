@@ -1,10 +1,11 @@
 """The roles of the staff of a settlement (universe/artifacts/settlements/settlement.py says which roles it has, and how
 many teams of each).
 
-A role is data only: what depends on the role and not on the settlement. The teams, the rota, the substitute and the
-people themselves belong to the settlement (see people/staffing.py). A role with shifts takes one member for each 8-hour
-shift, and one more is the substitute, on duty when a shift member is on leave (`vacation` is the chance of that). A
-role with one shift and no vacation is on duty all the time.
+A role is data only: what depends on the role and not on the settlement. The teams, the rota, the substitutes and the
+people themselves belong to the settlement (see people/staffing.py). A role with shifts takes one member for each
+SHIFT_HOURS-hour shift, and one more is the substitute, on duty when a shift member is on leave (`vacation` is the
+chance of that). The shifts follow each other from midnight unless `shift_starts` says otherwise (they may then
+overlap, or leave the day uncovered). A role with one shift and no vacation is on duty all the time.
 
 A person gets the role's traits once, when hired (see Person): a later change of role does not change them.
 """
@@ -18,6 +19,7 @@ RETIREMENT_AGE_MIN = 65  # the age range of the retirement; a positive `age_rais
 RETIREMENT_AGE_MAX = 70  # the top of the hiring range never retires at once
 CHILD_AGE_MAX = 13  # below this age a person is a Child, and from it to STUDENT_AGE_MAX a Student (a teen)
 STUDENT_AGE_MAX = 20  # from this age on a person is an adult
+SHIFT_HOURS = 8  # the length of every shift of the staff
 
 
 @dataclass(frozen=True)
@@ -32,6 +34,17 @@ class Role:
     reputation_bonus: float = 0.0  # added to the reputation of each person if positive, multiplied if negative
     portrait: str = 'uniform'  # the part of the portrait file names (common/resources/portraits) that the role uses
     frequency: float = 0.0  # Just a number to compare with others, no real probability.
+    shift_starts: tuple = ()  # the hour of the day each shift starts at; empty: one after the other from 00:00
+
+    @property
+    def always_on_duty(self) -> bool:
+        """The one-shift role without vacation, on duty all the time."""
+        return self.shifts == 1 and self.vacation == 0
+
+    @property
+    def starts(self) -> tuple[int, ...]:
+        """The hour of the day each shift starts at."""
+        return self.shift_starts or tuple(SHIFT_HOURS * shift for shift in range(self.shifts))
 
     @property
     def team_size(self) -> int:
@@ -187,10 +200,11 @@ TEACHER = Role(
     reputation_bonus=5,
     personality_bonus=(0, 10, 5),  #loy, emp, soc
     ideal_for=(60, 50, 60),
-    shifts=2, # This must be correctly implemented: 6:00 - 22:00, THREE teams.
-    vacation=0.33, # Two substitutes.
+    shifts=2,
+    shift_starts=(8, 14),  # 8:00 to 16:00 and 14:00 to 22:00: they overlap, and the night has no teacher
+    vacation=0.33,  # a team is its two teachers and one substitute, who is never needed by both at once
     portrait="hydroponic",
-    frequency=1,
+    frequency=20,
     )
 
 # Leaders are always available but work when they please.

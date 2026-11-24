@@ -67,12 +67,13 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Portal base 2 - structure.
   * Portal base 3 - present.
   * Portal base 3 - structure... Chat divided by ring?
-
+  * Extra: Sikh. Dialog.
+  * NPCs: Teachers: Special rota and talk_teacher.
+  
 > STARTED: Extra time: 212h45' + 15:00-17:15 + 21:00-
 
-  * Extra: Sikh. Dialog - what is that on your head?
-  * NPCs: Teachers: Special rota and talk_teacher.
-
+  * Portal base 4 - present and name ("Charlie-Solicitude" but only sometimes)
+  * Portal base 4 - structure.
 
 > BACKLOG
 

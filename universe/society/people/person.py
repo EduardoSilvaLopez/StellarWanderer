@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 
 from universe.society.politics import political_entity
 from universe.society.people.role import (CHIEF_CAPTAIN, CHILD, CHILD_AGE_MAX, GUNNER, RETIREMENT_AGE_MAX,
-                                          RETIREMENT_AGE_MIN, SECURITY, STAFF_AGE_MAX, STAFF_AGE_MIN, STUDENT,
-                                          STUDENT_AGE_MAX, WORKING_ROLES, Role)
+                                          RETIREMENT_AGE_MIN, SECURITY, SHIFT_HOURS, STAFF_AGE_MAX, STAFF_AGE_MIN,
+                                          STUDENT, STUDENT_AGE_MAX, WORKING_ROLES, Role)
 import game_environment as gem
 from common.paths import resource_path
 from universe.structure import seeds
@@ -525,15 +525,14 @@ class Person:
     def work_hours_text(self) -> str:
         """When the person works in their outpost, as a phrase for the chat: "all the time" for the Coordinator,
         "from time to time" for the substitute, else the shift as "from 16 to 24" (the hours of the day)."""
-        from universe.artifacts.settlements.outpost import SHIFT_HOURS
-        if self.role.shifts == 1 and self.role.vacation == 0:
+        if self.role.always_on_duty:
             return "24/7, as usual"
         shift: Optional[int] = self.residency.shift_of(self)
         if shift is None:
             return "nowhere anymore"
         if shift == self.role.shifts:
             return "from time to time"
-        start: int = shift * SHIFT_HOURS
+        start: int = self.role.starts[shift]
         return f"from {start} to {start + SHIFT_HOURS}"
 
     def description_fields(self) -> list[tuple[str, str]]:
