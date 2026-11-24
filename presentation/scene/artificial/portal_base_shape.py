@@ -2,7 +2,10 @@
 is toward -z), x and y are the width and the height of the hangar.
 
 At a ring radius of 100 m (`REFERENCE_RADIUS`) the parts are, from the outside in:
-  * the ring: 10 m thick (radially) and 15 m wide, spinning. The floor is just inside its outer wall.
+  * the ring: 10 m thick (radially) and 15 m wide, spinning. Its floor is just inside its outer wall, and "up" is
+    toward the axis, so the outer and the inner walls are the floor and the ceiling (dark plating with a few beacons
+    for the ships that approach, and the sector numbers on the ceiling), and the two faces at the ends are the sides,
+    where the levels of the buildings show as rows of windows, some lit.
   * four spokes, 2.5 x 2.5 m, at 0, 90, 180 and 270 degrees, from the hub to the ring (the lifts go along them).
   * the hub: a cylinder of 9 m of radius and 8 m long, spinning, where the spokes meet. Behind the hangar.
   * the hangar: a box of 12 m wide, 10 high and 44 deep, its four long edges cut (an octagon with four short sides
@@ -16,6 +19,12 @@ At a ring radius of 100 m (`REFERENCE_RADIUS`) the parts are, from the outside i
 Every dimension grows in proportion to the ring's radius, but the textures keep their size in metres: a bigger base
 has more plating and more windows, not bigger ones (the textures are in tools/generate_portal_base_texture.py).
 
+A base of the medium size (`make_model(..., medium=True)`, dimensions in universe/artifacts/settlements/
+portal_base_solid.py, fixed whatever the radius) has, behind the small ring's hub, an octagonal chamber that does not
+spin (three times the hangar), then a hub, six spokes and a ring three times those of the small one, spinning on their
+own (slower, for the same weight). The thrusters are the medium ring's, larger, and the small ring has none. The
+medium ring is the same, with more levels.
+
 The light is the star's alone and is parallel to the axis, so a face is lit by how much it looks at the star and nothing
 changes as the ring spins: the lighting is baked into the colours of the vertices once.
 
@@ -24,10 +33,17 @@ draws with their own texture, those that spin with the ring and those that do no
 
 from __future__ import annotations
 import math
+import random
 from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
+
+from universe.artifacts.settlements.portal_base_solid import (
+    CHAMBER_CHAMFER, CHAMBER_DEPTH, CHAMBER_HEIGHT, CHAMBER_WIDTH, MEDIUM_HUB_LENGTH, MEDIUM_HUB_RADIUS,
+    MEDIUM_RING_RADIUS, MEDIUM_RING_THICKNESS, MEDIUM_RING_WIDTH, MEDIUM_SPOKES, MEDIUM_SPOKE_SIZE,
+    MEDIUM_THRUSTER_LENGTH, MEDIUM_THRUSTER_RADIUS, FLOOR_RADIUS_FRACTION, medium_centre_z,
+)
 
 REFERENCE_RADIUS = 100.0  # m, the outer radius of the ring that the dimensions below are for
 
@@ -37,7 +53,18 @@ HUB_RADIUS = 9.0
 HUB_LENGTH = 8.0
 SPOKE_SIZE = 2.5
 SPOKE_TILE = 8.0  # m that the spoke texture covers
-SIDE_TILE = 32.0  # m that the side texture covers, along the wall (its band is the first 10 m across)
+SIDE_TILE = 32.0  # m that the plain plating of the sides covers
+LEVELS_TILE = 64.0  # m that the levels texture covers along the wall (across it, 32 m)
+LEVEL_STEPS = 16  # the shifts of a tile of the levels texture: whole bands of windows
+SIDE_SEGMENTS = 24  # for each tile of the levels texture, so that the plain parts round the engines fit
+LEVEL_PITCH = 2.5  # m, about how high a level of the sides is: the rows are whole, so a base gets 2.2 to 3 m
+LEVEL_TEXELS = 2.0  # m of the levels texture that a row of windows covers (tools/generate_portal_base_texture.py)
+SHIELD_V = 24.0 / SIDE_TILE  # where the shielding band starts in the levels texture (after its twelve rows)
+CEILING_CELL = 8.0  # m, a cell of the transparent sections of the medium ring's ceiling
+CEILING_CELLS_ACROSS = 4  # of them across the ring
+CEILING_PAD = 12.0  # m of plating between a transparent section and a lift or a number
+SIDE_MARGIN = 2.0  # m of plain plating on a side, next to the ceiling and next to the floor, before the windows
+ENGINE_CLEARANCE = 1.6  # radii of a thruster's housing, round it on the side it sits on, without windows
 HANGAR_WIDTH = 12.0
 HANGAR_HEIGHT = 10.0
 HANGAR_DEPTH = 44.0
@@ -62,8 +89,10 @@ AMBIENT_REAR = 0.16  # on a face that looks away from it
 AMBIENT_INTERIOR = 0.32  # in the docking place, which is dark, with a few lamps
 AMBIENT_DOOR = 0.2  # on the doors and the ramp, which are darker than the walls
 
-MARKS_SIZE = (1024, 512)  # the marks sheet; its rectangles (x, y, w, h) match tools/generate_portal_base_texture.py
-NUMBERS = [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256)]
+MARKS_SIZE = (1024, 768)  # the marks sheet; its rectangles (x, y, w, h) match tools/generate_portal_base_texture.py
+# The sector numbers: the small ring has the first four, the medium ring all six.
+NUMBERS = [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256), (0, 512, 256, 256),
+           (256, 512, 256, 256)]
 STRIPES = (0, 272, 768, 64)
 CHEVRON = (784, 272, 224, 224)
 
@@ -91,21 +120,39 @@ class Mesh:
 
 @dataclass(frozen=True)
 class BaseModel:
-    """A portal base ready to draw. `spinning` and `fixed` are what the ring carries and what the hangar is."""
+    """A portal base ready to draw. `spinning` and `fixed` are what the ring carries and what the hangar is; the
+    `medium_` meshes are what the medium ring carries (empty when the base has none). `radius` is that of the largest
+    ring."""
     radius: float
     scale: float
+    medium: bool
+    plume_scale: float  # the size of a thruster in the units of the reference small ring's
+    back_z: float  # m, the farthest point of the base behind the small ring's centre, away from the star
     spinning_hull: Mesh
+    walls: Mesh  # the floor and the ceiling of the small ring
+    medium_walls: Mesh  # the floor of the medium ring
+    medium_panes: Mesh  # the transparent sections of its ceiling, one between each lift and the next number
+    side_plating: Mesh  # the plain parts of the small ring's sides: by the ceiling and the floor, and round engines
+    medium_side_plating: Mesh
     spokes: Mesh
+    medium_hull: Mesh
+    medium_spokes: Mesh
+    medium_sides: Mesh
     sides: Mesh  # the two side walls of the ring, with the windows where people stand
     fixed_hull: Mesh  # the frame of the mouth
     hangar: Mesh  # the outer sides of the hangar, with its own atlas
     interior: Mesh
     doors: Mesh  # the ramp and the doors of the docking place: darker, with the interior texture
     spinning_marks: Mesh
+    medium_marks: Mesh  # the six sector numbers of the medium ring, on its ceiling
     fixed_marks: Mesh
-    nozzles: list[Vector]  # where the plume of each thruster begins, in the spinning frame
+    nozzles: list[Vector]  # where the plume of each thruster begins, in the frame of the ring that carries them
     bounding_radius: float  # m, of a sphere round the origin that holds the base, without the plumes
     plume_start_z: float  # m, the z of the thrusters' exits
+
+    def reach(self, plume_length: float) -> float:
+        """m from the origin to the farthest point of the base with its plumes (a sphere that holds it all)."""
+        return math.hypot(self.radius, max(abs(self.plume_start_z) + plume_length, self.back_z))
 
 
 class Builder:
@@ -195,20 +242,39 @@ def wall(builder: Builder, radius: float, z0: float, z1: float, outward: bool, t
                      (sign * math.cos(middle), sign * math.sin(middle), 0.0))
 
 
-def annulus(builder: Builder, z: float, inner: float, outer: float, normal_z: float, tile: float) -> None:
-    """A flat ring round the z axis: its texture runs along the angle, and across it from the inner edge."""
+def annulus(builder: Builder, z: float, inner: float, outer: float, normal_z: float, tile: float,
+            v_start: float = 0.0, v_end: float | None = None, keep: Callable[[float], bool] | None = None,
+            segments: int | None = None, shuffle: random.Random | None = None) -> None:
+    """A flat ring round the z axis: its texture runs along the angle, and across it from the inner edge, from
+    `v_start` to `v_end` (by default as many tiles as it is wide). `keep` tells, for the angle of the middle of a
+    segment, whether it is made; `segments` is how many it has (to fit another ring's partition). With `shuffle`
+    each tile of the texture round the ring is shifted by whole `LEVEL_STEPS`ths and mirrored or not, drawn from it,
+    so that the same pattern does not come round and round."""
+    if v_end is None:
+        v_end = v_start + (outer - inner) / tile
     tiles = max(1, round(math.tau * outer / tile))
-    segments = SEGMENTS_PER_TILE * tiles
+    segments = segments or SEGMENTS_PER_TILE * tiles
+    per_tile = segments / tiles
+    variants: dict[int, tuple[float, bool]] = {}
     for index in range(segments):
         angles = [math.tau * index / segments, math.tau * (index + 1) / segments]
+        if keep is not None and not keep(0.5 * (angles[0] + angles[1])):
+            continue
         us = [tiles * index / segments, tiles * (index + 1) / segments]
         if normal_z < 0.0:  # seen from the star's side, the angle runs the other way: the text must not be mirrored
             us = [tiles - u for u in us]
+        if shuffle is not None:
+            tile_number = min(tiles - 1, int(index / per_tile))
+            if tile_number not in variants:
+                variants[tile_number] = (shuffle.randrange(LEVEL_STEPS) / LEVEL_STEPS, shuffle.random() < 0.5)
+            shift, mirrored = variants[tile_number]
+            first = math.floor(min(us) + 1e-6)
+            us = [(1.0 - (u - first) if mirrored else u - first) + shift for u in us]
         points = [(inner * math.cos(angles[0]), inner * math.sin(angles[0]), z),
                   (outer * math.cos(angles[0]), outer * math.sin(angles[0]), z),
                   (outer * math.cos(angles[1]), outer * math.sin(angles[1]), z),
                   (inner * math.cos(angles[1]), inner * math.sin(angles[1]), z)]
-        uvs = [(us[0], 0.0), (us[0], (outer - inner) / tile), (us[1], (outer - inner) / tile), (us[1], 0.0)]
+        uvs = [(us[0], v_start), (us[0], v_end), (us[1], v_end), (us[1], v_start)]
         builder.quad(points, uvs, (0.0, 0.0, normal_z))
 
 
@@ -256,8 +322,96 @@ def marks_rect(region: tuple[int, int, int, int]) -> tuple[float, float, float, 
     return x / MARKS_SIZE[0], y / MARKS_SIZE[1], (x + w) / MARKS_SIZE[0], (y + h) / MARKS_SIZE[1]
 
 
-def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)) -> BaseModel:
-    """The model of a base of this outer ring radius (m), lit by a star of this colour."""
+def _level_sides(windows: Builder, plating: Builder, z_low: float, z_high: float, inner: float, outer: float,
+                 engines: list[tuple[float, float]], shuffle: random.Random) -> None:
+    """The two sides of a ring, with the levels of its buildings. From the ceiling to the floor there is a margin of
+    plain plating (`SIDE_MARGIN`), an even number of rows of windows (about `LEVEL_PITCH` high) and another margin; the
+    shielding is beyond the floor. The tiles of the pattern are shifted at random (`shuffle`). `engines` are the
+    (angle, radius of the housing) of the thrusters, on the low side (the one that looks at the star): round each of
+    them the plain plating goes all the way."""
+    floor = FLOOR_RADIUS_FRACTION * outer
+    top, bottom = inner + SIDE_MARGIN, floor - SIDE_MARGIN
+    levels = 2 * max(1, round((bottom - top) / (2.0 * LEVEL_PITCH)))  # in pairs: the big windows are two rows tall
+    segments = SIDE_SEGMENTS * max(1, round(math.tau * bottom / LEVELS_TILE))
+    gaps = [(angle, ENGINE_CLEARANCE * housing / (0.5 * (inner + outer))) for angle, housing in engines]
+
+    def in_gap(angle: float) -> bool:
+        return any(abs((angle - centre + math.pi) % math.tau - math.pi) < half for centre, half in gaps)
+
+    for z, normal in ((z_low, -1.0), (z_high, 1.0)):
+        annulus(plating, z, inner, top, normal, SIDE_TILE)
+        annulus(plating, z, bottom, floor, normal, SIDE_TILE)
+        annulus(windows, z, top, bottom, normal, LEVELS_TILE, 0.0, levels * LEVEL_TEXELS / SIDE_TILE,
+                keep=(lambda angle: not in_gap(angle)) if normal < 0.0 else None, segments=segments, shuffle=shuffle)
+        if normal < 0.0 and gaps:
+            annulus(plating, z, top, bottom, normal, SIDE_TILE, keep=in_gap, segments=segments)
+        annulus(windows, z, floor, outer, normal, LEVELS_TILE, SHIELD_V, SHIELD_V + (outer - floor) / SIDE_TILE)
+
+
+def _ceiling_panes(builder: Builder, inner: float, z: float) -> None:
+    """The transparent sections of the medium ring's ceiling (its inner wall, of radius `inner`, centred at `z`): in
+    each of the twelve spaces between a lift and a number, one, of a whole number of cells of `CEILING_CELL` m, as long
+    as the space allows with `CEILING_PAD` m of plating to the lift and to the number, centred in it, and
+    `CEILING_CELLS_ACROSS` cells wide."""
+    plate_half = MEDIUM_RING_WIDTH * 0.4  # the half size of a number (see make_model)
+    start = (MEDIUM_SPOKE_SIZE / 2.0 + CEILING_PAD) / inner  # angle from the lift's axis to the pane
+    end = (plate_half + CEILING_PAD) / inner  # and from the number's axis
+    gap = math.tau / MEDIUM_SPOKES / 2.0  # angle from a lift to the number after it
+    cells = max(1, int((gap - start - end) * inner / CEILING_CELL))
+    half_angle = cells * CEILING_CELL / inner / 2.0
+    half_width = CEILING_CELLS_ACROSS * CEILING_CELL / 2.0
+    middle = (start + gap - end) / 2.0  # from the lift, for the pane on this side of the number
+    for step in range(MEDIUM_SPOKES):
+        lift = step * math.tau / MEDIUM_SPOKES
+        for centre in (lift + middle, lift + 2.0 * gap - middle):
+            parts = cells * 2
+            for part in range(parts):
+                angles = [centre - half_angle + 2.0 * half_angle * (part + extra) / parts for extra in (0, 1)]
+                us = [cells * (part + extra) / parts for extra in (0, 1)]
+                points = [(inner * math.cos(angle), inner * math.sin(angle), z + side * half_width)
+                          for angle, side in ((angles[0], -1), (angles[0], 1), (angles[1], 1), (angles[1], -1))]
+                v = CEILING_CELLS_ACROSS
+                builder.quad(points, [(us[0], 0.0), (us[0], v), (us[1], v), (us[1], 0.0)],
+                             (-math.cos(0.5 * sum(angles)), -math.sin(0.5 * sum(angles)), 0.0))
+
+
+def _ceiling_plate(builder: Builder, region: tuple[int, int, int, int], inner: float, z: float, size: float,
+                   angle: float, offset: float) -> None:
+    """A sector number on the ceiling of a ring (its inner wall, which faces the axis), `offset` m off it, at this angle
+    and z: a square of `size` m, its text reading along the angle with its top away from the star."""
+    radius = inner - offset
+    centre = (radius * math.cos(angle), radius * math.sin(angle))
+    around = (-math.sin(angle), math.cos(angle))
+    u0, v0, u1, v1 = marks_rect(region)
+    corners = [(-size, -size), (size, -size), (size, size), (-size, size)]  # (around, z)
+    points = [(centre[0] + p * around[0], centre[1] + p * around[1], z + q) for p, q in corners]
+    builder.quad(points, [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], (-math.cos(angle), -math.sin(angle), 0.0))
+
+
+def _chamber(builder: Builder, start: float, tile: float) -> None:
+    """The octagonal chamber that does not spin, from z = `start` for `CHAMBER_DEPTH`: the four long sides, the four
+    cut corners and the front end, plated like the hull. Its rear end is hidden by the medium hub."""
+    end = start + CHAMBER_DEPTH
+    half_w, half_h, cut = CHAMBER_WIDTH / 2.0, CHAMBER_HEIGHT / 2.0, CHAMBER_CHAMFER
+    axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    oriented_box(builder, axes, ((-half_w, half_w), (-(half_h - cut), half_h - cut), (start, end)), tile,
+                 skip=(2, 3, 4, 5))
+    oriented_box(builder, axes, ((-(half_w - cut), half_w - cut), (-half_h, half_h), (start, end)), tile,
+                 skip=(0, 1, 4, 5))
+    for sx, sy in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)):
+        corners = [(sx * half_w, sy * (half_h - cut), start), (sx * (half_w - cut), sy * half_h, start),
+                   (sx * (half_w - cut), sy * half_h, end), (sx * half_w, sy * (half_h - cut), end)]
+        builder.quad(corners, [(x / tile, z / tile) for x, _, z in corners],
+                     (sx * math.sqrt(0.5), sy * math.sqrt(0.5), 0.0))
+    outline = [(half_w, half_h - cut), (half_w - cut, half_h), (-half_w + cut, half_h), (-half_w, half_h - cut),
+               (-half_w, -half_h + cut), (-half_w + cut, -half_h), (half_w - cut, -half_h), (half_w, -half_h + cut)]
+    builder.polygon([(x, y, start) for x, y in outline], [(x / tile, y / tile) for x, y in outline], (0.0, 0.0, -1.0))
+
+
+def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255), medium: bool = False,
+               seed: int = 0) -> BaseModel:
+    """The model of a base of this small ring's outer radius (m), lit by a star of this colour, with the medium ring
+    if `medium`. The `seed` of the base draws how the patterns of its windows are shuffled."""
     a = radius / REFERENCE_RADIUS
     half_width = RING_WIDTH * a / 2.0
     inner_radius = radius - RING_THICKNESS * a
@@ -267,11 +421,14 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
     hull_tile, inner_tile = HULL_TILE, INTERIOR_TILE
 
     spinning = Builder(sun_colour)
-    wall(spinning, radius, -half_width, half_width, True, hull_tile)
-    wall(spinning, inner_radius, -half_width, half_width, False, hull_tile)
-    sides = Builder(sun_colour)
-    annulus(sides, -half_width, inner_radius, radius, -1.0, SIDE_TILE)
-    annulus(sides, half_width, inner_radius, radius, 1.0, SIDE_TILE)
+    walls = Builder(sun_colour)
+    wall(walls, radius, -half_width, half_width, True, hull_tile)
+    wall(walls, inner_radius, -half_width, half_width, False, hull_tile)
+    sides, side_plating = Builder(sun_colour), Builder(sun_colour)
+    small_engines = [] if medium else [(math.pi / 4.0 + step * math.pi / 2.0, THRUSTER_RADIUS * a)
+                                       for step in range(4)]
+    _level_sides(sides, side_plating, -half_width, half_width, inner_radius, radius, small_engines,
+                 random.Random(f'{seed}:small'))
     wall(spinning, HUB_RADIUS * a, hub_front, -hub_front, True, hull_tile)
     disc(spinning, hub_front, HUB_RADIUS * a, -1.0, hull_tile)
     disc(spinning, -hub_front, HUB_RADIUS * a, 1.0, hull_tile)
@@ -286,14 +443,56 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
                      skip=(0, 1))
     nozzles: list[Vector] = []
     thruster_z = -half_width - THRUSTER_LENGTH * a
-    for step in range(4):
-        angle = math.pi / 4.0 + step * math.pi / 2.0
-        centre = ((radius - RING_THICKNESS * a / 2.0) * math.cos(angle),
-                  (radius - RING_THICKNESS * a / 2.0) * math.sin(angle))
-        thruster(spinning, centre, -half_width, thruster_z, THRUSTER_RADIUS * a, 2.0 * a)
-        nozzles.append((centre[0], centre[1], thruster_z))
+    plume_scale = a
+    if not medium:  # the medium ring has the engines, instead
+        for step in range(4):
+            angle = math.pi / 4.0 + step * math.pi / 2.0
+            centre = ((radius - RING_THICKNESS * a / 2.0) * math.cos(angle),
+                      (radius - RING_THICKNESS * a / 2.0) * math.sin(angle))
+            thruster(spinning, centre, -half_width, thruster_z, THRUSTER_RADIUS * a, 2.0 * a)
+            nozzles.append((centre[0], centre[1], thruster_z))
 
     fixed = Builder(sun_colour)
+    medium_hull, medium_spokes, medium_sides = Builder(sun_colour), Builder(sun_colour), Builder(sun_colour)
+    medium_walls, medium_side_plating, medium_panes = Builder(sun_colour), Builder(sun_colour), Builder(sun_colour)
+    rear_z = half_width
+    largest_radius = radius
+    if medium:
+        centre_z = medium_centre_z(radius)
+        medium_half_width = MEDIUM_RING_WIDTH / 2.0
+        medium_inner = MEDIUM_RING_RADIUS - MEDIUM_RING_THICKNESS
+        _chamber(fixed, -hub_front, hull_tile)
+        wall(medium_walls, MEDIUM_RING_RADIUS, centre_z - medium_half_width, centre_z + medium_half_width, True,
+             hull_tile)
+        wall(medium_walls, medium_inner, centre_z - medium_half_width, centre_z + medium_half_width, False, hull_tile)
+        _ceiling_panes(medium_panes, medium_inner, centre_z)
+        hub_start, hub_end = centre_z - MEDIUM_HUB_LENGTH / 2.0, centre_z + MEDIUM_HUB_LENGTH / 2.0
+        wall(medium_hull, MEDIUM_HUB_RADIUS, hub_start, hub_end, True, hull_tile)
+        disc(medium_hull, hub_start, MEDIUM_HUB_RADIUS, -1.0, hull_tile)
+        disc(medium_hull, hub_end, MEDIUM_HUB_RADIUS, 1.0, hull_tile)
+        _level_sides(medium_sides, medium_side_plating, centre_z - medium_half_width, centre_z + medium_half_width,
+                     medium_inner, MEDIUM_RING_RADIUS,
+                     [((step + 0.5) * math.tau / MEDIUM_SPOKES, MEDIUM_THRUSTER_RADIUS * 1.25)
+                      for step in range(MEDIUM_SPOKES)], random.Random(f'{seed}:medium'))
+        spoke_half = MEDIUM_SPOKE_SIZE / 2.0
+        for step in range(MEDIUM_SPOKES):
+            angle = step * math.tau / MEDIUM_SPOKES
+            along = (math.cos(angle), math.sin(angle), 0.0)
+            across = (-math.sin(angle), math.cos(angle), 0.0)
+            oriented_box(medium_spokes, (along, across, z_axis),
+                         ((MEDIUM_HUB_RADIUS - 1.5, medium_inner + 1.5), (-spoke_half, spoke_half),
+                          (centre_z - spoke_half, centre_z + spoke_half)), SPOKE_TILE, skip=(0, 1))
+        thruster_z = centre_z - medium_half_width - MEDIUM_THRUSTER_LENGTH
+        thruster_ring = MEDIUM_RING_RADIUS - MEDIUM_RING_THICKNESS / 2.0
+        plume_scale = MEDIUM_THRUSTER_RADIUS / THRUSTER_RADIUS
+        for step in range(MEDIUM_SPOKES):  # between the spokes
+            angle = (step + 0.5) * math.tau / MEDIUM_SPOKES
+            centre = (thruster_ring * math.cos(angle), thruster_ring * math.sin(angle))
+            thruster(medium_hull, centre, centre_z - medium_half_width, thruster_z, MEDIUM_THRUSTER_RADIUS,
+                     2.0 * plume_scale)
+            nozzles.append((centre[0], centre[1], thruster_z))
+        rear_z = centre_z + medium_half_width
+        largest_radius = MEDIUM_RING_RADIUS
     half_w, half_h = HANGAR_WIDTH * a / 2.0, HANGAR_HEIGHT * a / 2.0
     hangar = Builder(sun_colour)
     length = hub_front - mouth_z
@@ -363,18 +562,15 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
 
     spinning_marks = Builder(sun_colour)
     offset = 1.5  # m, the marks stand off the walls: nearer, they flicker (depth fighting) as the ring turns
-    for step, region in enumerate(NUMBERS):
-        angle = step * math.pi / 2.0
-        centre_radius = radius - RING_THICKNESS * a / 2.0
-        size = RING_THICKNESS * a * 0.8 / 2.0
-        centre = (centre_radius * math.cos(angle), centre_radius * math.sin(angle))
-        outward = (math.cos(angle), math.sin(angle))
-        around = (-math.sin(angle), math.cos(angle))
-        u0, v0, u1, v1 = marks_rect(region)
-        corners = [(-size, -size), (size, -size), (size, size), (-size, size)]  # (around, outward)
-        points = [(centre[0] + p * around[0] + q * outward[0], centre[1] + p * around[1] + q * outward[1],
-                   -half_width - offset) for p, q in corners]
-        spinning_marks.quad(points, [(u1, v1), (u0, v1), (u0, v0), (u1, v0)], (0.0, 0.0, -1.0))
+    for step, region in enumerate(NUMBERS[:4]):  # on the ceiling, between the spokes
+        _ceiling_plate(spinning_marks, region, inner_radius, 0.0, RING_WIDTH * a * 0.4, (step + 0.5) * math.pi / 2.0,
+                       offset)
+
+    medium_marks = Builder(sun_colour)
+    if medium:
+        for step, region in enumerate(NUMBERS):
+            _ceiling_plate(medium_marks, region, medium_inner, medium_centre_z(radius), MEDIUM_RING_WIDTH * 0.4,
+                           (step + 0.5) * math.tau / MEDIUM_SPOKES, 3.0 * offset)
 
     fixed_marks = Builder(sun_colour)
     stripe_u0, stripe_v0, stripe_u1, stripe_v1 = marks_rect(STRIPES)
@@ -401,9 +597,14 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
 
     far_corner = math.hypot(math.hypot(half_w, half_h), mouth_z)
     return BaseModel(
-        radius=radius, scale=a, spinning_hull=spinning.build(), sides=sides.build(), spokes=spokes.build(),
+        radius=largest_radius, scale=a, medium=medium, plume_scale=plume_scale, back_z=rear_z,
+        spinning_hull=spinning.build(), walls=walls.build(), medium_walls=medium_walls.build(),
+        medium_panes=medium_panes.build(), sides=sides.build(),
+        side_plating=side_plating.build(), medium_side_plating=medium_side_plating.build(), spokes=spokes.build(),
+        medium_hull=medium_hull.build(), medium_spokes=medium_spokes.build(), medium_sides=medium_sides.build(),
         fixed_hull=fixed.build(),
         hangar=hangar.build(), interior=interior.build(), doors=doors.build(),
-        spinning_marks=spinning_marks.build(), fixed_marks=fixed_marks.build(), nozzles=nozzles,
-        bounding_radius=max(math.hypot(radius, half_width), far_corner),
+        spinning_marks=spinning_marks.build(), medium_marks=medium_marks.build(), fixed_marks=fixed_marks.build(),
+        nozzles=nozzles,
+        bounding_radius=max(math.hypot(largest_radius, rear_z), far_corner),
         plume_start_z=thruster_z)

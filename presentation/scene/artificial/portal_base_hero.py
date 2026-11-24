@@ -9,32 +9,38 @@ from __future__ import annotations
 import numpy as np
 import pygame
 
+from universe.artifacts.settlements.portal_base_solid import MOUTH_DEPTH, REFERENCE_RADIUS
 from .portal_base_shape import make_model
 
 # The camera of the picture, in radii of the base (the hero view), and what it looks at.
 VIEW_FROM = (1.1, -0.7, -3.2)
 VIEW_AT = (0.0, 0.0, -0.1)
 MARGIN = 0.08  # of the picture's size, round the base
-PARTS = ('spinning_hull', 'sides', 'spokes', 'fixed_hull', 'hangar', 'interior', 'doors')
+PARTS = ('spinning_hull', 'walls', 'sides', 'side_plating', 'spokes', 'medium_hull', 'medium_walls',
+         'medium_panes', 'medium_sides', 'medium_side_plating', 'medium_spokes', 'fixed_hull', 'hangar', 'interior',
+         'doors')
 # The colour of each part's material, as a share of the light on it (the picture has no texture): the plating is
 # reddish gunmetal (the textures' STEEL), the docking place is darker.
 MATERIAL = {
     'spinning_hull': (0.47, 0.19, 0.20), 'sides': (0.47, 0.19, 0.20), 'spokes': (0.47, 0.19, 0.20),
     'fixed_hull': (0.47, 0.19, 0.20), 'hangar': (0.42, 0.18, 0.19), 'interior': (0.36, 0.31, 0.32),
-    'doors': (0.36, 0.31, 0.32),
+    'doors': (0.36, 0.31, 0.32), 'medium_hull': (0.47, 0.19, 0.20), 'medium_sides': (0.47, 0.19, 0.20),
+    'medium_spokes': (0.47, 0.19, 0.20), 'walls': (0.40, 0.17, 0.18), 'medium_walls': (0.40, 0.17, 0.18),
+    'side_plating': (0.40, 0.17, 0.18), 'medium_side_plating': (0.40, 0.17, 0.18),
+    'medium_panes': (0.12, 0.14, 0.2),
 }
 
 
 class PortalBaseHero:
     """Makes and keeps the pictures of the bases."""
 
-    _pictures: dict[tuple[int, int], pygame.Surface] = {}
+    _pictures: dict[tuple[int, int, bool], pygame.Surface] = {}  # the base grows: its picture follows its size
 
     @staticmethod
     def picture(base, size: int) -> pygame.Surface:
         """The picture of `base` in a `size` x `size` square, transparent where there is no base. Made the first
         time."""
-        key = (base.seed, size)
+        key = (base.seed, size, base.is_medium)
         if key not in PortalBaseHero._pictures:
             PortalBaseHero._pictures[key] = PortalBaseHero._draw(base, size)
         return PortalBaseHero._pictures[key]
@@ -43,10 +49,13 @@ class PortalBaseHero:
     def _draw(base, size: int) -> pygame.Surface:
         star_colour = base.stellar_system.star.color
         tint = tuple(int(255 * (0.7 + 0.3 * channel / 255.0)) for channel in star_colour)  # as PortalBaseGl
-        model = make_model(base.radius, tint)
-        radius = base.radius
+        model = make_model(base.ring_radius, tint, base.is_medium, base.seed)
+        radius = model.radius  # of the largest ring
         eye = np.array(VIEW_FROM) * radius
-        forward = np.array(VIEW_AT) * radius - eye
+        look_at = np.array(VIEW_AT) * radius
+        if model.medium:  # the medium ring is far behind: look at the middle of the whole
+            look_at[2] = (model.back_z - MOUTH_DEPTH * base.ring_radius / REFERENCE_RADIUS) / 2.0
+        forward = look_at - eye
         forward /= np.linalg.norm(forward)
         up = np.array([0.0, 1.0, 0.0])
         right = np.cross(up, forward)

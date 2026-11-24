@@ -23,8 +23,8 @@ from universe.society.people.conversation import Conversation
 from universe.society.people.person import Person
 from universe.structure import seeds
 from universe.society.people.role import (
-    BUILDER, BUREAUCRAT, CAPTAIN, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
-    GUNNER, JANITOR, KOMISAR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE,
+    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
+    GUNNER, JANITOR, CHIEF_KOMISAR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE,
 )
 from universe.society.people.player import Player
 from universe.society.politics import political_entity
@@ -594,7 +594,7 @@ class SettlementChat(Conversation):
         )
         # The small outposts have no Komisar: somebody who likes the Community's advisers misses one.
         if (self.interlocutor.loyalty100 > 20 and self.interlocutor.sociability100 > 20
-                and KOMISAR not in self.interlocutor.residency.teams_now() and random.random() < 0.3):
+                and CHIEF_KOMISAR not in self.interlocutor.residency.teams_now() and random.random() < 0.3):
             text += " I miss having a Komisar to talk with."
         return text
 
@@ -617,7 +617,7 @@ class SettlementChat(Conversation):
 
     def talk_credits(self) -> str:
         text: str = "The currency, the money of UniDiv. They use a symbol like a 'c' with a slash."
-        if self.interlocutor.role in (KOMISAR, COORDINATOR):
+        if self.interlocutor.role in (CHIEF_KOMISAR, COORDINATOR):
             text += "\n\nIt is contraband. Report to the Ringmaster if someone offers you any."
         elif self.interlocutor.role is RINGMASTER \
                 and self.traitor_sold_codes_here() and not self.traitor_ratted_here():
@@ -849,7 +849,7 @@ class SettlementChat(Conversation):
             "Dared talk openly." in lines for lines in self.interlocutor.interactions.values()
             )
         # The contact of the traitor's path is never an authority: they are the ones the path goes to.
-        is_authority: bool = self.interlocutor.role in (COORDINATOR, KOMISAR, RINGMASTER)
+        is_authority: bool = self.interlocutor.role in (COORDINATOR, CHIEF_KOMISAR, RINGMASTER)
         if not already_sold and not already_talked_openly and not is_authority \
                 and self.interlocutor.loyalty100 < 20 and self.interlocutor.sympathy100 >= 80 \
                 and how_happy_with_role == 0:
@@ -1250,7 +1250,7 @@ class SettlementChat(Conversation):
                     " Sometimes it isn't, and then I do what has to be done.",
                 ),
             )
-        if self.interlocutor.role is CAPTAIN:
+        if self.interlocutor.role is CHIEF_CAPTAIN:
             return self.talk_of_own_role(
                 ("Command. Orders. Uniform.", "Protect. Obey. Command.", "Lead them. Keep them safe."),
                 (
@@ -2150,7 +2150,7 @@ class SettlementChat(Conversation):
                     "Things here must last. Micrometeoroids, dust, radiation, extreme temperatures, you name it."
                     " But I like the challenge. And we are the best. That's why The Shining Throne has to beg to us"
                     " for expansion equipment",
-                    "Our industry is the biggest of mankind, and somebody has to keep it honest. Designs, machines,"
+                    "Our industry is the biggest of mankind, and somebody has to keep it like that. Designs, machines,"
                     " the plants. People often don't realise how important that is, or how good some of us are,"
                     " but that's ok, we remain between ourselves.",
                     "We take the thing seriously. Some machinery is simply not allowed to fail. That's the moment"
@@ -2305,7 +2305,7 @@ class SettlementChat(Conversation):
         # Sociability sets the verbosity; loyalty, the tone towards the entity.
         soc: float = self.interlocutor.sociability100
         loy: float = self.interlocutor.loyalty100
-        if self.interlocutor.role is KOMISAR:
+        if self.interlocutor.role is CHIEF_KOMISAR:
             very_short, short, long = (
                 (
                     ("<Looks away>", "<Shrugs>. Talk, talk."),
@@ -2527,7 +2527,7 @@ class SettlementChat(Conversation):
                     "Move cargo from and to the ships. Mostly alone, except for my colleague.",
                     "Cargo in, cargo out. We take it off the ships and move the mines. Hard work with a partner.",
                     "I move the mines and the cargo off the ships. A two-person task, and the other one keeps me"
-                    " honest.",
+                    " safe.",
                 ),
                 (
                     "Take cargo from the ship, move the mines. A lonely post, if it weren't for my colleague. We never"

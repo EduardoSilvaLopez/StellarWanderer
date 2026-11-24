@@ -96,8 +96,10 @@ class StellarSystem:
         self.portal_base = PortalBase(self, settlements[0], (self.saved_alterations or {}).get('portal_base'))
         linked = ([] if self.history.origin is None else [self.history.origin]) + [
             child for child in self.history.children if child.founded_at <= self.parent_galaxy.history.now]
-        # nothing about the Portals is saved
-        self.portals = [Portal(self.portal_base, index, len(linked), linked_system.cell)
+        # the Portals come from the history; only the pilot's hiding of one is saved, by the system
+        saved_portals: dict = (self.saved_alterations or {}).get('portals', {})
+        self.portals = [Portal(self.portal_base, index, len(linked), linked_system.cell,
+                               hidden=saved_portals.get(Portal.key_of(linked_system.cell), {}).get('hidden', False))
                         for index, linked_system in enumerate(linked)]
         rocky_worlds = [world for world in self.get_all_worlds() if isinstance(world, RockyWorld)]
         initial_planet = next((world for world in rocky_worlds if world.is_initial_planet()), None)
@@ -265,6 +267,10 @@ class StellarSystem:
             base_alterations = self.portal_base.get_alterations() if self.portal_base is not None else None
             if base_alterations:
                 alterations['portal_base'] = base_alterations
+            hidden_portals = {Portal.key_of(portal.destination): {'hidden': True}
+                              for portal in self.portals if portal.hidden}
+            if hidden_portals:
+                alterations['portals'] = hidden_portals
             for orbit in self.orbits:
                 if orbit.is_altered:
                     orbit_alterations: dict | None = orbit.get_alterations()

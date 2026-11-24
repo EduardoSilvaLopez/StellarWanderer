@@ -1,6 +1,7 @@
 """The people of an outpost that can be chatted with now, as a list of cards (the Chat of the settlement screen, see
 settlement_screen.py). Who is listed is Outpost.available_staff: not on vacation, not working and not resting, and
-not the holder of an office (Settlement.offices), who is met in Offices.
+not the holder of an office (Settlement.offices_at_size), who is met in Offices. An office that lists its people
+(Settlement.people_in_office, the Komisariat) gives its own list, the same in function.
 
 Each card has the portrait on the left, then the name and the role, the last time the pilot met the person, and the
 comment (read-only here, cut to COMMENT_LINES lines). A click selects a card: it is outlined with the accent colour, and
@@ -13,7 +14,7 @@ which searches all the fields). A person filtered out keeps the selection: only 
 the box is focused, the typed text goes into it and the keys do not reach the options (see search_event)."""
 
 from __future__ import annotations
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, List, Optional, Tuple
 import pygame
 
 from presentation import audio
@@ -45,8 +46,9 @@ SEARCH_LABELS = ('Role', 'Last time met')
 class StaffList:
     """The available people of `outpost`, one card each (see the module docstring)."""
 
-    def __init__(self, outpost: Settlement) -> None:
+    def __init__(self, outpost: Settlement, listed: Optional[Callable[[], List[Person]]] = None) -> None:
         self.outpost: Settlement = outpost
+        self._listed: Callable[[], List[Person]] = listed or self._available_staff
         self.selected: Optional[Person] = None  # the card that is outlined; None for none
         self.persons: List[Person] = []  # the people shown at the last `available` call, in card order
         self.query: str = ''  # what the search box holds
@@ -67,13 +69,16 @@ class StaffList:
         self.scroll_bar.track = pygame.Rect(self.text_rect.right + SCROLL_BAR_GAP, self.text_rect.top,
                                             ScrollBar.MIN_WIDTH, self.text_rect.height)
 
-    def available(self) -> List[Person]:
-        """The people shown now, in card order: those listed (Outpost.available_staff, but the offices' holders) that
-        match the search. The selection goes when its person is no longer listed, not when the search leaves them
-        out."""
+    def _available_staff(self) -> List[Person]:
+        """Who the Chat lists: Outpost.available_staff, but the offices' holders."""
         import game_environment as gem  # local: the game's environment, not needed by the rest of this module
-        listed = [person for person in self.outpost.available_staff(gem.current_environment.date_time)
-                  if person.role not in self.outpost.offices]
+        return [person for person in self.outpost.available_staff(gem.current_environment.date_time)
+                if person.role not in self.outpost.offices_at_size(self.outpost.size)]
+
+    def available(self) -> List[Person]:
+        """The people shown now, in card order: those listed that match the search. The selection goes when its person
+        is no longer listed, not when the search leaves them out."""
+        listed = self._listed()
         if self.selected not in listed:
             self.selected = None
         self.persons = [person for person in listed if person.matches_search(self.query, SEARCH_LABELS)]

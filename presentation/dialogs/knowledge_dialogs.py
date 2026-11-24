@@ -3,9 +3,10 @@ talked to (KnownPeopleDialog) and the specifications of the ship they fly (ShipS
 of the message dialogs, a scrollable list and one Close button.
 
 The systems are those of the player's knowledge (knowledge.py), as a list of contents of their bodies, each with a
-check box for its visibility. Each entry is the markdown of its body (see `ItemDialog`): its markdown headings and
-bullets are drawn as headings and 'label: value' lines. The people are those in `GameEnvironment.persons` (the ones
-the player has talked to, and those of a mission they took, "Not met yet"): each is a card, with the portrait beside
+check box for its visibility; a system has a triangle that folds its contents away. Each entry is the markdown of its
+body (see `ItemDialog`): its markdown headings and bullets are drawn as headings and 'label: value' lines. The people
+are those in `GameEnvironment.persons` (the ones the player has talked to, and those of a mission they took, "Not met
+yet"): each is a card, with the portrait beside
 the fields of `Person.description_fields()`, and under both a comment box across the card that the player can write
 in (saved with the person, see Person.set_comment). A system or a person that is not in memory is generated again from
 its key or seed."""
@@ -190,18 +191,33 @@ def _draw_check(surface: pygame.Surface, rect: pygame.Rect, state: str, locked: 
         pygame.draw.rect(surface, colour, pygame.Rect(inner.left, inner.centery - 1, inner.width, 3))
 
 
+def _draw_fold(surface: pygame.Surface, rect: pygame.Rect, folded: bool) -> None:
+    """A box with a triangle: pointing right when the contents are folded away, down when they are shown."""
+    pygame.draw.rect(surface, COMMENT_FILL, rect)
+    pygame.draw.rect(surface, ACCENT, rect, 1)
+    inner = rect.inflate(-8, -8)
+    if folded:
+        points = [(inner.left, inner.top), (inner.left, inner.bottom), (inner.right, inner.centery)]
+    else:
+        points = [(inner.left, inner.top), (inner.right, inner.top), (inner.centerx, inner.bottom)]
+    pygame.draw.polygon(surface, ACCENT, points)
+
+
 class KnownSystemsDialog(_ListDialog):
     """The bodies the pilot knows, as a list of contents: each stellar system, with its star, its portal base, its
     belts, its planets (each with its moons) and its free asteroids nested under it, and the asteroids of a belt under
     the belt. Each item but the system has a check box, checked when it is shown: unchecked, it is hidden (no label, no
-    target). The four check boxes at the top do the same for all the planets, moons, belts or free asteroids. What a
+    target). The five check boxes at the top do the same for all the planets, moons, belts, free asteroids or portals.
+    A portal is listed under its system, named after the system it leads to. What a
     mission is about cannot be hidden, and an asteroid of one cannot be forgotten, while the mission is open. A click on
-    an item's name opens its entry (ItemDialog), with a Forget button for an asteroid. The list keeps its scroll
+    an item's name opens its entry (ItemDialog), with a Forget button for an asteroid. A system's triangle folds its
+    contents away, or shows them again; the systems are listed with the current one first. The list keeps its scroll
     position. Result: ('close', 0), ('close', None) on Esc or a right-click, ('exit', None) if the window closes."""
 
     def __init__(self) -> None:
         self._hits: List[Tuple[int, pygame.Rect, Callable[[], None]]] = []  # (block, rectangle in it, action)
         self._detail: Optional[ItemDialog] = None  # the entry open over the list
+        self._folded: set[str] = set()  # the alterations keys of the systems folded away
         super().__init__('Known stellar bodies')
 
     def _build(self, width: int) -> List[Tuple[pygame.Surface, int]]:
@@ -215,22 +231,33 @@ class KnownSystemsDialog(_ListDialog):
         self._hits = []
         if not systems:
             return self._message('Nothing is known yet.', width)
+        current = gem.current_environment.nearest_system
+        systems.sort(key=lambda system: system is not current)  # a stable sort: the others keep their order
 
         planets = [planet for system in systems for orbit in system.orbits for planet in orbit.planets]
         moons = [moon for planet in planets for moon in planet.moons]
         belts = [orbit for system in systems for orbit in system.orbits if isinstance(orbit, AsteroidBelt)]
         free = [asteroid for system in systems for asteroid in system.free_asteroids.values()]
+        portals = [portal for system in systems for portal in system.portals]
         blocks: List[Tuple[pygame.Surface, int]] = []
-        for title, items in (('Planets', planets), ('Moons', moons), ('Belts', belts), ('Free asteroids', free)):
+        for title, items in (('Planets', planets), ('Moons', moons), ('Belts', belts), ('Free asteroids', free),
+                             ('Portals', portals)):
             self._row(blocks, width, 0, title, '', state=self._state(items),
                       toggle=lambda items=items: self._toggle_all(items), gap=ROW_GAP)
 
         for system in systems:
+            key = system.get_alterations_key()
+            folded = key in self._folded
             self._row(blocks, width, 0, 'Stellar system', system.name,
-                      open_=self._open_item('Stellar system', system.markdown), gap=SECTION_GAP)
+                      open_=self._open_item('Stellar system', system.markdown), folded=folded,
+                      toggle=lambda key=key: self._toggle_fold(key), gap=SECTION_GAP)
+            if folded:
+                continue
             self._body_row(blocks, width, 1, 'Star', system.star)
             if system.portal_base is not None:
                 self._body_row(blocks, width, 1, 'Portal base', system.portal_base)
+            for portal in system.portals:
+                self._body_row(blocks, width, 1, 'Portal', portal)
             for orbit in system.orbits:
                 if isinstance(orbit, AsteroidBelt):
                     self._body_row(blocks, width, 1, 'Asteroid belt', orbit, name='')
@@ -248,10 +275,11 @@ class KnownSystemsDialog(_ListDialog):
     # region Rows
     def _row(self, blocks: List[Tuple[pygame.Surface, int]], width: int, depth: int, title: str, name: str,
              state: Optional[str] = None, locked: bool = False, toggle: Optional[Callable[[], None]] = None,
-             open_: Optional[Callable[[], None]] = None, gap: int = BLOCK_GAP) -> None:
-        """One line of the list: a check box in `state` when there is one, then the title and the name. A click on the
-        box calls `toggle` (not for a locked row); a click on the rest of the line calls `open_`, or `toggle` when there
-        is no `open_`."""
+             open_: Optional[Callable[[], None]] = None, gap: int = BLOCK_GAP,
+             folded: Optional[bool] = None) -> None:
+        """One line of the list: a check box in `state` (or a fold triangle in `folded`) when there is one, then the
+        title and the name. A click on the box calls `toggle` (not for a locked row); a click on the rest of the line
+        calls `open_`, or `toggle` when there is no `open_`."""
         font = body_font(FIELD_SIZE)
         height = font.get_linesize()
         surface = pygame.Surface((width, height), pygame.SRCALPHA)
@@ -259,6 +287,8 @@ class KnownSystemsDialog(_ListDialog):
         box = pygame.Rect(indent, (height - CHECK_SIZE) // 2, CHECK_SIZE, CHECK_SIZE)
         if state is not None:
             _draw_check(surface, box, state, locked)
+        elif folded is not None:
+            _draw_fold(surface, box, folded)
         text_x = indent + CHECK_SIZE + CHECK_GAP
         title_surface = font.render(title, True, LABEL_COLOR)
         surface.blit(title_surface, (text_x, 0))
@@ -335,6 +365,14 @@ class KnownSystemsDialog(_ListDialog):
         item.set_hidden(not item.hidden)
         if item.hidden:
             self._untarget(item)
+        self._refresh()
+
+    def _toggle_fold(self, key: str) -> None:
+        """Folds a system's contents away, or shows them again."""
+        if key in self._folded:
+            self._folded.remove(key)
+        else:
+            self._folded.add(key)
         self._refresh()
 
     def _toggle_all(self, items: list) -> None:

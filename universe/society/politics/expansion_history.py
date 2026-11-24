@@ -40,11 +40,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 import heapq
+import json
 import logging
 import math
+import os
 import random
 from typing import TYPE_CHECKING, Dict, List, Optional
 
+from common.paths import data_path
 from universe.bodies.star import Star
 from universe.society.politics import settling
 from universe.structure import seeds
@@ -58,12 +61,31 @@ logger = logging.getLogger(__name__)
 
 HORIZON = datetime(750, 1, 1)  # the history runs at least to here, or to the game date if that is later
 SOL_FOUNDED = datetime(518, 1, 1)
-CACHE_VERSION = 2  # bumped whenever the run changes what it makes, so an old cache is not read as the new history
+CACHE_VERSION = 3  # bumped whenever the run or the cache's layout changes, so an old cache is not read as the new history
 
 
 def portal_base_size_for(total: int) -> int:
     """The size of the portal base of a system whose settlements add up to `total` (see common/design/portal_base_size.md)."""
     return 1 + int(2 * math.log10(total))
+
+
+def _cache_path(galaxy_seed: int) -> str:
+    return data_path('Cache', str(galaxy_seed), 'history.json')
+
+
+def _read_cache(galaxy_seed: int, horizon: datetime) -> Optional[dict]:
+    """The cached run of this galaxy, if it was run at least to `horizon` (a run to a later date holds the same systems
+    up to the earlier one). None when there is no usable cache: missing, unreadable, of another version or galaxy."""
+    try:
+        with open(_cache_path(galaxy_seed), encoding='utf-8') as file:
+            data: dict = json.load(file)
+    except (OSError, ValueError):
+        return None
+    if data.get('version') != CACHE_VERSION or data.get('galaxy_seed') != galaxy_seed:
+        return None
+    if datetime.fromisoformat(data['horizon']) < horizon:
+        return None
+    return data
 
 
 class Action(Enum):
@@ -190,6 +212,18 @@ class ExpansionHistory:
         self.dropped_already_settled: List[datetime] = []  # when each settling was dropped, and why
         self.dropped_no_candidate: List[datetime] = []
 
+        cached: Optional[dict] = _read_cache(galaxy_seed, self.horizon)
+        if cached is None:
+            self._make()
+            self._write_cache()
+        else:
+            self._restore(cached)
+        # The ones founded after `now` are not part of the history the game knows yet.
+        self.all_systems: List[SystemHistory] = [system for system in self.all_settled if system.founded_at <= now]
+        self._by_cell: Dict[Cell, SystemHistory] = {system.cell: system for system in self.all_systems}
+
+    def _make(self) -> None:
+        """Runs the expansion to the horizon, and names the oldest systems of each entity."""
         sol_star: Star = self.stars.nearest_of_type(SOL_REFERENCE_POSITION, Star.Type.G)
         self.sol_position: Position = sol_star.position
         sol = SystemHistory(self, sol_star, SOL_FOUNDED, None, 0)
@@ -200,10 +234,47 @@ class ExpansionHistory:
         self._run(sol)
 
         self.all_settled: List[SystemHistory] = sorted(self.settled.values(), key=lambda system: system.founded_at)
-        # The ones founded after `now` are not part of the history the game knows yet.
-        self.all_systems: List[SystemHistory] = [system for system in self.all_settled if system.founded_at <= now]
-        self._by_cell: Dict[Cell, SystemHistory] = {system.cell: system for system in self.all_systems}
         self._name_oldest_systems()
+
+    def _restore(self, data: dict) -> None:
+        """Rebuilds the systems of a cached run, as they were at its horizon: the events and the systems dated at or
+        after this run's horizon are left out, so the result is the same as a run made now."""
+        import universe.society.politics.political_entity as pe
+        horizon: datetime = self.horizon
+        self.dropped_already_settled = [when for when in map(datetime.fromisoformat, data['dropped_already_settled'])
+                                        if when < horizon]
+        self.dropped_no_candidate = [when for when in map(datetime.fromisoformat, data['dropped_no_candidate'])
+                                     if when < horizon]
+        entries: List[dict] = sorted((entry for entry in data['systems']
+                                      if datetime.fromisoformat(entry['founded_at']) < horizon),
+                                     key=lambda entry: datetime.fromisoformat(entry['founded_at']))
+        by_cell: Dict[Cell, SystemHistory] = {}
+        for entry in entries:  # oldest first, so that the origin of each system is made before it
+            cell: Cell = tuple(entry['cell'])
+            origin: Optional[SystemHistory] = None
+            if entry['settled_by'] is not None:
+                origin = by_cell[tuple(entry['settled_by'])]
+            star: Optional[Star] = self.stars.star_at(cell)
+            assert star is not None, f"The cached system at {cell} is not a star of galaxy {self.galaxy_seed}"
+            star.name = entry['name']
+            system = SystemHistory(self, star, datetime.fromisoformat(entry['founded_at']), origin, 0)
+            system.entity = pe.ENTITIES[entry['entity']]
+            system.chain = entry['chain']
+            system.settlements = [[when for when in map(datetime.fromisoformat, dates) if when < horizon]
+                                  for dates in entry['settlements']]
+            system.settlements = [dates for dates in system.settlements if dates]
+            system.size_dates = [when for when in map(datetime.fromisoformat, entry['size_dates']) if when < horizon]
+            system.size = entry['start_size'] + len(system.size_dates)
+            by_cell[cell] = system
+        for entry in entries:
+            system = by_cell[tuple(entry['cell'])]
+            system.children = [by_cell[tuple(child)] for child in entry['children'] if tuple(child) in by_cell]
+            system.children_count = len(system.children)
+        self.settled = by_cell
+        self.all_settled = sorted(by_cell.values(), key=lambda system: system.founded_at)
+        # Set last: building the systems above may have set them.
+        self.was_ths_founded = data['was_ths_founded']
+        self.was_tst_founded = data['was_tst_founded']
 
     def _name_oldest_systems(self) -> None:
         """The oldest systems of each entity take the names it gave them by hand, oldest first. Foundation dates never
@@ -216,28 +287,42 @@ class ExpansionHistory:
             named[system.entity.name] = taken + 1
 
     def to_dict(self) -> dict:
-        """The whole history as plain data, for the cache of the run (data/Cache/<seed>/history.json): every settled
-        system up to the horizon, with its star, its entity, the system that settled it and its settlements."""
+        """The run as plain data, for its cache (see _write_cache): every system settled up to the horizon, with what
+        `_restore` needs to rebuild it."""
         return {
             'version': CACHE_VERSION,
             'galaxy_seed': self.galaxy_seed,
             'horizon': self.horizon.isoformat(),
-            'settling_reach_ly': settling.SETTLING_REACH,
+            'was_ths_founded': self.was_ths_founded,
+            'was_tst_founded': self.was_tst_founded,
+            'dropped_already_settled': [when.isoformat() for when in self.dropped_already_settled],
+            'dropped_no_candidate': [when.isoformat() for when in self.dropped_no_candidate],
             'systems': [
                 {
                     'cell': list(system.cell),
                     'name': system.star.name,
-                    'type': system.star.type.name,
-                    'position': list(system.star.position),
                     'founded_at': system.founded_at.isoformat(),
                     'entity': system.entity.name,
                     'chain': system.chain,
                     'settled_by': None if system.origin is None else list(system.origin.cell),
-                    'settlements': [[date.isoformat() for date in dates] for dates in system.settlements],
+                    'children': [list(child.cell) for child in system.children],
+                    'start_size': system.size - len(system.size_dates),
+                    'size_dates': [when.isoformat() for when in system.size_dates],
+                    'settlements': [[when.isoformat() for when in dates] for dates in system.settlements],
                 }
                 for system in self.all_settled
             ],
         }
+
+    def _write_cache(self) -> None:
+        """Keeps the run in data/Cache/<seed>/history.json, where `_read_cache` finds it for the next game."""
+        path: str = _cache_path(self.galaxy_seed)
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as file:
+                json.dump(self.to_dict(), file, ensure_ascii=False, indent=1)
+        except OSError as error:
+            logger.warning(f"The history of galaxy {self.galaxy_seed} is not cached: {error}")
 
     def system_at(self, cell: Cell) -> Optional[SystemHistory]:
         """The history of the system of a star's cell, if the star is settled as of the game date."""
@@ -310,12 +395,13 @@ class ExpansionHistory:
             system.grow(when)
             base.append(when)
 
-    def log_results(self) -> None:
-        """Logs the header, the dropped settlings, then the results (see results_text)."""
-        logger.info(f"Expansion history of galaxy {self.galaxy_seed}: to {self.now.strftime('%Y-%m-%d')}, run to "
-                    f"{self.horizon.strftime('%Y-%m-%d')}.")
-        logger.info(self.dropped_text())
-        logger.info(self.results_text())
+    def write_results(self, path: str) -> None:
+        """Writes the header, the dropped settlings, then the results (see results_text) to the text file `path`."""
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as file:
+            file.write(f"Expansion history of galaxy {self.galaxy_seed}: to {self.now:%Y-%m-%d}, run to "
+                       f"{self.horizon:%Y-%m-%d}.\n")
+            file.write(self.dropped_text() + "\n" + self.results_text() + "\n")
 
     def dropped_text(self) -> str:
         """The settlings dropped up to the game date, and why."""

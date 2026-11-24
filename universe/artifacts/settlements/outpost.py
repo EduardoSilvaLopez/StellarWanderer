@@ -12,7 +12,7 @@ from universe.structure import seeds
 from universe.artifacts.settlements.focus_weights import focus_weights
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
-    BUILDER, BUREAUCRAT, CAPTAIN, ENGINEER, FARMER, KOMISAR, \
+    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, ENGINEER, FARMER, CHIEF_KOMISAR, \
     RESEARCHER, SECURITY, SMITH, STEVEDORE, Role
 from universe.bodies.rocky_world import RockyWorld
 from universe.artifacts.settlements.settlement_kind import SettlementKind
@@ -85,17 +85,20 @@ class Outpost(Settlement):
     ANNEX_CENTRE_Z = -DEPTH / 2.0 + ANNEX_OVERLAP - ANNEX_DEPTH / 2.0  # m, along local z
     # The teams each size adds to the staff, from that size on: a size 2 outpost has one team of stevedores, a size 3
     # one more, a Komisar (a leader on duty all the time, as at the portal base; the coordinator still decides when
-    # a pilot may leave) and a team of security; from size 4, two teams of builders.
+    # a pilot may leave, and has an office, see SIZE_OFFICES) and a team of security; from size 4, builders in two
+    # teams.
     SIZE_GENERIC_TEAMS: Dict[int, Dict[Role, int]] = {
         2: {STEVEDORE: 1},
-        3: {STEVEDORE: 1, KOMISAR: 1, SECURITY: 1},
+        3: {STEVEDORE: 1, CHIEF_KOMISAR: 1, SECURITY: 1},
         4: {BUILDER: 2},
     }
+    # The offices a size adds: the Komisar has one, in the Offices of the settlement screen, not a place in the chat.
+    SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_KOMISAR}
     # The teams a size adds from that size on, by the outpost's focus: from size 4, one full team of a role of its own.
     SIZE_FOCUS_TEAMS: Dict[int, Dict[SettlementFocus, Dict[Role, int]]] = {
         4: {
             SettlementFocus.ADMINISTRATION: {BUREAUCRAT: 1},
-            SettlementFocus.DEFENCE: {SECURITY: 1, CAPTAIN: 1},
+            SettlementFocus.DEFENCE: {SECURITY: 1, CHIEF_CAPTAIN: 1},
             SettlementFocus.LIFE_SUPPORT: {FARMER: 2},
             SettlementFocus.INDUSTRY: {ENGINEER: 1},
             SettlementFocus.RESEARCH: {RESEARCHER: 1},
@@ -272,6 +275,9 @@ class Outpost(Settlement):
                 for role, count in by_focus.get(self.focus, {}).items():
                     teams[role] = teams.get(role, 0) + count
         return teams
+
+    def offices_at_size(self, size: int) -> Tuple[Role, ...]:
+        return self.offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
     # endregion
 
     # region Place

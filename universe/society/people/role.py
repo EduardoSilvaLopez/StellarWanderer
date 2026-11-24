@@ -123,6 +123,18 @@ JANITOR = Role(
     portrait="hydroponic",
     frequency=100,
     )
+KOMISAR = Role(
+    'komisar',
+    'Komisar',
+    age_raise=5,
+    reputation_bonus=50.0,
+    personality_bonus=(40, 10, 20),  #loy, emp, soc
+    ideal_for=(80, 50, 80),
+    shifts=3,
+    vacation=0.33,
+    portrait="hydroponic",
+    frequency=0.1,
+    )
 RESEARCHER = Role(
     'researcher',
     'Researcher',
@@ -169,8 +181,42 @@ STEVEDORE = Role(
     portrait="hydroponic",
     frequency=1,
     )
+TEACHER = Role(
+    'teacher',
+    'Teacher',
+    reputation_bonus=5,
+    personality_bonus=(0, 10, 5),  #loy, emp, soc
+    ideal_for=(60, 50, 60),
+    shifts=2, # This must be correctly implemented: 6:00 - 22:00, THREE teams.
+    vacation=0.33, # Two substitutes.
+    portrait="hydroponic",
+    frequency=1,
+    )
 
 # Leaders are always available but work when they please.
+CHIEF_CAPTAIN = Role(
+    'chief_captain',
+    'Captain',
+    age_raise=10,
+    reputation_bonus=50,
+    personality_bonus=(10, 0, 5),  #loy, emp, soc
+    ideal_for=(65, 45, 60),
+    shifts=1,
+    vacation=0.0,
+    frequency=0.2,
+    )
+CHIEF_KOMISAR = Role(
+    'chief_komisar',
+        'Chief Komisar',
+    age_raise=5,
+    reputation_bonus=60.0,
+    personality_bonus=(35, 5, 15),  #loy, emp, soc
+    ideal_for=(85, 45, 75),
+    shifts=1,
+    vacation=0.0,
+    portrait="hydroponic",
+    frequency=0.005,
+    )
 COORDINATOR = Role(
     'outpost_coordinator',
     'Coordinator',
@@ -181,29 +227,6 @@ COORDINATOR = Role(
     shifts=1,
     vacation=0.0,
     frequency=0.01,
-    )
-KOMISAR = Role(
-    'komisar',
-    'Komisar',
-    age_raise=5,
-    reputation_bonus=50.0,
-    personality_bonus=(40, 10, 20),  #loy, emp, soc
-    ideal_for=(80, 50, 80),
-    shifts=1,
-    vacation=0.0,
-    portrait="hydroponic",
-    frequency=0.1,
-    )
-CAPTAIN = Role(
-    'chief_captain',
-    'Captain',
-    age_raise=10,
-    reputation_bonus=50,
-    personality_bonus=(10, 0, 5),  #loy, emp, soc
-    ideal_for=(65, 45, 60),
-    shifts=1,
-    vacation=0.0,
-    frequency=0.2,
     )
 RINGMASTER = Role(
     'ringmaster',
@@ -243,5 +266,5 @@ STUDENT = Role(
 # The roles an adult may have, drawn by their frequencies.
 WORKING_ROLES: tuple[Role, ...] = (
     BUILDER, BUREAUCRAT, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR, RESEARCHER, SECURITY, SMITH,
-    STEVEDORE, COORDINATOR, KOMISAR, CAPTAIN, RINGMASTER,
+    STEVEDORE, COORDINATOR, CHIEF_KOMISAR, CHIEF_CAPTAIN, RINGMASTER,
 )

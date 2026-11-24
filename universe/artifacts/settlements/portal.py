@@ -17,8 +17,8 @@ The two ends of a link do not share their attitude: each end is placed as its ow
 were on one axis.
 
 The Portal is a body (`Body`): it can be targeted, and is labelled at the centre of the ring with the system it leads
-to. Nothing is fixed to it and it is not solid. What the base does about a ship that approaches it is in
-PortalDefence.
+to. Nothing is fixed to it and it is not solid. Hiding it is the pilot's choice, kept by its system. What the base does
+about a ship that approaches it is in PortalDefence.
 """
 
 from __future__ import annotations
@@ -67,11 +67,12 @@ class Portal(Body):
     OFFSET_FROM_AXIS = 1000.0  # m, from the star's z axis: far enough for its light not to disturb the base
     BEYOND_BASE = 1000.0  # m, further from the star than the base
 
-    def __init__(self, base: PortalBase, index: int, count: int, destination: Cell) -> None:
+    def __init__(self, base: PortalBase, index: int, count: int, destination: Cell, hidden: bool = False) -> None:
         """The `index`-th of the `count` Portals of the base, linked to the system of the star in cell `destination`."""
         self.base: PortalBase = base
         self.index: int = index
         self.destination: Cell = destination
+        self.hidden = hidden
         self.radius: float = self.RADIUS
         self._other_end: Optional[Portal] = None  # found the first time it is asked for (see other_end)
         self.seed: int = seeds.derive(base.seed, 'portal')
@@ -99,6 +100,20 @@ class Portal(Body):
     def stellar_system(self) -> StellarSystem:
         return self.base.stellar_system
 
+    @staticmethod
+    def key_of(destination: Cell) -> str:
+        """The key of a Portal in its system's alterations: the cell of the system it leads to."""
+        return ' '.join(str(coordinate) for coordinate in destination)
+
+    def markdown(self) -> str:
+        """The knowledge base's entry: the system it leads to and the radius of the ring, in SI (not the almanack)."""
+        return f"## Portal\n* Leads to: {self.name}\n* Radius: {self.RADIUS:.2f} m\n"
+
+    def set_hidden(self, hidden: bool) -> None:
+        """Hides or shows the Portal. Its system keeps the choice (see StellarSystem.get_alterations)."""
+        self.hidden = hidden
+        self.stellar_system.set_altered()
+
     def calculate_stellar_position(self, current_datetime: datetime) -> Vector3:
         return self.centre
 
@@ -118,7 +133,7 @@ class Portal(Body):
         `generate` is False: making a system takes a noticeable time, which the pilot must not feel in a frame that
         has other things to do). None if there is no such Portal, or if it is not made and may not be."""
         if self._other_end is None:
-            key = ' '.join(str(coordinate) for coordinate in self.destination)
+            key = self.key_of(self.destination)
             system = galaxy.system_of_key(key) if generate else galaxy.existing_system_of_key(key)
             here = self.base.stellar_system.star.cell
             if system is not None:

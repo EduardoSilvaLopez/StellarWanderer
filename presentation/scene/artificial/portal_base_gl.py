@@ -4,7 +4,8 @@ portal_base_shape.py and its textures in tools/generate_portal_base_texture.py).
 Like the asteroids, it is drawn with its own perspective, whose near and far planes just hold it, and with its own depth
 buffer (cleared before it): its size and its distance are too many orders of magnitude apart for one. Where it is, in
 relation to the ship, is worked out in double precision before it goes to OpenGL. The ring, the spokes and the hub spin
-(`PortalBase.spin`) and the hangar does not. The pieces are drawn in this order: the hull and the docking place with
+(`PortalBase.spin`; the medium ring, if the base has one, turns on its own, `PortalBase.medium_spin`) and the hangar
+does not. The pieces are drawn in this order: the hull and the docking place with
 the baked light of the star, the marks (numbers, hazard stripes, chevrons) over them, what shines (windows, lamps, the
 red lights) added on top, and last the plumes of the four ion thrusters that hold the base against the pull of the star.
 The spin is for the eyes: it is a function of the game's date (like the orbits), so it stops with the game, and at
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 TEXTURE_NAMES = ('hull', 'hull_glow', 'interior', 'interior_glow', 'marks', 'spoke', 'hangar', 'hangar_glow',
-                 'side', 'side_glow')
+                 'wall', 'wall_glow', 'ceiling', 'ceiling_glow', 'levels', 'levels_glow')
 
 # What a plume is made of, widest and faintest first: the width as a fraction of the nozzle's, the colour, the strength.
 PLUME_LAYERS = (
@@ -68,10 +69,11 @@ class PortalBaseGl:
     MIN_PLUME_PIXELS = 1.6  # the half-width a plume keeps on the screen, however far
     MIN_SPRITE_PIXELS = 4.0
 
-    _models: dict[tuple[float, tuple[int, int, int]], BaseModel] = {}
+    _models: dict[tuple[float, tuple[int, int, int], bool, int], BaseModel] = {}
     _textures: dict[str, int] = {}
     _soft_textures: tuple[int, int] | None = None  # the gradient across a strip, and the round sprite
-    _spin: float = 0.0  # the angle of the ring (rad), from the game's date
+    _spin: float = 0.0  # the angle of the small ring (rad), from the game's date
+    _medium_spin: float = 0.0  # the angle of the medium ring (rad)
     _seconds: float = 0.0  # the game's date in seconds since the epoch, for the flicker of the plumes
 
     # region Frame
@@ -94,7 +96,7 @@ class PortalBaseGl:
             return
         model = PortalBaseGl._get_model(base)
         plume_length = PortalBaseGl.plume_length(base)
-        reach = math.hypot(model.radius, abs(model.plume_start_z) + plume_length)
+        reach = model.reach(plume_length)
         forward = attitude.forward
         ahead = float(relative @ np.array([forward.x, forward.y, forward.z]))
         if distance > reach and math.acos(max(-1.0, min(1.0, ahead / distance))) > math.radians(75.0) + math.asin(
@@ -148,6 +150,7 @@ class PortalBaseGl:
         from game_environment import GameEnvironment
         PortalBaseGl._seconds = (date - GameEnvironment.EPOCH).total_seconds()
         PortalBaseGl._spin = (base.spin * PortalBaseGl._seconds) % math.tau
+        PortalBaseGl._medium_spin = (base.medium_spin * PortalBaseGl._seconds) % math.tau
     # endregion
 
     # region Drawing
@@ -177,10 +180,17 @@ class PortalBaseGl:
         GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
         GL.glEnableClientState(GL.GL_TEXTURE_COORD_ARRAY)
         angle = math.degrees(PortalBaseGl._spin)
+        medium_angle = math.degrees(PortalBaseGl._medium_spin)
 
         def spinning(draw: Callable[[], None]) -> None:
             GL.glPushMatrix()
             GL.glRotated(angle, 0.0, 0.0, 1.0)
+            draw()
+            GL.glPopMatrix()
+
+        def spinning_medium(draw: Callable[[], None]) -> None:
+            GL.glPushMatrix()
+            GL.glRotated(medium_angle, 0.0, 0.0, 1.0)
             draw()
             GL.glPopMatrix()
 
@@ -191,12 +201,20 @@ class PortalBaseGl:
         draw_mesh(model.interior, 'interior')
         draw_mesh(model.doors, 'interior')
         spinning(lambda: draw_mesh(model.spinning_hull, 'hull'))
+        spinning(lambda: draw_mesh(model.walls, 'wall'))
+        spinning_medium(lambda: draw_mesh(model.medium_hull, 'hull'))
+        spinning_medium(lambda: draw_mesh(model.medium_walls, 'wall'))
         # The spokes lie in the plane of the ring's walls, so their depth ties with the ring's glow behind them: they
         # are pulled a little toward the camera, so that the glow does not show through them.
         GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)
         GL.glPolygonOffset(-2.0, -8.0)
-        spinning(lambda: draw_mesh(model.sides, 'side'))
+        spinning(lambda: draw_mesh(model.sides, 'levels'))
+        spinning(lambda: draw_mesh(model.side_plating, 'wall'))
         spinning(lambda: draw_mesh(model.spokes, 'spoke'))
+        spinning_medium(lambda: draw_mesh(model.medium_sides, 'levels'))
+        spinning_medium(lambda: draw_mesh(model.medium_side_plating, 'wall'))
+        spinning_medium(lambda: draw_mesh(model.medium_panes, 'ceiling'))
+        spinning_medium(lambda: draw_mesh(model.medium_spokes, 'spoke'))
         GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
 
         GL.glEnable(GL.GL_BLEND)
@@ -206,6 +224,7 @@ class PortalBaseGl:
         GL.glPolygonOffset(-1.0, -4.0)
         draw_mesh(model.fixed_marks, 'marks')
         spinning(lambda: draw_mesh(model.spinning_marks, 'marks'))
+        spinning_medium(lambda: draw_mesh(model.medium_marks, 'marks'))
 
         GL.glDisableClientState(GL.GL_COLOR_ARRAY)
         GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE)
@@ -215,7 +234,15 @@ class PortalBaseGl:
         draw_mesh(model.hangar, 'hangar_glow')
         draw_mesh(model.interior, 'interior_glow')
         spinning(lambda: draw_mesh(model.spinning_hull, 'hull_glow'))
-        spinning(lambda: draw_mesh(model.sides, 'side_glow'))
+        spinning(lambda: draw_mesh(model.walls, 'wall_glow'))
+        spinning_medium(lambda: draw_mesh(model.medium_hull, 'hull_glow'))
+        spinning_medium(lambda: draw_mesh(model.medium_walls, 'wall_glow'))
+        # The windows are on the sides, and the transparent sections of the medium ring's ceiling lie over it: both
+        # were drawn pulled toward the camera (see above), so their light is pulled farther, or they would hide it.
+        GL.glPolygonOffset(-3.0, -12.0)
+        spinning(lambda: draw_mesh(model.sides, 'levels_glow'))
+        spinning_medium(lambda: draw_mesh(model.medium_sides, 'levels_glow'))
+        spinning_medium(lambda: draw_mesh(model.medium_panes, 'ceiling_glow'))
         GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
 
         GL.glDepthFunc(GL.GL_LESS)
@@ -262,8 +289,9 @@ class PortalBaseGl:
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE)
         GL.glPushMatrix()
-        GL.glRotated(math.degrees(PortalBaseGl._spin), 0.0, 0.0, 1.0)
-        cos_a, sin_a = math.cos(-PortalBaseGl._spin), math.sin(-PortalBaseGl._spin)
+        spin = PortalBaseGl._medium_spin if model.medium else PortalBaseGl._spin  # the ring that has the thrusters
+        GL.glRotated(math.degrees(spin), 0.0, 0.0, 1.0)
+        cos_a, sin_a = math.cos(-spin), math.sin(-spin)
         rotation = np.array([[cos_a, -sin_a, 0.0], [sin_a, cos_a, 0.0], [0.0, 0.0, 1.0]])
         camera = rotation @ -relative
         right = rotation @ np.array(tuple(attitude.right))
@@ -283,8 +311,8 @@ class PortalBaseGl:
                         side / np.maximum(side_length, 1e-12)[:, None])
         pixel = distance / focal  # (4,): metres a pixel covers at each nozzle
 
-        strips = PortalBaseGl._strip_batch(nozzles, side, length, model.scale, pixel, flicker)
-        glows = PortalBaseGl._glow_batch(nozzles, right, up, model.scale, pixel, flicker)
+        strips = PortalBaseGl._strip_batch(nozzles, side, length, model.plume_scale, pixel, flicker)
+        glows = PortalBaseGl._glow_batch(nozzles, right, up, model.plume_scale, pixel, flicker)
 
         GL.glBindTexture(GL.GL_TEXTURE_2D, gradient)
         PortalBaseGl._draw_triangles(*strips)
@@ -371,12 +399,12 @@ class PortalBaseGl:
     def _get_model(base: PortalBase) -> BaseModel:
         """The model of the base, made when it is first seen: the lighting in it depends on the colour of the star."""
         star_colour = tuple(int(channel) for channel in base.stellar_system.star.color)
-        key = (base.radius, star_colour)
+        key = (base.ring_radius, star_colour, base.is_medium, base.seed)
         model = PortalBaseGl._models.get(key)
         if model is None:  # kept for each look: the base of the other end of a Portal is seen through its window
             with frame_watch.timed('portal base model'):
                 tint = tuple(int(255 * (0.7 + 0.3 * channel / 255.0)) for channel in star_colour)
-                model = PortalBaseGl._models[key] = make_model(base.radius, tint)
+                model = PortalBaseGl._models[key] = make_model(base.ring_radius, tint, base.is_medium, base.seed)
         return model
 
     @staticmethod

@@ -210,9 +210,11 @@ class SettlementScreenDialog(Dialog):
     same log; a log belongs to one person, so selecting another starts an empty one. Tags can be pinned (_toggle_pin)
     and deleted by right-click (_delete_tag). Typing goes to a search box while it is focused.
 
-    Offices: Chat with the settlement's offices (Settlement.offices) in place of the people, as a radio group with
-    the first one selected on entering. The holder on duty of the office selected is the one chatted with: their
-    profile is over the log, which starts with their welcome (OFFICE_WELCOME)."""
+    Offices: Chat with the settlement's offices (Settlement.offices_at_size) in place of the people, as a radio
+    group with the first one selected on entering. The holder on duty of the office selected is the one chatted with: their
+    profile is over the log, which starts with their welcome (OFFICE_WELCOME). An office that lists its people
+    (Settlement.office_lists_people, the Komisariat) has a list of them under the buttons instead, as Chat does: nothing
+    starts until a card is selected and a tag pressed."""
 
     OPEN_SOUND = 'ui_open'
     CLOSE_SOUND = 'ui_close'
@@ -270,10 +272,12 @@ class SettlementScreenDialog(Dialog):
         self._chat_log: Optional[ChatLog] = None  # the chat with the person selected (see _sync_chat_log)
         self._chat_conversation: Optional[SettlementChat] = None  # the conversation the last tag started
         self._chat_areas: List[pygame.Rect] = []  # the three areas of Chat (tags, log, people), where last drawn
-        self._offices: Tuple[Role, ...] = settlement.offices
+        self._offices: Tuple[Role, ...] = settlement.offices_at_size(settlement.size)
         self._office: int = 0  # the radio group of Offices: the office selected
         # its holder on duty when it was selected, who stays the one chatted with while it is
         self._office_person: Optional[Person] = None
+        # the people an office lists, when it lists them (see _choose_office), in place of its holder
+        self._office_list: Optional[StaffList] = None
         self._office_rects: List[pygame.Rect] = []  # the office buttons, where last drawn
         self._focus_visible: bool = False
         self._leave_conversation: Optional[Conversation] = None  # the coordinator's, while the Leave is being decided
@@ -528,10 +532,12 @@ class SettlementScreenDialog(Dialog):
 
     def _draw_offices(self, surface: pygame.Surface, right: pygame.Rect, height: int) -> None:
         """Offices: as Chat, with the office buttons in place of the people, and the profile of the one chatted with
-        over the chat log."""
+        over the chat log. An office that lists its people has the list under the buttons, and no profile."""
         _, conversation, offices = self._layout_chat(surface, right, height)
         margin = _margin(height)
-        if self._office_person is not None:
+        if self._office_list is not None:
+            log_top = conversation.top
+        elif self._office_person is not None:
             box = int(height * OFFICE_PORTRAIT_FRACTION)
             log_top = self._draw_profile(surface, self._office_person, conversation, height, box) + margin
         else:
@@ -552,7 +558,12 @@ class SettlementScreenDialog(Dialog):
                                panel.width - 2 * margin, button_height)
             self._office_rects.append(rect)
             focused = self._focus_visible and self._focus == ('office', index)
-            _draw_radio_button(surface, rect, role.name, index == self._office, focused, font)
+            _draw_radio_button(surface, rect, self.settlement.office_name(role), index == self._office, focused, font)
+        if self._office_list is not None:
+            below = pygame.Rect(offices.left, panel.bottom + margin, offices.width, offices.bottom - panel.bottom - margin)
+            self._office_list.place(_list_in_panel(surface, below, margin))
+            person_focus = self._focus[1] if self._focus_visible and self._focus[0] == 'person' else None
+            self._office_list.draw(surface, person_focus)
 
     def _layout_chat(self, surface: pygame.Surface, right: pygame.Rect,
                      height: int) -> Tuple[pygame.Rect, pygame.Rect, pygame.Rect]:
@@ -589,26 +600,49 @@ class SettlementScreenDialog(Dialog):
         self._chat_view.place(_list_in_panel(surface, rect, _margin(height)))
         self._chat_view.draw(surface, self._chat_log, reply_focus, self._chat_active())
 
-    def _chat_person(self) -> Optional[Person]:
-        """Who the chat is with: the holder of the office selected in Offices, else the person selected in Chat."""
+    def _listed_people(self) -> Optional[StaffList]:
+        """The list of people beside the chat: Chat's, or the one of the office selected when it lists them. None when
+        no list is shown."""
+        if BUTTON_LABELS[self.selected] == 'Chat':
+            if self._chat is None:
+                raise Exception("The chat's list is not made.")
+            return self._chat
         if BUTTON_LABELS[self.selected] == 'Offices':
+            return self._office_list
+        return None
+
+    def _chat_person(self) -> Optional[Person]:
+        """Who the chat is with: the person selected in the list beside it, else the holder of the office selected in
+        Offices."""
+        if BUTTON_LABELS[self.selected] == 'Offices' and self._office_list is None:
             return self._office_person
-        if self._chat is None:
-            raise Exception("The chat's list is not made.")
-        return self._chat.selected
+        people = self._listed_people()
+        return people.selected if people is not None else None
 
     def _select_office(self, index: int) -> None:
-        """Selects an office of Offices: its holder on duty is the one chatted with from now (see _sync_chat_log)."""
-        if index == self._office and self._office_person is not None:
+        """Selects an office of Offices: an office that lists its people shows the list, and the others their holder on
+        duty, who is the one chatted with from now (see _sync_chat_log)."""
+        if index == self._office and (self._office_person is not None or self._office_list is not None):
             return
         audio.play('ui_click')
+        self._choose_office(index)
+
+    def _choose_office(self, index: int) -> None:
+        """The office `index` of Offices as the one selected: its list of people, or else its holder on duty. Nobody is
+        chatted with yet when it has a list."""
         self._office = index
-        self._office_person = self.settlement.first_on_duty(self._offices[index])
+        role = self._offices[index]
+        if self.settlement.office_lists_people(role):
+            self._office_list = StaffList(self.settlement, lambda: self.settlement.people_in_office(role))
+            self._office_person = None
+        else:
+            self._office_list = None
+            self._office_person = self.settlement.first_on_duty(role)
 
     def _sync_chat_log(self) -> None:
         """The chat log is the chat with the person selected (see _chat_person): another person, or none, ends the
-        conversation and starts a new log, so each person has their own chat. An office's log starts with its
-        welcome."""
+        conversation and starts a new log, so each person has their own chat. An office's holder starts their log with
+        the welcome."""
         person = self._chat_person()
         if self._chat_log is not None and self._chat_log.person is person:
             return
@@ -616,7 +650,7 @@ class SettlementScreenDialog(Dialog):
         if person is None:
             return
         self._chat_log = ChatLog(person)
-        if BUTTON_LABELS[self.selected] == 'Offices':
+        if BUTTON_LABELS[self.selected] == 'Offices' and self._office_list is None:
             self._chat_log.add(NPC, [[(word, None) for word in OFFICE_WELCOME.split()]])
 
     def _end_chat(self) -> None:
@@ -1097,7 +1131,10 @@ class SettlementScreenDialog(Dialog):
         self._chat_log = None
         self._chat_conversation = None
         self._office = 0
-        self._office_person = self.settlement.first_on_duty(self._offices[0]) if self._chat is None else None
+        self._office_person = None
+        self._office_list = None
+        if self._chat is None:
+            self._choose_office(0)
 
     def _open_missions(self) -> None:
         """Missions: the board's offers are brought up to date, and their list is made (see OutpostMissions). The list
@@ -1118,6 +1155,8 @@ class SettlementScreenDialog(Dialog):
         conversation ends too, and its log is cleared. The chat's search box lets go of the typing."""
         if self._chat is not None:
             self._chat.set_search_focus(False)
+        if self._office_list is not None:
+            self._office_list.set_search_focus(False)
         if self._chat_tags is not None:
             self._chat_tags.set_search_focus(False)
         if self.conversation is not None:
@@ -1324,11 +1363,10 @@ class SettlementScreenDialog(Dialog):
             raise Exception("The chat's panels are not made.")
         searches: List[Any] = [self._chat_tags]
         lists: List[Any] = [self._chat_tags, self._chat_view]
-        if BUTTON_LABELS[self.selected] == 'Chat':
-            if self._chat is None:
-                raise Exception("The chat's list is not made.")
-            searches.append(self._chat)
-            lists.append(self._chat)
+        people = self._listed_people()
+        if people is not None:
+            searches.append(people)
+            lists.append(people)
         if event.type == pygame.MOUSEBUTTONDOWN:  # the box that is clicked goes last, so that it keeps the text input
             searches.sort(key=lambda search: search.search_rect.collidepoint(event.pos))
         if any(search.search_event(event) for search in searches):
@@ -1353,7 +1391,8 @@ class SettlementScreenDialog(Dialog):
         """What Tab goes over, in order: the options (Leave among them) unless a message with more than one answer waits
         (_blocks_options), the equipment rows while Cargo is selected (their controls, left to right), the cargo rows'
         controls (the −, + and ++, or the −− and − of a give-only row), the tags and the people listed while Chat is
-        selected (the offices in Offices), the open replies, and the answers of the shown message. Then round again."""
+        selected or an office lists its people (the offices in Offices), the open replies, and the answers of the shown
+        message. Then round again."""
         from universe.artifacts.spaceships.cargo_hold import CARGO  # local: as in _draw_cargo
         targets: List[tuple] = [] if self._blocks_options() else \
             [('option', index) for index in range(len(BUTTON_LABELS)) if self._shows_option(index)]
@@ -1375,10 +1414,9 @@ class SettlementScreenDialog(Dialog):
             targets += [('tag', tag) for tag in self._chat_tags_now()]
             if self._shows_offices():
                 targets += [('office', index) for index in range(len(self._offices))]
-            elif self._chat is None:
-                raise Exception("The chat's list is not made.")
-            else:
-                targets += [('person', index) for index in range(len(self._chat.available()))]
+            people = self._listed_people()
+            if people is not None:
+                targets += [('person', index) for index in range(len(people.available()))]
             if self._chat_log is not None and self._chat_log.replies:
                 targets += [('reply', j) for j in range(len(self._chat_log.replies))]
         if self._shown is not None:
@@ -1409,9 +1447,10 @@ class SettlementScreenDialog(Dialog):
         elif token[0] == 'attach':
             self._press_attachment(token[1])
         elif token[0] == 'person':
-            if self._chat is None:
-                raise Exception("The chat's list is not made.")
-            self._chat.select_at(token[1])
+            people = self._listed_people()
+            if people is None:
+                raise Exception("No list of people is shown.")
+            people.select_at(token[1])
         elif token[0] == 'office':
             self._select_office(token[1])
         elif token[0] == 'tag':

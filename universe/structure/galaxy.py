@@ -8,6 +8,7 @@ import logging
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
+from common.paths import data_path
 from universe.structure.constants import EPOCH, SECTOR_RADIUS, SECTOR_SIZE
 from universe.structure.fixed_stars import region_of, stellar_position
 from universe.society.people import knowledge
@@ -31,7 +32,8 @@ class Galaxy:
     def __init__(self, user_given_seed: int, saved_alterations: dict, date_time: datetime) -> None:
         self.seed: int = user_given_seed
         self.history: ExpansionHistory = ExpansionHistory(user_given_seed, date_time)
-        self.history.log_results()
+        # Beside the game's log, not in it: the results of the history (see ExpansionHistory.write_results).
+        self.history.write_results(data_path('Logs', str(user_given_seed), 'history_results.txt'))
         # The history picks the initial star: the star of the system the game starts in (it gives the system its entity
         # and its settlements; the other systems are only what the history says).
         self.initial_history: SystemHistory = self.history.initial_system(EPOCH)

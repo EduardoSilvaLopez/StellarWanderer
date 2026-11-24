@@ -59,10 +59,11 @@ class Settlement(Updatable):
     READY_MARGIN = 0.01 # a ship this close to full needs no handling here (see is_ready)
 
     # What each kind has: each role with the number of teams that work it at once (each team has its shift members and
-    # a substitute). Outposts have one team of each role; the portal base has what is listed for it (its first version).
+    # a substitute). Outposts have one team of each role; the portal base has what is listed for it, and more by size.
     # A kind whose teams depend on its size overrides `teams_at_size`.
     roles: Dict[Role, int] = {COM_OFFICER: 1, DOCKMASTER: 1, COORDINATOR: 1}
-    # The roles the pilot can call on in their office (the Offices of the settlement screen), in the order shown.
+    # The roles the pilot can call on in their office (the Offices of the settlement screen), in the order shown. A kind
+    # whose offices depend on its size overrides `offices_at_size`.
     offices: Tuple[Role, ...] = (COORDINATOR,)
     # The size from which a kind's effects are not made yet: a visit then shows a message (see prepare).
     TBD_FROM_SIZE: int
@@ -192,6 +193,23 @@ class Settlement(Updatable):
     def teams_at_size(self, size: int) -> Dict[Role, int]:
         """The teams of each role working here when the settlement has grown to `size` (see `roles`)."""
         return self.roles
+
+    def offices_at_size(self, size: int) -> Tuple[Role, ...]:
+        """The roles with an office here when the settlement has grown to `size` (see `offices`)."""
+        return self.offices
+
+    def office_name(self, role: Role) -> str:
+        """The name of the office of `role` here, as the Offices of the settlement screen shows it."""
+        return role.name
+
+    def office_lists_people(self, role: Role) -> bool:
+        """Whether the office of `role` lists the people to chat with (see people_in_office) instead of one holder on
+        duty (see first_on_duty)."""
+        return False
+
+    def people_in_office(self, role: Role) -> List[Person]:
+        """The people the office of `role` lists, when it lists them: those working now, the chief among them."""
+        return []
 
     def teams_now(self) -> Dict[Role, int]:
         """The teams of each role working here now."""
