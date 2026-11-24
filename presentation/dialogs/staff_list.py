@@ -43,12 +43,19 @@ SEARCH_GAP = 8  # between the search box and the first card
 SEARCH_LABELS = ('Role', 'Last time met')
 
 
+def chat_staff(settlement: Settlement) -> List[Person]:
+    """Who the Chat lists: Settlement.available_staff, but the offices' holders."""
+    import game_environment as gem  # local: the game's environment, not needed by the rest of this module
+    return [person for person in settlement.available_staff(gem.current_environment.date_time)
+            if person.role not in settlement.offices_at_size(settlement.size)]
+
+
 class StaffList:
     """The available people of `outpost`, one card each (see the module docstring)."""
 
     def __init__(self, outpost: Settlement, listed: Optional[Callable[[], List[Person]]] = None) -> None:
         self.outpost: Settlement = outpost
-        self._listed: Callable[[], List[Person]] = listed or self._available_staff
+        self._listed: Callable[[], List[Person]] = listed or (lambda: chat_staff(outpost))
         self.selected: Optional[Person] = None  # the card that is outlined; None for none
         self.persons: List[Person] = []  # the people shown at the last `available` call, in card order
         self.query: str = ''  # what the search box holds
@@ -68,12 +75,6 @@ class StaffList:
                                      rect.bottom - self.search_rect.bottom - SEARCH_GAP)
         self.scroll_bar.track = pygame.Rect(self.text_rect.right + SCROLL_BAR_GAP, self.text_rect.top,
                                             ScrollBar.MIN_WIDTH, self.text_rect.height)
-
-    def _available_staff(self) -> List[Person]:
-        """Who the Chat lists: Outpost.available_staff, but the offices' holders."""
-        import game_environment as gem  # local: the game's environment, not needed by the rest of this module
-        return [person for person in self.outpost.available_staff(gem.current_environment.date_time)
-                if person.role not in self.outpost.offices_at_size(self.outpost.size)]
 
     def available(self) -> List[Person]:
         """The people shown now, in card order: those listed that match the search. The selection goes when its person

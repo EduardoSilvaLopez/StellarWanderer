@@ -6,21 +6,22 @@ the star is: targetable, with a fixed zone round it, never bound to.
 Its form is a ring that spins for 0.1 g, with a hangar on the axis that does not spin; the mouth of the hangar faces the
 star. The radius of the small ring is drawn from the seed in steps of 5 m (the engineers' configurations). From the
 medium size on (`MEDIUM_FROM_SIZE`) a second, larger ring of fixed dimensions stands behind the small one and carries
-the thrusters: the base grows with the date, so what it is (its radius, its solid) is read when needed. Only what
+the thrusters, and from the third size on (`THIRD_RING_FROM_SIZE`) a third one, equal to it, behind that: the base
+grows with the date, so what it is (its radius, its solid) is read when needed. Only what
 flying to it needs is here for now: where it is, how big, its name and its entry in the knowledge base."""
 
 from __future__ import annotations
 import math
 from datetime import datetime
 import random
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from common.vector3 import Vector3
 from universe.structure import seeds
 from universe.bodies.body import Body
 from universe.society.people.role import (
-    BUILDER, COM_OFFICER, DOCKMASTER, ENGINEER, GUNNER, JANITOR, KOMISAR, CHIEF_KOMISAR, RINGMASTER, Role, SECURITY,
-    STEVEDORE,
+    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_KOMISAR, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR,
+    KOMISAR, RINGMASTER, Role, SECURITY, STEVEDORE,
 )
 from universe.artifacts.settlements.portal_base_solid import (
     FLOOR_RADIUS_FRACTION, MEDIUM_RING_RADIUS, PortalBaseSolid, medium_extent,
@@ -35,10 +36,13 @@ if TYPE_CHECKING:
     from universe.artifacts.spaceships.ship import Ship
 
 
+WORKPLACE_ADDRESSES = ('A', 'B', 'C')  # the address of the staff, by the size of the base they were hired for
+
+
 class PortalBase(Body, Settlement):
     """The portal base of a stellar system: a settlement (what happens inside, see Settlement) and a body the ship
-    navigates to (its position and its fixed zone). Its staff at size 1 is `roles`; `SIZE_TEAMS` adds the teams of
-    size 2 on, and no mission offers yet (its frequency is 0 for each kind)."""
+    navigates to (its position and its fixed zone). Its staff at size 1 is `roles`; `SIZE_TEAMS` adds the teams of each
+    size from its own on, and no mission offers yet (its frequency is 0 for each kind)."""
 
     is_world = False
     # the chief (Komisar) and the ring's master (Ringmaster) are on duty all the time; the stevedores work in two teams
@@ -52,11 +56,22 @@ class PortalBase(Body, Settlement):
         CHIEF_KOMISAR: 1,
         RINGMASTER: 1
         }
-    offices = (CHIEF_KOMISAR, RINGMASTER)
+    offices = (RINGMASTER, CHIEF_KOMISAR)  # the order shown: the chief of the base, then the Komisariat, then the rest
     # The teams a size adds from that size on: a size 2 base has one more team of stevedores, janitors, security and
-    # Komisars (the standard team, not the chief), three of builders and one of engineers.
+    # Komisars (the standard team, not the chief), three of builders and one of engineers; a size 3 base one more of
+    # builders, bureaucrats, com. officers, dockmasters, farmers, janitors, security and stevedores, and a Captain.
     SIZE_TEAMS: Dict[int, Dict[Role, int]] = {
         2: {STEVEDORE: 1, JANITOR: 1, SECURITY: 1, KOMISAR: 1, BUILDER: 3, ENGINEER: 1},
+        3: {BUILDER: 2, BUREAUCRAT: 1, COM_OFFICER: 1, DOCKMASTER: 1, FARMER: 1, JANITOR: 1, SECURITY: 1,
+            STEVEDORE: 2, CHIEF_CAPTAIN: 1},
+    }
+    # The offices a size adds, as the outposts' (see Outpost.SIZE_OFFICES): the Captain's, from size 3.
+    SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_CAPTAIN}
+    # The offices that list the people working in them (see Settlement.people_in_office) instead of one holder: the
+    # name of each, the roles listed besides its chief, and the size it starts at.
+    LISTING_OFFICES: Dict[Role, Tuple[str, Tuple[Role, ...], int]] = {
+        CHIEF_KOMISAR: ('Komisariat', (KOMISAR,), 2),
+        CHIEF_CAPTAIN: ('Protection', (SECURITY, GUNNER), 3),
     }
 
     def has_settlements(self) -> bool:
@@ -70,25 +85,33 @@ class PortalBase(Body, Settlement):
                     teams[role] = teams.get(role, 0) + count
         return teams
 
-    KOMISARIAT_FROM_SIZE = 2  # from it the chief's office is the Komisariat, which lists the Komisars working
+    def offices_at_size(self, size: int) -> Tuple[Role, ...]:
+        return self.offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
 
-    def _is_komisariat(self, role: Role) -> bool:
-        return role is CHIEF_KOMISAR and self.size >= self.KOMISARIAT_FROM_SIZE
+    def _listing(self, role: Role) -> Optional[Tuple[str, Tuple[Role, ...], int]]:
+        """The listing of the office of `role` here, if it lists people now (see LISTING_OFFICES)."""
+        listing = self.LISTING_OFFICES.get(role)
+        return listing if listing is not None and self.size >= listing[2] else None
 
     def office_name(self, role: Role) -> str:
-        return 'Komisariat' if self._is_komisariat(role) else super().office_name(role)
+        listing = self._listing(role)
+        return listing[0] if listing is not None else super().office_name(role)
 
     def office_lists_people(self, role: Role) -> bool:
-        return self._is_komisariat(role)
+        return self._listing(role) is not None
 
     def people_in_office(self, role: Role) -> List[Person]:
-        if not self._is_komisariat(role):
+        listing = self._listing(role)
+        if listing is None:
             return super().people_in_office(role)
-        return self.on_duty.get(CHIEF_KOMISAR, []) + self.on_duty.get(KOMISAR, [])
+        helpers = listing[1]
+        working = [person for helper in helpers for person in self.on_duty.get(helper, [])]
+        return self.on_duty.get(role, []) + working
 
     kind = SettlementKind.PORTAL_BASE
-    TBD_FROM_SIZE = 3
+    TBD_FROM_SIZE = 4
     MEDIUM_FROM_SIZE = 2  # the size from which the base has the medium ring
+    THIRD_RING_FROM_SIZE = 3  # and the third ring, equal to it
     MOUTH_DEPTH = 48.0  # m, from the ring's centre to the mouth of the hangar, at the reference radius (100 m)
     BERTH_CLEARANCE = 200.0  # m, how far in front of the mouth the ship is put when the pilot leaves
     DOCK_MAX_SPEED = 1.0  # m/s relative to the base: the ship docks only below this, inside the docking place
@@ -118,8 +141,8 @@ class PortalBase(Body, Settlement):
             my_random.randrange(int(self.RING_RADIUS_MIN), int(self.RING_RADIUS_MAX) + 1, 5))  # the small ring's
         self.height: float = float(PortalBase.HEAT_RADIUS_MULTIPLE * stellar_system.star.default_heat_radius)  # m
         # what a ship cannot fly through, without and with the medium ring (see `solid`)
-        self._solids: tuple[PortalBaseSolid, PortalBaseSolid] = (PortalBaseSolid(self.ring_radius),
-                                                                 PortalBaseSolid(self.ring_radius, True))
+        self._solids: tuple[PortalBaseSolid, ...] = tuple(PortalBaseSolid(self.ring_radius, rings)
+                                                          for rings in (1, 2, 3))
         self.name: str = self._generate_name(my_random)
         Settlement.__init__(self, self.seed, enlargement_dates)
         self.focus: SettlementFocus = SettlementFocus.ADMINISTRATION
@@ -130,21 +153,25 @@ class PortalBase(Body, Settlement):
             self.is_altered = True
 
     @property
-    def is_medium(self) -> bool:
-        """Whether the base has grown to have the medium ring (the size follows the game's date)."""
+    def ring_count(self) -> int:
+        """How many rings the base has now: the small one, and the middle ones that the size has added."""
         import game_environment as gem  # local: the environment imports the galaxy
-        return gem.current_environment is not None and self.size >= self.MEDIUM_FROM_SIZE
+        if gem.current_environment is None:
+            return 1
+        return 1 + (self.size >= self.MEDIUM_FROM_SIZE) + (self.size >= self.THIRD_RING_FROM_SIZE)
 
     @property
     def radius(self) -> float:  # pyright: ignore[reportIncompatibleVariableOverride] - it grows with the base
         """The radius of a sphere round the base's centre that holds all of it (m): the small ring's, or the medium
         ring's with the structure in front of it."""
-        return max(self.ring_radius, medium_extent(self.ring_radius)) if self.is_medium else self.ring_radius
+        if self.ring_count == 1:
+            return self.ring_radius
+        return max(self.ring_radius, medium_extent(self.ring_radius, self.ring_count))
 
     @property
     def solid(self) -> PortalBaseSolid:
         """What a ship cannot fly through, as the base is now."""
-        return self._solids[1 if self.is_medium else 0]
+        return self._solids[self.ring_count - 1]
 
     def _generate_name(self, rnd: random.Random) -> str:
         entity = self._stellar_system.political_entity
@@ -191,6 +218,19 @@ class PortalBase(Body, Settlement):
 
     def address(self) -> str:
         return f"{self.name}, portal base, {self._stellar_system.name}"
+
+    def workplace_address_at(self, when: datetime) -> Optional[str]:
+        """Staff hired while the base is of size 1, 2 or 3 are at A, B or C: the size they were hired for, which it
+        keeps after it grows. Larger sizes give none."""
+        size = self.size_at(when)
+        return WORKPLACE_ADDRESSES[size - 1] if 1 <= size <= len(WORKPLACE_ADDRESSES) else None
+
+    CHAT_RINGS_FROM_SIZE = 3  # from it the Chat is by ring: the pilot chooses one, and lists the staff working in it
+
+    def chat_rings(self) -> tuple[tuple[str, float], ...]:
+        if self.size < self.CHAT_RINGS_FROM_SIZE:
+            return ()
+        return tuple(zip(WORKPLACE_ADDRESSES, (self.ring_radius, MEDIUM_RING_RADIUS, MEDIUM_RING_RADIUS)))
 
     def residency_line(self) -> str:
         return f"Portal base {self.name}, {self._stellar_system.name}"

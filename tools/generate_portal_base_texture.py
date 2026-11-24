@@ -17,8 +17,8 @@ bigger base shows more of the same plating, not bigger plating):
                                     shielding band
     portal_base_ceiling.png         256 x 256, a cell of 8 m: the transparent sections of the medium ring's ceiling
     portal_base_ceiling_glow.png
-    portal_base_marks.png           1024 x 768, with transparency: the sector numbers 1 to 6, the hazard stripes, the
-                                    guide chevron (rectangles below, they must match
+    portal_base_marks.png           1024 x 1280, with transparency: the sector numbers (A1 to A4, B1 to B6, C1 to
+                                    C6), the hazard stripes, the guide chevron (rectangles below, they must match
                                     presentation/scene/artificial/portal_base_shape.py)
 
 The hull is armour for a station that guards a portal: gunmetal plates, riveted, with hazard stripes, a red line, gun
@@ -52,11 +52,17 @@ CHAMFER = (1408, 0, 32, 880)  # a cut corner: across it is the 1.4 m between the
 SPOKE_SIZE = 256
 FREE_LIGHTS_FROM = 480  # on the sides, the first column of lights: the flag and the stencil are left of it
 EMBLEM_SIZE = (96, 90)  # the emblem on the flag, in pixels
-MARKS_SIZE = (1024, 768)
+MARKS_SIZE = (1024, 1280)
 
 # Rectangles (x, y, w, h) of portal_base_marks.png; they must match presentation/scene/artificial/portal_base_shape.py.
-NUMBERS = [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256), (0, 512, 256, 256),
-           (256, 512, 256, 256)]  # the small ring's sectors 1 to 4, and the medium ring's 5 and 6 as well
+# The sector numbers of each ring, by its letter: A1 to A4 for the small ring, B1 to B6 and C1 to C6 for the middle ones.
+PLATES = {
+    'A': [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256)],
+    'B': [(0, 512, 256, 256), (256, 512, 256, 256), (512, 512, 256, 256), (768, 512, 256, 256), (0, 768, 256, 256),
+          (256, 768, 256, 256)],
+    'C': [(512, 768, 256, 256), (768, 768, 256, 256), (0, 1024, 256, 256), (256, 1024, 256, 256),
+          (512, 1024, 256, 256), (768, 1024, 256, 256)],
+}
 STRIPES = (0, 272, 768, 64)
 CHEVRON = (784, 272, 224, 224)
 
@@ -379,12 +385,14 @@ def make_interior(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
 def make_marks() -> pygame.Surface:
     """The sector numbers, the hazard stripes and the guide chevron, on a transparent sheet."""
     sheet = pygame.Surface(MARKS_SIZE, pygame.SRCALPHA)
-    font = pygame.font.Font(FONT, 170)
-    for number, (left, top, width, height) in enumerate(NUMBERS, start=1):
-        pygame.draw.rect(sheet, (150, 24, 28), (left + 8, top + 8, width - 16, height - 16), border_radius=24)
-        pygame.draw.rect(sheet, (232, 232, 232), (left + 8, top + 8, width - 16, height - 16), 8, border_radius=24)
-        text = font.render(str(number), True, (240, 240, 240))
-        sheet.blit(text, text.get_rect(center=(left + width // 2, top + height // 2)))
+    font = pygame.font.Font(FONT, 118)  # a letter and a digit must fit in a plate
+    for letter, plates in PLATES.items():
+        for number, (left, top, width, height) in enumerate(plates, start=1):
+            pygame.draw.rect(sheet, (150, 24, 28), (left + 8, top + 8, width - 16, height - 16), border_radius=24)
+            pygame.draw.rect(sheet, (232, 232, 232), (left + 8, top + 8, width - 16, height - 16), 8,
+                             border_radius=24)
+            text = font.render(f'{letter}{number}', True, (240, 240, 240))
+            sheet.blit(text, text.get_rect(center=(left + width // 2, top + height // 2)))
 
     left, top, width, height = STRIPES
     for x in range(width):

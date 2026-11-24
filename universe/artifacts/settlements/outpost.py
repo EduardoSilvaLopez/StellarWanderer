@@ -60,7 +60,7 @@ class Outpost(Settlement):
     """
 
     kind = SettlementKind.OUTPOST
-    TBD_FROM_SIZE = 4
+    TBD_FROM_SIZE = 5
     HEIGHT = 6.0
     WIDTH = 24.0
     DEPTH = 12.0

@@ -63,18 +63,20 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * We must restart. PC's contacts.
 
 ### 2026-11-24 (2/13)
+  * Portal base 2 - present.
+  * Portal base 2 - structure.
 
-> STARTED: Extra time: 212h45'
+> STARTED: Extra time: 212h45' + 15:00-17:15 + 21:00-
+
+  * Portal base 3 - present.
+  * Portal base 3 - structure... Chat divided by ring?
+  * Extra: Sikh. Dialog - what is that on your head?
+  * NPCs: Teachers: Special rota and talk_teacher.
 
 
 > BACKLOG
 
 * TRIP TO KAISELIN
-  * Portal base 2 - present.
-  * Portal base 2 - structure.
-  * Extra: Sikh. Dialog - what is that on your head?
-  * Portal base 3 - present.
-  * Portal base 3 - structure.
   * Dialog on outpost gives the reasons of the focus, extracted from the code.
   * Outposts Size 5 - present.
   * Outposts size 5 - structure.

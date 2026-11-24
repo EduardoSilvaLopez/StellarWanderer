@@ -100,8 +100,16 @@ class Settlement(Updatable):
         """How big it has grown: the enlargements that are already in the past, as the history may hold some that are
         still to happen."""
         import game_environment as gem  # local: the environment imports the galaxy
-        now = gem.current_environment.date_time
-        return sum(1 for enlarged in self.enlargement_dates if enlarged <= now)
+        return self.size_at(gem.current_environment.date_time)
+
+    def size_at(self, when: datetime) -> int:
+        """How big it was at `when`: the enlargements up to then."""
+        return sum(1 for enlarged in self.enlargement_dates if enlarged <= when)
+
+    def workplace_address_at(self, when: datetime) -> Optional[str]:
+        """The address of the staff hired here at `when`, within the settlement (None when it has none). The base for
+        the people of the settlement's own list (see PortalBase)."""
+        return None
 
     def _read_alterations(self, saved: dict) -> None:
         """Reads what the settlement saved (its own keys, see get_alterations), at the load."""
@@ -201,6 +209,11 @@ class Settlement(Updatable):
     def office_name(self, role: Role) -> str:
         """The name of the office of `role` here, as the Offices of the settlement screen shows it."""
         return role.name
+
+    def chat_rings(self) -> Tuple[Tuple[str, float], ...]:
+        """The rings the Chat asks the pilot to choose from before listing anyone (none for most settlements), as
+        (letter, outer radius in m), and whose staff it then lists (see Person.workplace_address)."""
+        return ()
 
     def office_lists_people(self, role: Role) -> bool:
         """Whether the office of `role` lists the people to chat with (see people_in_office) instead of one holder on

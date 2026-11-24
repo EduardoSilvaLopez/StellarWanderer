@@ -321,6 +321,10 @@ class Person:
         """What the person starts with in the game: where they live (a settlement, or a text for the ones that are only
         known), no portrait loaded, no talks, no comment."""
         self.residency: Any = residency
+        from universe.artifacts.settlements.settlement import Settlement
+        # Where in the settlement they work, if it has addresses (see WORKPLACE_ADDRESSES).
+        self.workplace_address: Optional[str] = residency.workplace_address_at(self.hired_at) \
+            if isinstance(residency, Settlement) else None
         self.last_communication_at: Optional[datetime] = None
 
         self._icon: Optional[pygame.Surface] = None  # stays None if the portrait cannot be loaded

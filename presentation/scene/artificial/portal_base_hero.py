@@ -40,7 +40,7 @@ class PortalBaseHero:
     def picture(base, size: int) -> pygame.Surface:
         """The picture of `base` in a `size` x `size` square, transparent where there is no base. Made the first
         time."""
-        key = (base.seed, size, base.is_medium)
+        key = (base.seed, size, base.ring_count)
         if key not in PortalBaseHero._pictures:
             PortalBaseHero._pictures[key] = PortalBaseHero._draw(base, size)
         return PortalBaseHero._pictures[key]
@@ -49,7 +49,7 @@ class PortalBaseHero:
     def _draw(base, size: int) -> pygame.Surface:
         star_colour = base.stellar_system.star.color
         tint = tuple(int(255 * (0.7 + 0.3 * channel / 255.0)) for channel in star_colour)  # as PortalBaseGl
-        model = make_model(base.ring_radius, tint, base.is_medium, base.seed)
+        model = make_model(base.ring_radius, tint, base.ring_count, base.seed)
         radius = model.radius  # of the largest ring
         eye = np.array(VIEW_FROM) * radius
         look_at = np.array(VIEW_AT) * radius

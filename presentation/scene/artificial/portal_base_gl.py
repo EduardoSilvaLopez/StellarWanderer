@@ -69,7 +69,7 @@ class PortalBaseGl:
     MIN_PLUME_PIXELS = 1.6  # the half-width a plume keeps on the screen, however far
     MIN_SPRITE_PIXELS = 4.0
 
-    _models: dict[tuple[float, tuple[int, int, int], bool, int], BaseModel] = {}
+    _models: dict[tuple[float, tuple[int, int, int], int, int], BaseModel] = {}
     _textures: dict[str, int] = {}
     _soft_textures: tuple[int, int] | None = None  # the gradient across a strip, and the round sprite
     _spin: float = 0.0  # the angle of the small ring (rad), from the game's date
@@ -399,12 +399,12 @@ class PortalBaseGl:
     def _get_model(base: PortalBase) -> BaseModel:
         """The model of the base, made when it is first seen: the lighting in it depends on the colour of the star."""
         star_colour = tuple(int(channel) for channel in base.stellar_system.star.color)
-        key = (base.ring_radius, star_colour, base.is_medium, base.seed)
+        key = (base.ring_radius, star_colour, base.ring_count, base.seed)
         model = PortalBaseGl._models.get(key)
         if model is None:  # kept for each look: the base of the other end of a Portal is seen through its window
             with frame_watch.timed('portal base model'):
                 tint = tuple(int(255 * (0.7 + 0.3 * channel / 255.0)) for channel in star_colour)
-                model = PortalBaseGl._models[key] = make_model(base.ring_radius, tint, base.is_medium, base.seed)
+                model = PortalBaseGl._models[key] = make_model(base.ring_radius, tint, base.ring_count, base.seed)
         return model
 
     @staticmethod
