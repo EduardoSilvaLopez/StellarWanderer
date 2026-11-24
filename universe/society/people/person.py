@@ -18,8 +18,9 @@ if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
 
 from universe.society.politics import political_entity
-from universe.society.people.role import (CHILD, CHILD_AGE_MAX, RETIREMENT_AGE_MAX, RETIREMENT_AGE_MIN, STAFF_AGE_MAX,
-                                          STAFF_AGE_MIN, STUDENT, STUDENT_AGE_MAX, WORKING_ROLES, Role)
+from universe.society.people.role import (CHIEF_CAPTAIN, CHILD, CHILD_AGE_MAX, GUNNER, RETIREMENT_AGE_MAX,
+                                          RETIREMENT_AGE_MIN, SECURITY, STAFF_AGE_MAX, STAFF_AGE_MIN, STUDENT,
+                                          STUDENT_AGE_MAX, WORKING_ROLES, Role)
 import game_environment as gem
 from common.paths import resource_path
 from universe.structure import seeds
@@ -116,6 +117,22 @@ ETHNICITY_SHARES: dict[Ethnicity, float] = {
     Ethnicity.ASIAN: 0.477, Ethnicity.WHITE: 0.261, Ethnicity.LATIN: 0.099, Ethnicity.BLACK: 0.063,
     Ethnicity.ARAB: 0.04, Ethnicity.INDIAN: 0.04, Ethnicity.INDONESIAN: 0.01, Ethnicity.SIKH: 0.01,
 }
+# The Sikhs are drawn to the security, the gunners and the captains: for these roles the chance of being a Sikh is
+# doubled, and so is the chance of these roles for a Sikh (the two are the same ratio).
+SIKH_ROLES: tuple[Role, ...] = (SECURITY, GUNNER, CHIEF_CAPTAIN)
+
+
+def _ethnicity_shares(role: Role) -> dict[Ethnicity, float]:
+    """The shares of the ethnicities for a person of `role`: ETHNICITY_SHARES, with the Sikh share doubled for the
+    SIKH_ROLES (the others shrink to keep the total)."""
+    shares = dict(ETHNICITY_SHARES)
+    if role in SIKH_ROLES:
+        total: float = sum(shares.values())
+        share: float = shares[Ethnicity.SIKH]
+        shares[Ethnicity.SIKH] = 2 * share * (total - share) / (total - 2 * share)  # the chance of it doubles exactly
+    return shares
+
+
 # The languages a name takes after the ethnicity, with their shares; the rest of the time it takes any other.
 NATIVE_LANGUAGES: dict[Ethnicity, dict[str, float]] = {
     Ethnicity.ASIAN: {'chinese': 0.8}, Ethnicity.WHITE: {'english': 0.8}, Ethnicity.LATIN: {'spanish': 0.8},
@@ -241,7 +258,8 @@ class Person:
 
     def _roll_identity(self, my_random: random.Random) -> None:
         """Ethnicity, pronoun, physiology, attraction, and each name with its own language."""
-        self.race: Ethnicity = my_random.choices(list(ETHNICITY_SHARES), weights=list(ETHNICITY_SHARES.values()))[0]
+        shares: dict[Ethnicity, float] = _ethnicity_shares(self.role)
+        self.race: Ethnicity = my_random.choices(list(shares), weights=list(shares.values()))[0]
 
         rnd: float = my_random.random()
         self.pronoun: Person.Pronoun = Person.Pronoun.SHE if rnd < 0.45 else Person.Pronoun.THEY if rnd < 0.55 \

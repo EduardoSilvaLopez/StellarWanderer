@@ -20,7 +20,7 @@ from typing import Callable, List, Optional
 import logging
 from universe.society.people.chat_log import NPC, PLAYER, ChatLog, parse_marks
 from universe.society.people.conversation import Conversation
-from universe.society.people.person import Person
+from universe.society.people.person import Ethnicity, Person
 from universe.structure import seeds
 from universe.society.people.role import (
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
@@ -191,6 +191,7 @@ class SettlementChat(Conversation):
             'researcher': self.talk_researcher,
             'ringmaster': self.talk_ringmaster,
             'security': self.talk_protection,
+            'Sikh': self.talk_sikh,
             'smith': self.talk_smith,
             'space': self.talk_space,
             'stevedore': self.talk_stevedore,
@@ -890,6 +891,8 @@ class SettlementChat(Conversation):
         if high:
             pieces.append(f"I had {person.childhood}, I would say." + (" But that's the past." if warm else ""))
         pieces.append(f"I am {person.age} years old." + (" I know, I know." if high and warm else ""))
+        if person.race is Ethnicity.SIKH:
+            pieces.append("I am a Sikh.")
         if high or not warm:
             pieces.append(f"I work here as a {person.role.name}, that's my job.")
         else:
@@ -910,7 +913,7 @@ class SettlementChat(Conversation):
             pieces.append("I work the evening shift, so I sleep late in the morning.")
         elif shift is not None:
             pieces.append("I'm a substitute, so my hours change all the time.")
-        # Those who were sent to the polischool and are out again (the ones in it, once that status exists, cannot be reached at all).
+        # Those sent to the polischool and out again (the ones still in it, once that status exists, are unreachable).
         if warm and person.entity is political_entity.THOSE_WHO_SHARE and person.reputation < 20 \
                 and random.Random(seeds.derive(person.seed, 'polischool')).random() < 1 / 2:
             pieces.append("I... went to polischool, but you probably know that already...")
@@ -1283,6 +1286,29 @@ class SettlementChat(Conversation):
                 "Security officers handle the conflicts. Trained to de-escalate, but ready to do what it takes."
                 " Then come the officers: lieutenants, captains and so on, all  depend on the Ministry of Protection."
             )
+
+    def talk_sikh(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: how many of the facts about their people they tell, in order.
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return random.choice(self.unfriendly_rejections(soc))
+        facts: tuple[str, ...] = (
+            "We survived the Disaster, his name was Jaswant Singh Gakhal, the Guru Sahib talks about him."
+            "You find the Khalsa everywhere, also outside Those-Who-Share.",
+            "They say we are brave, strong and honest. Also loud, and we love a party.",
+            "They say we like to party... ha! What a slander! Hold my drink!",
+            "Don't want to boast but the best pilots wear a turban.",
+            "Most of us wear a turban. It is part of who we are.",
+            "We keep the Guru Sahib, the deeds and traditions we admire most. Our only master.",
+            "We understand the spirit of the universe. We try to live in harmony with it.",
+            "In the Guru Sahib you see how many of us fought against the Exterminating Mother. Since then, we are"
+            " considered... defenders.",
+            "When Kaiselin called, we answered. We understood solidarity, for us it is called 'langar'. We were"
+            " sharing already."
+        )
+        count: int = 1 if soc < 20 else 2 if soc < 80 else 3
+        chosen: list[int] = sorted(random.sample(range(len(facts)), count))
+        return " ".join(facts[index] for index in chosen)
 
     def talk_space(self) -> str:
         # Sympathy below 20: a brush-off, as in the talk of the portal. Empathy decides how the dangers are told: low,

@@ -65,11 +65,11 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 ### 2026-11-24 (2/13)
   * Portal base 2 - present.
   * Portal base 2 - structure.
+  * Portal base 3 - present.
+  * Portal base 3 - structure... Chat divided by ring?
 
 > STARTED: Extra time: 212h45' + 15:00-17:15 + 21:00-
 
-  * Portal base 3 - present.
-  * Portal base 3 - structure... Chat divided by ring?
   * Extra: Sikh. Dialog - what is that on your head?
   * NPCs: Teachers: Special rota and talk_teacher.
 
@@ -151,13 +151,14 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 Fold Level 2 (Ctrl+K Ctrl+2) collapses every method body, so the class turns into a list of signatures.
 Fold All Regions (Ctrl+K Ctrl+8)
+Fold All Methods (Ctrl+K Ctrl+9)
 Go to Symbol in File (Ctrl+Shift+O) lists the methods, and typing : groups them by kind.
 
 ### Past of the NPCs
 
 NPCs are generated in steps and from different "crawling" mechanisms following a lazy-loading strategy.
 
-What we have no is the "generation from settlement": We give a current role and we generate from there.
+What we have now is the "generation from settlement": We give a current role and we generate from there.
 
 Lazy generation of the past life, when asked about life or family.
 - When they finished their studies, which depends on the role: at age 16 or 22 with a small random factor.
