@@ -24,7 +24,7 @@ from universe.society.people.person import Ethnicity, Person
 from universe.structure import seeds
 from universe.society.people.role import (
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
-    GUNNER, JANITOR, CHIEF_KOMISAR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE,
+    GUNNER, JANITOR, CHIEF_KOMISAR, MAJOR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE,
 )
 from universe.society.people.player import Player
 from universe.society.politics import political_entity
@@ -183,6 +183,7 @@ class SettlementChat(Conversation):
             'job': self.talk_job,
             'komisar': self.talk_komisar,
             'life': self.talk_life,
+            'major': self.talk_major,
             'noobie': self.talk_noobie,
             'outpost': self.talk_outpost,
             'Paladin Xi': self.talk_paladin_xi,
@@ -616,11 +617,16 @@ class SettlementChat(Conversation):
             " and a ton of sealant, at least. I mean it. We lose enough people as it is."
         )
 
+    def _chief_title(self) -> str:
+        """What the chief of the settlement is called in the texts: the Major of a portal base from its grand size on,
+        the Ringmaster before."""
+        return "Major" if getattr(self.place, 'is_grand', False) else "Ringmaster"
+
     def talk_credits(self) -> str:
         text: str = "The currency, the money of UniDiv. They use a symbol like a 'c' with a slash."
         if self.interlocutor.role in (CHIEF_KOMISAR, COORDINATOR):
-            text += "\n\nIt is contraband. Report to the Ringmaster if someone offers you any."
-        elif self.interlocutor.role is RINGMASTER \
+            text += f"\n\nIt is contraband. Report to the {self._chief_title()} if someone offers you any."
+        elif self.interlocutor.role in (RINGMASTER, MAJOR) \
                 and self.traitor_sold_codes_here() and not self.traitor_ratted_here():
             # Traits do not matter here: the role and what the pilot did in this system decide. Only an authority hears
             # the pilot who sold the mine codes of the system (see rat_offered), and only until the pilot has ratted.
@@ -850,7 +856,7 @@ class SettlementChat(Conversation):
             "Dared talk openly." in lines for lines in self.interlocutor.interactions.values()
             )
         # The contact of the traitor's path is never an authority: they are the ones the path goes to.
-        is_authority: bool = self.interlocutor.role in (COORDINATOR, CHIEF_KOMISAR, RINGMASTER)
+        is_authority: bool = self.interlocutor.role in (COORDINATOR, CHIEF_KOMISAR, RINGMASTER, MAJOR)
         if not already_sold and not already_talked_openly and not is_authority \
                 and self.interlocutor.loyalty100 < 20 and self.interlocutor.sympathy100 >= 80 \
                 and how_happy_with_role == 0:
@@ -1232,61 +1238,6 @@ class SettlementChat(Conversation):
             " Platinum-group is crucial. No PGMs - no energy, shields, no thrust. It is the first thing we search for"
             " in new systems."
         )
-
-    def talk_protection(self) -> str:
-        # Only sociability matters here: it sets the verbosity.
-        soc: float = self.interlocutor.sociability100
-        if self.interlocutor.role is SECURITY:
-            return self.talk_of_own_role(
-                ("Keep the peace. Nothing else.", "Watch. Wait. Step in if needed.", "Handle conflicts. Protect."),
-                (
-                    "We break up fights before they become problems. Talking first, always.",
-                    "The officers are there so nobody has to get hurt. We talk first. Then, if we must, we step in.",
-                    "The officers handle the conflicts. Trained to de-escalate, but ready to do what it takes.",
-                ),
-                (
-                    "The officers handle the conflicts. Trained to de-escalate, but ready to do what it takes. Force is"
-                    " the last resort. Psychology and social pressure enforce the law first.",
-                    "I walk the square and see the fights before they start, and I talk people down. Most of the time"
-                    " it works. The rest of the time I'm ready to do what it takes, and I won't pretend otherwise."
-                    "\n\nWe go in when talking has failed. It's never a good day when we do.",
-                    "When there's a fight, the first thing I do is listen to both sides. Sometimes that's all it takes."
-                    " Sometimes it isn't, and then I do what has to be done.",
-                ),
-            )
-        if self.interlocutor.role is CHIEF_CAPTAIN:
-            return self.talk_of_own_role(
-                ("Command. Orders. Uniform.", "Protect. Obey. Command.", "Lead them. Keep them safe."),
-                (
-                    "Officers: lieutenants, captains and more, all under the Ministry of Protection. Uniform, always.",
-                    "I command the armed posts and the defence platforms. Orders come down, and we carry them out.",
-                    "The armed posts and the Mobile Defence Platforms need someone who answers for them. That's me.",
-                ),
-                (
-                    "The officers, lieutenants, captains and so on, all depend on the Ministry of Protection. I command"
-                    " the armed posts here and the Mobile Defence Platforms of the system. People think we are only"
-                    " muscle. We decide when force is needed, and we answer for it afterwards.",
-                    "Protecting the Community is a hard duty, and the officers carry its weight. We wear the uniform so"
-                    " people know who we are. A decision can save a settlement, or cost one. I try to make sure it's"
-                    " the first.",
-                    "Command is not a matter of shouting. Officers listen, decide, and then the whole post moves. I"
-                    " take"
-                    " that weight every shift, and I don't put it down at night.",
-                ),
-            )
-
-        if soc < 20:
-            return "Handle conflicts. Protect."
-        elif soc < 80:
-            return (
-                "Security officers, captains and more are part of the Ministry of Protection."
-                " You have to wear uniform."
-            )
-        else:
-            return (
-                "Security officers handle the conflicts. Trained to de-escalate, but ready to do what it takes."
-                " Then come the officers: lieutenants, captains and so on, all  depend on the Ministry of Protection."
-            )
 
     def talk_sikh(self) -> str:
         # Sympathy: a brush-off below 20. Sociability: how many of the facts about their people they tell, in order.
@@ -2410,6 +2361,119 @@ class SettlementChat(Conversation):
                     " the Community is for."
                 )
 
+
+    def talk_major(self) -> str:
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return random.choice(self.unfriendly_rejections(soc))
+
+        from universe.society.politics.expansion_history import SystemHistory
+        haven_or_city: str = "city" if self.interlocutor.residency.size >= SystemHistory.SIZE_OF_CITY else "haven"
+        if self.interlocutor.role is MAJOR:
+            return self.talk_of_own_role(
+                (
+                    "Ask if you need something.",
+                    "I keep the place running.",
+                    "Dealing with higher ups. Never funny.",
+                    "The Community is nice. But I live here.",
+                    "Good years, bad years. Same job.",
+                    "Funerals are hard.",
+                    "Reckless pilots can crash into us. Watch your juice.",
+                ),
+                (
+                    "We are elected by the people here, to organise things. We speak for the"
+                    f" {haven_or_city} towards higher authorities, and we elect them too.",
+                    "Komisars don't think local so much, so we have to negotiate. It's normal."
+                    " If something is unreasonable, we escalate.",
+                    f"Good years, the {haven_or_city} grows. Bad years, people need you. Both are part of the job.",
+                    "The best part is when people come back after leaving for work or study.",
+                    "Reckless flights can hit us. Think about the people here when you decide how much juice you pump.",
+                ),
+                (
+                    f"We are elected by the people here, to organise things around. We represent the {haven_or_city}"
+                    " towards higher authorities, but also elect them.",
+                    "We are local. Komisars are mostly not. It is just natural we are forced to negotiate sometimes."
+                    " It's not a big deal, we can escalate if some is unreasonable.",
+                    f"In good years, you see the {haven_or_city} grow and that's fantastic. But in bad years is when"
+                    " people really need you and this can also be rewarding in its own way.",
+                    f"After some time, it is hard not to see this as 'your {haven_or_city}'. You learn every corner"
+                    " of it, you know the people, you get proud of what they do.",
+                    "Death hits you hard. At some moment, you just must stop going to all funerals. You explain this"
+                    " to people, before anybody else dies. They usually understand.",
+                    "You know what's the most beautiful thing? When people who had to leave because of jobs or"
+                    " studies, come back. It's so nice to see them again! And they come because they want to, nobody"
+                    " is forcing them. And sometimes with their beloved ones and kids. That's really sweet.",
+                    "Impacts. And no, not only meteorites. Also reckless pilots who end up crushing against us because"
+                    " they took too much juice. Be careful when you fly around, pilot. Think about the people here.",
+                ),
+            )
+
+        if soc < 20:
+            return "The boss here."
+        if soc < 80:
+            return (
+                "A major coordinates a settlement, when they are big enough."
+            )
+        return (
+            "When a settlement is large enough, people move there to stay with their families. Then, a major is"
+            " elected."
+        )
+
+    def talk_protection(self) -> str:
+        # Only sociability matters here: it sets the verbosity.
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.role is SECURITY:
+            return self.talk_of_own_role(
+                ("Keep the peace. Nothing else.", "Watch. Wait. Step in if needed.", "Handle conflicts. Protect."),
+                (
+                    "We break up fights before they become problems. Talking first, always.",
+                    "The officers are there so nobody has to get hurt. We talk first. Then, if we must, we step in.",
+                    "The officers handle the conflicts. Trained to de-escalate, but ready to do what it takes.",
+                ),
+                (
+                    "The officers handle the conflicts. Trained to de-escalate, but ready to do what it takes. Force is"
+                    " the last resort. Psychology and social pressure enforce the law first.",
+                    "I walk the square and see the fights before they start, and I talk people down. Most of the time"
+                    " it works. The rest of the time I'm ready to do what it takes, and I won't pretend otherwise."
+                    "\n\nWe go in when talking has failed. It's never a good day when we do.",
+                    "When there's a fight, the first thing I do is listen to both sides. Sometimes that's all it takes."
+                    " Sometimes it isn't, and then I do what has to be done.",
+                ),
+            )
+        if self.interlocutor.role is CHIEF_CAPTAIN:
+            return self.talk_of_own_role(
+                ("Command. Orders. Uniform.", "Protect. Obey. Command.", "Lead them. Keep them safe."),
+                (
+                    "Officers: lieutenants, captains and more, all under the Ministry of Protection. Uniform, always.",
+                    "I command the armed posts and the defence platforms. Orders come down, and we carry them out.",
+                    "The armed posts and the Mobile Defence Platforms need someone who answers for them. That's me.",
+                ),
+                (
+                    "The officers, lieutenants, captains and so on, all depend on the Ministry of Protection. I command"
+                    " the armed posts here and the Mobile Defence Platforms of the system. People think we are only"
+                    " muscle. We decide when force is needed, and we answer for it afterwards.",
+                    "Protecting the Community is a hard duty, and the officers carry its weight. We wear the uniform so"
+                    " people know who we are. A decision can save a settlement, or cost one. I try to make sure it's"
+                    " the first.",
+                    "Command is not a matter of shouting. Officers listen, decide, and then the whole post moves. I"
+                    " take"
+                    " that weight every shift, and I don't put it down at night.",
+                ),
+            )
+
+        if soc < 20:
+            return "Handle conflicts. Protect."
+        elif soc < 80:
+            return (
+                "Security officers, captains and more are part of the Ministry of Protection."
+                " You have to wear uniform."
+            )
+        else:
+            return (
+                "Security officers handle the conflicts. Trained to de-escalate, but ready to do what it takes."
+                " Then come the officers: lieutenants, captains and so on, all  depend on the Ministry of Protection."
+            )
+
     def talk_researcher(self) -> str:
         if self.interlocutor.role is RESEARCHER:
             return self.talk_of_own_role(
@@ -2678,8 +2742,8 @@ class SettlementChat(Conversation):
 #region Give away mine codes
     def talk_give_away_the_mine_codes(self) -> str:
         """The pilot gives the control of all their mines in this system to the Community. Only the Coordinator and the
-        Ringmaster are responsible for that; anybody else, the Komisar included, sends the pilot to them."""
-        if self.interlocutor.role not in (COORDINATOR, RINGMASTER):
+        chief are responsible for that; anybody else, the Komisar included, sends the pilot to them."""
+        if self.interlocutor.role not in (COORDINATOR, RINGMASTER, MAJOR):
             return "Talk to the authorities for that."
         count: int = sum(world.count_own_mines() for world in self.place.stellar_system.get_all_worlds()
                          if isinstance(world, RockyWorld))
@@ -2804,16 +2868,17 @@ class SettlementChat(Conversation):
     def traitor_what_happens_then(self) -> str:
         text: str = ""
         if self.interlocutor.sociability100 < 20:
-            text = "<whispering> Ringmaster. Credits for the ship. He'll hate you. But you'll be free."
+            text = f"<whispering> {self._chief_title()}. Credits for the ship. He'll hate you. But you'll be free."
         elif self.interlocutor.sociability100 < 80:
             text = (
                 "<whispering> When you have... enough money... you go to the"
-                " Ringmaster. You offer him the credits for the ship. He will hate you. But the Community can use those"
+                f" {self._chief_title()}. You offer him the credits for the ship. He will hate you."
+                " But the Community can use those"
                 " Credits. You will be a foreigner from then on. And a traitor. But you will be free."
             )
         else:
             text = (
-                "<whispering> When you have... enough money. You go to the Ringmaster. Not anybody else!"
+                f"<whispering> When you have... enough money. You go to the {self._chief_title()}. Not anybody else!"
                 " You offer him the credits for the ship. In exchange of 'private property' of the ship. He will"
                 " hate you. Hell, many people here will hate you. But the hypocrits can well use those Credits."
                 " You will become a foreigner with a ship... your own... 'property'... 'personal property'."
@@ -2981,8 +3046,8 @@ class SettlementChat(Conversation):
         return text
 
     def traitor_credits_for_the_ship(self) -> str:
-        """The Ringmaster is the only one who sells the ship. Only while the pilot has sold the codes and not ratted."""
-        if (self.interlocutor.role is not RINGMASTER or not self.traitor_sold_codes_here()
+        """The chief is the only one who sells the ship. Only while the pilot has sold the codes and not ratted."""
+        if (self.interlocutor.role not in (RINGMASTER, MAJOR) or not self.traitor_sold_codes_here()
                 or self.traitor_ratted_here()):
             return "You heard about that? Yes, some filthy traitors do this." if self.interlocutor.loyalty100 >= 20 \
                 else "Shhh... dangerous talk. Shut up."
@@ -3041,7 +3106,7 @@ class SettlementChat(Conversation):
             self.offer(
                     [
                         "You sell me the ship, I sell you the info. Nothing personal, just business.",
-                        "I am not a rat, Ringmaster."
+                        f"I am not a rat, {self._chief_title()}."
                         ],
                        lambda answer: self.traitor_informing_answered(answer, price))
             return (

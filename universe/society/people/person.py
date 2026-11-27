@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 from functools import cache
@@ -8,7 +9,7 @@ import math
 import os
 import random
 from statistics import NormalDist
-from typing import TYPE_CHECKING, Any, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Optional, Tuple
 
 import pygame
 
@@ -16,11 +17,12 @@ if TYPE_CHECKING:
     from universe.society.people.player import Player
     from universe.society.politics.biggest_places import Biggest, Place
     from universe.artifacts.settlements.settlement import Settlement
+    from universe.society.people.household import Heritage, Life
 
 from universe.society.politics import political_entity
 from universe.society.people.role import (CHIEF_CAPTAIN, CHILD, CHILD_AGE_MAX, GUNNER, RETIREMENT_AGE_MAX,
-                                          RETIREMENT_AGE_MIN, SECURITY, SHIFT_HOURS, STAFF_AGE_MAX, STAFF_AGE_MIN,
-                                          STUDENT, STUDENT_AGE_MAX, WORKING_ROLES, Role)
+                                          RETIREMENT_AGE_MIN, SECURITY, SHIFT_HOURS, STUDENT, STUDENT_AGE_MAX,
+                                          UNIVERSITY_FROM, WORKING_ROLES, Role)
 import game_environment as gem
 from common.paths import resource_path
 from universe.structure import seeds
@@ -122,9 +124,9 @@ ETHNICITY_SHARES: dict[Ethnicity, float] = {
 SIKH_ROLES: tuple[Role, ...] = (SECURITY, GUNNER, CHIEF_CAPTAIN)
 
 
-def _ethnicity_shares(role: Role) -> dict[Ethnicity, float]:
-    """The shares of the ethnicities for a person of `role`: ETHNICITY_SHARES, with the Sikh share doubled for the
-    SIKH_ROLES (the others shrink to keep the total)."""
+def _ethnicity_shares(role: Optional[Role]) -> dict[Ethnicity, float]:
+    """The shares of the ethnicities for a person of `role` (None: born before any role): ETHNICITY_SHARES, with the
+    Sikh share doubled for the SIKH_ROLES (the others shrink to keep the total)."""
     shares = dict(ETHNICITY_SHARES)
     if role in SIKH_ROLES:
         total: float = sum(shares.values())
@@ -152,10 +154,34 @@ LIFESPAN_MEAN = 80  # years: the longevity of a person (0 to 1) picks their life
 LIFESPAN_SPREAD = 5  # ...and this standard deviation
 DEPENDENT_AGE_MAX = 16  # a minor below this age has the reputation of a Dependent, from it a Student's
 DEPENDENT_REPUTATION_RANGE = (-30.0, -10.01)  # the range of the 'Dependent' title
-UNIVERSITY_FROM = 70  # the education (0 to 100) from which a person went to university
 STUDENT_REPUTATION_MIN = -10.0  # the range of the 'Student' title goes from here to 0
 FEMALE_BELOW = 100 / 3  # the physiology that looks female below this value, androgyne up to MALE_ABOVE, male above it
 MALE_ABOVE = 200 / 3
+
+
+def _name_gender(pronoun: Person.Pronoun, physiology: float) -> str:
+    """The lists a person's names come from: the pronoun's, and for a they the side of the physiology (over 50 is
+    male)."""
+    male: bool = pronoun is Person.Pronoun.HE or (pronoun is Person.Pronoun.THEY and physiology > 50)
+    return 'male' if male else 'female'
+
+
+def _surname_in_form(surname: str, language: str, from_gender: str, to_gender: str) -> str:
+    """A surname as a person of `to_gender` bears it: the same line of their list, where the lists of both genders pair
+    line by line (Ivanov, Ivanova); else unchanged."""
+    if from_gender == to_gender:
+        return surname
+    source = _read_names(f'{language}_{from_gender}_surnames.txt')
+    target = _read_names(f'{language}_{to_gender}_surnames.txt')
+    if len(source) != len(target) or surname not in source:
+        return surname
+    return target[source.index(surname)]
+
+
+def role_distance(ideal: tuple, role: Role) -> float:
+    """How far a person's ideal (loyalty, empathy, sociability) is from what `role` is ideal for: the smaller, the
+    happier they are with it (see Person.how_happy_with_role)."""
+    return math.dist(ideal, role.ideal_for)
 
 
 def physiognomy(physiology: float) -> str:
@@ -164,11 +190,15 @@ def physiognomy(physiology: float) -> str:
     return 'female' if physiology < FEMALE_BELOW else 'androgyne' if physiology <= MALE_ABOVE else 'male'
 
 
-def lifespan_of(seed: int) -> float:
-    """The lifespan, in years, of the person with this seed: their longevity, the first draw of the seed, picks a value
-    in a gauss. A person may be given an age under it before they are generated (see Person.contact)."""
-    longevity: float = random.Random(seed).random()
+def _lifespan(longevity: float) -> float:
+    """The lifespan, in years, that a longevity (0 to 1) picks in a gauss."""
     return NormalDist(LIFESPAN_MEAN, LIFESPAN_SPREAD).inv_cdf(min(max(longevity, 1e-6), 1 - 1e-6))
+
+
+def lifespan_of(seed: int) -> float:
+    """The lifespan, in years, of the person with this seed, from their longevity, the first draw of the seed. A person
+    may be given an age under it before they are generated (see Person.contact)."""
+    return _lifespan(random.Random(seed).random())
 
 
 class Person:
@@ -183,7 +213,7 @@ class Person:
         COMMUNITY = 2
 
     # The pronoun sets the physiology (the centre of its curve) and the attraction (the mirror one), as for the pilot.
-    # A they has no centre: both are uniform (see _roll_identity).
+    # A they has no centre: both are uniform (see _roll_core).
     PHYSIOLOGY_CENTRE: dict = {Pronoun.SHE: 15, Pronoun.HE: 85}
     ATTRACTION_CENTRE: dict = {Pronoun.SHE: 85, Pronoun.HE: 15}
 
@@ -191,10 +221,9 @@ class Person:
     def __init__(self, seed: int, residency: Settlement, role: Role, hired_at: datetime) -> None:
         """A person as they were when hired for `role` at `hired_at`: the role shapes their age, reputation and traits
         once, here, and they keep them if they change role. They leave at `departure_at`. Every person draws their
-        longevity first, so that their lifespan can be told from the seed alone (see lifespan_of)."""
+        Core first, so that it can be told from the seed alone (see core_of)."""
         my_random = random.Random(seed)
-        age_min: int = STAFF_AGE_MIN + role.age_raise
-        age_max: int = STAFF_AGE_MAX + role.age_raise
+        age_min, age_max = role.hiring_ages
         self.seed: int = seed
         self.role: Role = role
         self.hired_at: datetime = hired_at
@@ -203,8 +232,7 @@ class Person:
         assert entity is not None, "Settlements, and so their staff, exist only in systems with a political entity"
         self.entity: political_entity.PoliticalEntity = entity
 
-        self.longevity: float = my_random.random()  # read later, to work out when they die (see lifespan_of)
-        self.education: float = my_random.uniform(0, 100)  # second, so that the contacts' role can depend on it
+        self._take_core(_roll_core(seed, my_random, degree=role.degree_required))
         self._roll_identity(my_random)
         self._roll_traits(my_random, dependent=False)
         seconds_after_birth: float = (my_random.random() * (age_max - age_min) + age_min) * 365.2425 * 24 * 60 * 60
@@ -212,22 +240,35 @@ class Person:
         self._roll_life(my_random, residency.stellar_system.name)  # an entity with no world yet: where they work
         self._roll_end(my_random)
         self._init_state(residency)
-        if self.seed in gem.current_environment.persons:
-            # Apply alterations.
-            my_alterations = gem.current_environment.persons[self.seed]
-            self.first_met_at = my_alterations['first_met_at']
-            self.comment = my_alterations.get('comment', '')
-            if my_alterations.get('last_communication_at'):
-                self.last_communication_at = datetime.fromisoformat(my_alterations['last_communication_at'])
-            self.status_changes = [(datetime.fromisoformat(when), kind)
-                                   for when, kind in my_alterations.get('status_changes', [])]
-            if 'sympathy' in my_alterations:
-                self.sympathy100 = my_alterations['sympathy']
-            if 'interactions' in my_alterations:
-                for dt_str, lines in my_alterations['interactions'].items():
-                    dt = datetime.fromisoformat(dt_str)
-                    self.interactions[dt] = lines
-            self.log_description()
+        self._apply_alterations()
+
+    @classmethod
+    def from_life(cls, life: Life, residency: Settlement, role: Role, hired_at: datetime,
+                  progenitor: Callable[[int], Person], dependent: bool = False) -> Person:
+        """A person who lives in `residency` with their family (household.py), hired there for `role` at `hired_at`, or
+        without a job (a pseudo-role: a minor, `dependent` under 16, or UNEMPLOYED). Born before their role, their
+        ethnicity does not lean to it; a child born in a household takes what its Heritage says from its progenitors,
+        whom `progenitor` gives by their seed. The role's nudges and the retirement come with the hire, as for the
+        staff."""
+        person: Person = cls.__new__(cls)
+        my_random = random.Random(life.seed)
+        person.seed = life.seed
+        person.role = role
+        person.hired_at = hired_at
+        person.dob = life.dob
+        entity: political_entity.PoliticalEntity | None = residency.stellar_system.political_entity
+        assert entity is not None, "Settlements, and so their people, exist only in systems with a political entity"
+        person.entity = entity
+        person._take_core(_roll_core(life.seed, my_random, life.looks, life.degree))
+        person._roll_identity(my_random, born_before_role=True)
+        person._roll_traits(my_random, dependent=dependent)
+        if life.heritage is not None:
+            person._inherit(life.heritage, progenitor, my_random)
+        person._roll_life(my_random, residency.stellar_system.name)
+        person._roll_end(my_random)
+        person._init_state(residency)
+        person._apply_alterations()
+        return person
 
     @classmethod
     def contact(cls, seed: int, entity: political_entity.PoliticalEntity, dob: datetime, now: datetime) -> Person:
@@ -242,13 +283,16 @@ class Person:
         person.entity = entity
         person.dob = dob
         person.hired_at = now
-        person.longevity = my_random.random()
-        person.education = my_random.uniform(0, 100)
+        person._take_core(_roll_core(seed, my_random))
         age: float = (now - dob).total_seconds() / SECONDS_PER_YEAR
-        # The teens who go to university are Students; the others, from 16, work.
+        # The teens who go to university are Students; the others, from 16, work, in a role old enough for them and,
+        # if it asks for a degree, with one.
         studying: bool = age < DEPENDENT_AGE_MAX or (age < STUDENT_AGE_MAX and person.education >= UNIVERSITY_FROM)
+        roles: list[Role] = [role for role in WORKING_ROLES if role.hiring_ages[0] <= age
+                             and (not role.degree_required or person.education >= UNIVERSITY_FROM)]
+        roles = roles or list(WORKING_ROLES)
         person.role = CHILD if age < CHILD_AGE_MAX else STUDENT if studying else my_random.choices(
-            WORKING_ROLES, weights=[role.frequency for role in WORKING_ROLES])[0]
+            roles, weights=[role.frequency for role in roles])[0]
         person._roll_identity(my_random)
         person._roll_traits(my_random, dependent=age < DEPENDENT_AGE_MAX)
         person._roll_life(my_random, entity.name)
@@ -256,34 +300,55 @@ class Person:
         person._init_state(person._generate_place_of_birth(my_random, entity.name, now)[1])
         return person
 
-    def _roll_identity(self, my_random: random.Random) -> None:
-        """Ethnicity, pronoun, physiology, attraction, and each name with its own language."""
-        shares: dict[Ethnicity, float] = _ethnicity_shares(self.role)
+    def _take_core(self, core: Core) -> None:
+        """The Core's draws become the person's; the role nudges some of them afterwards (see _roll_traits)."""
+        self.longevity: float = core.longevity  # read later, to work out when they die (see lifespan_of)
+        self.education: float = core.education
+        self.pronoun: Person.Pronoun = core.pronoun
+        self.physiology: float = core.physiology
+        self.attracted_to: float = core.attracted_to
+        self.sexuality: float = core.sexuality
+        self.empathy100: float = core.empathy100
+        self.sociability100: float = core.sociability100
+        self.loyalty100: float = core.loyalty100
+        self.rising: Person.Rising = core.rising
+        self.ideal_role_dimensions: tuple = core.ideal_role_dimensions
+
+    def _roll_identity(self, my_random: random.Random, born_before_role: bool = False) -> None:
+        """Ethnicity, and each name with its own language. The ethnicity leans to the role (see SIKH_ROLES), unless the
+        person was `born_before_role`, as the people living with their families are."""
+        shares: dict[Ethnicity, float] = _ethnicity_shares(None if born_before_role else self.role)
         self.race: Ethnicity = my_random.choices(list(shares), weights=list(shares.values()))[0]
 
-        rnd: float = my_random.random()
-        self.pronoun: Person.Pronoun = Person.Pronoun.SHE if rnd < 0.45 else Person.Pronoun.THEY if rnd < 0.55 \
-            else Person.Pronoun.HE
-        if self.pronoun is Person.Pronoun.THEY:  # no centre: physiology and attraction are each uniform, independent
-            self.physiology = my_random.uniform(0.0, 100.0)
-            self.attracted_to = my_random.uniform(0.0, 100.0)
-        else:
-            self.physiology = _pole(Person.PHYSIOLOGY_CENTRE[self.pronoun], my_random)
-            self.attracted_to = _pole(Person.ATTRACTION_CENTRE[self.pronoun], my_random)
-
-        # Each name has its own language, kept for the relatives that will be generated from them. The pronoun gives
-        # the list of names; they take the side of the physiology, where over 50 is male.
-        name_is_male: bool = self.pronoun == Person.Pronoun.HE \
-            or (self.pronoun == Person.Pronoun.THEY and self.physiology > 50)
-        gender: str = 'male' if name_is_male else 'female'
+        # Each name has its own language, kept for the relatives that will be generated from them.
+        gender: str = _name_gender(self.pronoun, self.physiology)
         self.name_language: str = self._roll_language(my_random)
         self.surname_language: str = self._roll_language(my_random)
 
         self.name: str = _pick_name(my_random, f'{self.name_language}_{gender}_names.txt')
         self.surname: str = _pick_name(my_random, f'{self.surname_language}_{gender}_surnames.txt')
 
+    def _inherit(self, heritage: Heritage, progenitor: Callable[[int], Person], my_random: random.Random) -> None:
+        """What a child born in a household takes from its progenitors (household.heritage): its Rising, its
+        education, its ethnicity, the languages of its names (the names are drawn again in them) and maybe a surname,
+        in its own form."""
+        self.rising = heritage.rising
+        self.education = heritage.education
+        self.race = progenitor(heritage.race_of).race
+        gender: str = _name_gender(self.pronoun, self.physiology)
+        self.name_language = progenitor(heritage.name_language_of).name_language
+        self.name = _pick_name(my_random, f'{self.name_language}_{gender}_names.txt')
+        if heritage.surname_of is None:
+            self.surname_language = progenitor(heritage.surname_language_of).surname_language
+            self.surname = _pick_name(my_random, f'{self.surname_language}_{gender}_surnames.txt')
+        else:
+            giver: Person = progenitor(heritage.surname_of)
+            self.surname_language = giver.surname_language
+            self.surname = _surname_in_form(giver.surname, giver.surname_language,
+                                            _name_gender(giver.pronoun, giver.physiology), gender)
+
     def _roll_traits(self, my_random: random.Random, dependent: bool) -> None:
-        """Reputation, empathy, sociability and loyalty, shaped by the role. A minor under DEPENDENT_AGE_MAX is a
+        """Reputation, and the role's nudges on empathy, sociability and loyalty. A minor under DEPENDENT_AGE_MAX is a
         Dependent (`dependent`), whatever their role."""
         role: Role = self.role
         if dependent:
@@ -298,13 +363,8 @@ class Person:
             # Never below 0: a reputation under it (a Student, a Dependent) is not made by chance.
             self.reputation = max(self.reputation, 0.0)
 
-        self.empathy100: float = my_random.random() * 100
         self.empathy100 = _nudged(self.empathy100, role.personality_bonus[1])
-
-        self.sociability100: float = my_random.random() * 100
         self.sociability100 = _nudged(self.sociability100, role.personality_bonus[2])
-
-        self.loyalty100: float = my_random.random() * 100
         self.loyalty100 = _nudged(self.loyalty100, math.sqrt(self.reputation)) if self.reputation >= 0 else \
             _nudged(self.loyalty100, self.reputation)
         self.loyalty100 = _nudged(self.loyalty100, role.personality_bonus[0])
@@ -312,21 +372,13 @@ class Person:
         self.sympathy100: float = 50.0
 
     def _roll_life(self, my_random: random.Random, fallback_world: str) -> None:
-        """What is drawn once the date of birth is known: the birthplace, childhood, hobby, what the person would be
-        ideal for, perception, education, sexuality, ideology and rising."""
+        """What is drawn once the date of birth is known: the birthplace, childhood, hobby, perception and
+        ideology."""
         self.planet_of_birth, self.place_of_birth = self._generate_place_of_birth(my_random, fallback_world, self.dob)
         self.childhood: str = self._generate_childhood(my_random)
         self.hobby: str = self._generate_hobby(my_random)
-        self.ideal_role_dimensions: tuple = (
-            self.loyalty100 + my_random.gauss(0, 10),
-            self.empathy100 + my_random.gauss(0, 10),
-            self.sociability100 + my_random.gauss(0, 10)
-            )
         self.perception: float = my_random.uniform(0, 100)
-        self.sexuality: float = my_random.uniform(0, 100)
         self.ideology: float = my_random.random()  # a placeholder: the ideologies of the entity will read it
-        self.rising: Person.Rising = Person.Rising.FAMILY if my_random.random() < RISING_FAMILY_SHARE \
-            else Person.Rising.COMMUNITY
         my_random.random()  # Space for further characteristics.
 
     def _roll_end(self, my_random: random.Random) -> None:
@@ -357,6 +409,24 @@ class Person:
         # What happened to the person because of the pilot, with its date: (date, 'imprisoned'). Retirement is not
         # here: it comes from the seed.
         self.status_changes: list[tuple[datetime, str]] = []
+
+    def _apply_alterations(self) -> None:
+        """What the pilot changed about this person, saved in `persons` (see record)."""
+        if self.seed in gem.current_environment.persons:
+            my_alterations = gem.current_environment.persons[self.seed]
+            self.first_met_at = my_alterations['first_met_at']
+            self.comment = my_alterations.get('comment', '')
+            if my_alterations.get('last_communication_at'):
+                self.last_communication_at = datetime.fromisoformat(my_alterations['last_communication_at'])
+            self.status_changes = [(datetime.fromisoformat(when), kind)
+                                   for when, kind in my_alterations.get('status_changes', [])]
+            if 'sympathy' in my_alterations:
+                self.sympathy100 = my_alterations['sympathy']
+            if 'interactions' in my_alterations:
+                for dt_str, lines in my_alterations['interactions'].items():
+                    dt = datetime.fromisoformat(dt_str)
+                    self.interactions[dt] = lines
+            self.log_description()
 
     def _roll_language(self, my_random: random.Random) -> str:
         """The language of one name: one of the ethnicity's own by their shares, else any other by its weight."""
@@ -558,11 +628,7 @@ class Person:
         HAPPY_MAX_DIST: float = 25
         CONTENT_MAX_DIST: float = 50
 
-        dist: float = math.sqrt(
-            (self.role.ideal_for[0] - self.ideal_role_dimensions[0])**2 + \
-            (self.role.ideal_for[1] - self.ideal_role_dimensions[1])**2 + \
-            (self.role.ideal_for[2] - self.ideal_role_dimensions[2])**2
-            )
+        dist: float = role_distance(self.ideal_role_dimensions, self.role)
 
         return 2 if dist < HAPPY_MAX_DIST else 1 if dist < CONTENT_MAX_DIST else 0
 
@@ -698,3 +764,63 @@ class Person:
         logger.debug(f"Sympathy of {self.get_full_name()} changed to {self.sympathy100:.2f}")
         return self.record()
     # endregion
+
+
+@dataclass(frozen=True)
+class Core:
+    """What a person is before any place or role: the first draws of their seed. It can be known without making the
+    Person, for the households (household.py), which need it of people who may never be shown."""
+    seed: int
+    longevity: float
+    education: float
+    pronoun: Person.Pronoun
+    physiology: float
+    attracted_to: float
+    sexuality: float
+    empathy100: float
+    sociability100: float
+    loyalty100: float
+    rising: Person.Rising  # drawn: a child born in a known household has it from its parents (household.py)
+    ideal_role_dimensions: tuple  # the loyalty, empathy and sociability of the role they would be happiest in
+
+    @property
+    def lifespan(self) -> float:
+        return _lifespan(self.longevity)
+
+
+Looks = Tuple[str, str]  # the physiognomies of a physiology and of an attraction (see physiognomy)
+
+
+def _roll_core(seed: int, my_random: random.Random, looks: Optional[Looks] = None, degree: bool = False) -> Core:
+    """The first draws of every person. Longevity first, so that lifespan_of reads it alone; education second, which the
+    contacts' role depends on, and a university's with `degree` (somebody hired from outside for a role that requires
+    one). With `looks`, the pronoun, physiology and attraction are drawn again until they have them: a person drawn to
+    be compatible with somebody (household.py), without drawing and rejecting whole people."""
+    longevity: float = my_random.random()
+    education: float = my_random.uniform(UNIVERSITY_FROM if degree else 0, 100)
+    while True:
+        rnd: float = my_random.random()
+        pronoun: Person.Pronoun = Person.Pronoun.SHE if rnd < 0.45 else Person.Pronoun.THEY if rnd < 0.55 \
+            else Person.Pronoun.HE
+        if pronoun is Person.Pronoun.THEY:  # no centre: physiology and attraction are each uniform, independent
+            physiology: float = my_random.uniform(0.0, 100.0)
+            attracted_to: float = my_random.uniform(0.0, 100.0)
+        else:
+            physiology = _pole(Person.PHYSIOLOGY_CENTRE[pronoun], my_random)
+            attracted_to = _pole(Person.ATTRACTION_CENTRE[pronoun], my_random)
+        if looks is None or looks == (physiognomy(physiology), physiognomy(attracted_to)):
+            break
+    sexuality: float = my_random.uniform(0, 100)
+    empathy: float = my_random.random() * 100
+    sociability: float = my_random.random() * 100
+    loyalty: float = my_random.random() * 100
+    rising = Person.Rising.FAMILY if my_random.random() < RISING_FAMILY_SHARE else Person.Rising.COMMUNITY
+    ideal: tuple = (loyalty + my_random.gauss(0, 10), empathy + my_random.gauss(0, 10),
+                    sociability + my_random.gauss(0, 10))
+    return Core(seed, longevity, education, pronoun, physiology, attracted_to, sexuality, empathy, sociability, loyalty,
+                rising, ideal)
+
+
+def core_of(seed: int, looks: Optional[Looks] = None, degree: bool = False) -> Core:
+    """The Core of the person with this seed (drawn with `looks` or `degree`, if they were), without making them."""
+    return _roll_core(seed, random.Random(seed), looks, degree)

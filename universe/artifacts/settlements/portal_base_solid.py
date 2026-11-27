@@ -51,6 +51,42 @@ CHAMBER_CHAMFER = 3.0
 
 MIDDLE_PITCH = CHAMBER_DEPTH + MEDIUM_HUB_LENGTH  # m between the mid-planes of two middle rings
 
+# The fourth size: the small ring, the hangar and its hub are gone, the two middle rings stay, and behind them a
+# docking shaft three times the chamber, then a ring three times the middle one with its own spin, eight lifts twice as
+# thick as the middle ones and eight engines on its outer wall. All in metres.
+LARGE_RING_RADIUS = 900.0
+LARGE_RING_THICKNESS = 90.0
+LARGE_RING_WIDTH = 135.0
+LARGE_HUB_RADIUS = 81.0
+LARGE_HUB_LENGTH = 72.0
+LARGE_SPOKES = 8
+LARGE_SPOKE_SIZE = 10.0
+# An engine is a fairing on the ring's outer wall (below the floor, with "up" toward the axis), as in the user's
+# sketch: a trapezoid in the plane across the ring, (t along the wall, u out of it), in metres, extruded along the axis,
+# with the round nozzle at its front end.
+LARGE_ENGINE_PROFILE = ((0.0, 0.0), (27.0, 30.0), (70.0, 30.0), (117.0, 0.0))
+LARGE_ENGINE_NOZZLE_AT = (56.0, 11.0)  # the nozzle's axis in the same plane: it touches the ring's wall
+LARGE_ENGINE_BEHIND = 89.0  # how far the fairing goes from the ring's front side into the ring's width
+LARGE_ENGINE_AHEAD = 1.0  # and how far it stands out in front of it: it is flush, only the nozzle goes beyond
+LARGE_NOZZLE_RADIUS = 12.5
+LARGE_NOZZLE_LENGTH = 45.0
+LARGE_ENGINE_BASE_DEPTH = 2.0  # m, a fairing's base is set into the ring's wall (the wall is round, the base is flat)
+DOCK_SHAFT_WIDTH = 108.0  # three times the chamber
+DOCK_SHAFT_HEIGHT = 90.0
+DOCK_SHAFT_DEPTH = 396.0
+DOCK_SHAFT_CHAMFER = 22.5  # deep cuts, as in the user's sketch: the octagon is nearly regular
+DOCK_OPENING_LENGTH = 240.0  # the two big openings on the sides, like the hangar's mouth
+DOCK_OPENING_HEIGHT = 38.0  # inside the flat side, which is 45 m tall
+DOCK_OPENING_DEPTH = 32.0
+# The pylon: a long octagonal beam through the shaft's middle, along the y axis, as long as the lifts of the middle
+# rings. The very large ships dock alongside it, at its pressure doors, in a row on each of its two flat faces that look
+# along the axis, on each side of the shaft.
+DOCK_PYLON_SIZE = 24.0  # across
+DOCK_PYLON_CUT = 7.0  # a regular octagon
+DOCK_PYLON_HALF_LENGTH = 270.0  # from the shaft's axis to either end
+DOCK_PYLON_DOORS = 3  # in each row, at regular distances from the shaft's side to the end
+DOCK_DOOR_RADIUS = 1.0  # the circular pressure door: 2 m wide
+
 
 def chamber_start(radius: float, ring: int = 0) -> float:
     """The z where the chamber before the middle ring number `ring` (0 the second ring of the base, 1 the third)
@@ -61,6 +97,17 @@ def chamber_start(radius: float, ring: int = 0) -> float:
 def medium_centre_z(radius: float, ring: int = 0) -> float:
     """The z of the mid-plane of the middle ring number `ring`: its chamber and half its hub after the start."""
     return chamber_start(radius, ring) + CHAMBER_DEPTH + MEDIUM_HUB_LENGTH / 2.0
+
+
+def dock_shaft_start(radius: float) -> float:
+    """The z where the docking shaft of the fourth size starts: behind the hub of the second middle ring."""
+    return medium_centre_z(radius, 1) + MEDIUM_HUB_LENGTH / 2.0
+
+
+def large_centre_z(radius: float) -> float:
+    """The z of the mid-plane of the large ring of the fourth size: the docking shaft and half the large hub after the
+    start of the shaft."""
+    return dock_shaft_start(radius) + DOCK_SHAFT_DEPTH + LARGE_HUB_LENGTH / 2.0
 
 
 def medium_extent(radius: float, rings: int = 2) -> float:
@@ -156,6 +203,108 @@ class PortalBaseSolid(Solid):
         cavity = box_distance(x, y, z, 0.0, 0.0, (open_end + back) / 2.0, MOUTH_WIDTH * a / 2.0, MOUTH_HEIGHT * a / 2.0,
                               (back - open_end) / 2.0)
         return max(prism, -cavity)
+
+
+def grand_extent(radius: float) -> float:
+    """m from the centre of the small ring's place to the farthest point of the base of the fourth size."""
+    return math.hypot(LARGE_RING_RADIUS, large_centre_z(radius) + LARGE_RING_WIDTH / 2.0)
+
+
+def dock_cavity_contains(radius: float, x: float, y: float, z: float) -> bool:
+    """Whether the point (in the base's frame) is inside one of the two hollows of the docking shaft of the fourth size,
+    the hangar-like openings on its sides: where a ship docks there."""
+    middle = dock_shaft_start(radius) + DOCK_SHAFT_DEPTH / 2.0
+    return (abs(y) < DOCK_OPENING_HEIGHT / 2.0 and abs(z - middle) < DOCK_OPENING_LENGTH / 2.0
+            and DOCK_SHAFT_WIDTH / 2.0 - DOCK_OPENING_DEPTH < abs(x) < DOCK_SHAFT_WIDTH / 2.0)
+
+
+def _octagon_section(ax: float, ay: float, half_w: float, half_h: float, cut: float) -> float:
+    """The signed distance (negative inside) to an octagon of these half sizes with its corners cut, at |x|, |y|."""
+    return max(ax - half_w, ay - half_h, (ax + ay - (half_w + half_h - cut)) * math.sqrt(0.5))
+
+
+def _ring_with_hub(x: float, y: float, z: float, centre_z: float, radius: float, thickness: float, width: float,
+                   hub_radius: float, hub_length: float, lifts: int, lift_size: float) -> float:
+    """The signed distance to a ring, its hub and its lifts, centred at z = `centre_z`."""
+    ring_distance = math.hypot(x, y)
+    inner = radius - thickness
+    ring = _extruded(max(ring_distance - radius, inner - ring_distance), z, centre_z, width / 2.0)
+    hub = _extruded(ring_distance - hub_radius, z, centre_z, hub_length / 2.0)
+    step = math.tau / lifts
+    turn = round(math.atan2(y, x) / step) * step  # the lift nearest to the point, whose axis the point is put on
+    along = x * math.cos(turn) + y * math.sin(turn)
+    across = -x * math.sin(turn) + y * math.cos(turn)
+    start, end = hub_radius - 1.5, inner + 1.5
+    lift = box_distance(along, across, z, (start + end) / 2.0, 0.0, centre_z, (end - start) / 2.0, lift_size / 2.0,
+                        lift_size / 2.0)
+    return min(ring, hub, lift)
+
+
+class GrandPortalBaseSolid(Solid):
+    """The solid parts of the portal base of the fourth size (see presentation/scene/artificial/portal_base_grand.py for
+    the shape): the two middle rings and the chamber between them, the docking shaft with the hollows of its openings
+    and the pylon through it, the large ring with its hub and lifts, and its eight engines. `radius` is the one that the
+    small ring had, which still fixes where the rings are."""
+
+    def __init__(self, radius: float) -> None:
+        self.radius: float = radius
+
+    def reach(self, half_sizes: Vec) -> float:
+        return 1.05 * grand_extent(self.radius) + hull_radius(half_sizes)
+
+    def distance(self, x: float, y: float, z: float) -> float:
+        radius = self.radius
+        middle_ring = (MEDIUM_RING_RADIUS, MEDIUM_RING_THICKNESS, MEDIUM_RING_WIDTH, MEDIUM_HUB_RADIUS,
+                       MEDIUM_HUB_LENGTH, MEDIUM_SPOKES, MEDIUM_SPOKE_SIZE)
+        parts = [_ring_with_hub(x, y, z, medium_centre_z(radius, 0), *middle_ring),
+                 _ring_with_hub(x, y, z, medium_centre_z(radius, 1), *middle_ring),
+                 _ring_with_hub(x, y, z, large_centre_z(radius), LARGE_RING_RADIUS, LARGE_RING_THICKNESS,
+                                LARGE_RING_WIDTH, LARGE_HUB_RADIUS, LARGE_HUB_LENGTH, LARGE_SPOKES,
+                                LARGE_SPOKE_SIZE)]
+        ax, ay = abs(x), abs(y)
+        chamber_at = chamber_start(radius, 1) + CHAMBER_DEPTH / 2.0
+        parts.append(_extruded(_octagon_section(ax, ay, CHAMBER_WIDTH / 2.0, CHAMBER_HEIGHT / 2.0, CHAMBER_CHAMFER), z,
+                               chamber_at, CHAMBER_DEPTH / 2.0))
+        parts.append(self._shaft(x, y, z))
+        parts.append(self._engines(x, y, z))
+        return min(parts)
+
+    def _shaft(self, x: float, y: float, z: float) -> float:
+        """The docking shaft, hollow where it opens on its two sides, and the pylon through its middle."""
+        start = dock_shaft_start(self.radius)
+        middle = start + DOCK_SHAFT_DEPTH / 2.0
+        ax, ay = abs(x), abs(y)
+        shaft = _extruded(_octagon_section(ax, ay, DOCK_SHAFT_WIDTH / 2.0, DOCK_SHAFT_HEIGHT / 2.0,
+                                           DOCK_SHAFT_CHAMFER), z, middle, DOCK_SHAFT_DEPTH / 2.0)
+        outward = 60.0  # the hollow goes on out of the opening, so that it has no lid there
+        centre_x = DOCK_SHAFT_WIDTH / 2.0 - DOCK_OPENING_DEPTH / 2.0 + outward / 2.0
+        hollow = box_distance(ax, y, z, centre_x, 0.0, middle, (DOCK_OPENING_DEPTH + outward) / 2.0,
+                              DOCK_OPENING_HEIGHT / 2.0, DOCK_OPENING_LENGTH / 2.0)
+        shaft = max(shaft, -hollow)
+        pylon = _extruded(_octagon_section(ax, abs(z - middle), DOCK_PYLON_SIZE / 2.0, DOCK_PYLON_SIZE / 2.0,
+                                           DOCK_PYLON_CUT), y, 0.0, DOCK_PYLON_HALF_LENGTH)
+        return min(shaft, pylon)
+
+    def _engines(self, x: float, y: float, z: float) -> float:
+        """The eight engines on the large ring's outer wall: a fairing with the round nozzle at its end."""
+        front = large_centre_z(self.radius) - LARGE_RING_WIDTH / 2.0
+        behind, ahead = front + LARGE_ENGINE_BEHIND, front - LARGE_ENGINE_AHEAD
+        step = math.tau / LARGE_SPOKES
+        angle = (round((math.atan2(y, x) - step / 2.0) / step) + 0.5) * step  # the nearest engine's
+        radial = x * math.cos(angle) + y * math.sin(angle)
+        tangent = -x * math.sin(angle) + y * math.cos(angle)
+        out = radial - (LARGE_RING_RADIUS - LARGE_ENGINE_BASE_DEPTH)
+        along = tangent + (LARGE_ENGINE_PROFILE[0][0] + LARGE_ENGINE_PROFILE[-1][0]) / 2.0
+        section = -math.inf  # the convex profile: the farthest of its sides
+        for index, (t0, u0) in enumerate(LARGE_ENGINE_PROFILE):
+            t1, u1 = LARGE_ENGINE_PROFILE[(index + 1) % len(LARGE_ENGINE_PROFILE)]
+            length = math.hypot(t1 - t0, u1 - u0)
+            section = max(section, (-(u1 - u0) * (along - t0) + (t1 - t0) * (out - u0)) / length)
+        fairing = _extruded(section, z, (behind + ahead) / 2.0, (behind - ahead) / 2.0)
+        exit_z = ahead - LARGE_NOZZLE_LENGTH
+        nozzle = _extruded(math.hypot(along - LARGE_ENGINE_NOZZLE_AT[0], out - LARGE_ENGINE_NOZZLE_AT[1])
+                           - LARGE_NOZZLE_RADIUS * 1.25, z, (ahead + exit_z) / 2.0, (ahead - exit_z) / 2.0)
+        return min(fairing, nozzle)
 
 
 def _extruded(section: float, z: float, centre: float, half: float) -> float:

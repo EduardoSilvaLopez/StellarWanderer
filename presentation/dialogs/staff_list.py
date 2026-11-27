@@ -44,10 +44,19 @@ SEARCH_LABELS = ('Role', 'Last time met')
 
 
 def chat_staff(settlement: Settlement) -> List[Person]:
-    """Who the Chat lists: Settlement.available_staff, but the offices' holders."""
+    """Who the Chat lists: Settlement.available_staff, but the offices' holders, and the residents without a job on
+    duty (see Settlement.residents_on_duty)."""
     import game_environment as gem  # local: the game's environment, not needed by the rest of this module
-    return [person for person in settlement.available_staff(gem.current_environment.date_time)
-            if person.role not in settlement.offices_at_size(settlement.size)]
+    now = gem.current_environment.date_time
+    staff = [person for person in settlement.available_staff(now)
+             if person.role not in settlement.offices_at_size(settlement.size)]
+    return staff + settlement.residents_on_duty(now)
+
+
+def role_label(person: Person) -> str:
+    """The role a card shows: a retired person is a Retiree, whatever the role they had."""
+    import game_environment as gem  # local: as in chat_staff
+    return 'Retiree' if person.retirement_at <= gem.current_environment.date_time else person.role.name
 
 
 class StaffList:
@@ -154,7 +163,7 @@ class StaffList:
         text_width = width - text_x - CARD_PAD
 
         name_lines = self._wrapped(person.get_full_name(), heading, text_width)
-        role_lines = self._wrapped(person.role.name, body, text_width)
+        role_lines = self._wrapped(role_label(person), body, text_width)
         met_lines = self._wrapped(f"Last time met: {person.last_time_met_text()}", body, text_width)
         comment_lines = self._comment_lines(person.comment, text_width) if person.comment else []
         text_height = (len(name_lines) * heading.get_linesize() + 4

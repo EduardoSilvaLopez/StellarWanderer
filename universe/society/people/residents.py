@@ -1,0 +1,496 @@
+"""The people who live in a settlement with their families (from `Settlement.FAMILIES_FROM_SIZE`): who lives there,
+their couples, children, deaths and departures, on the clock of the staffing replay (staffing.py), which gives the
+jobs.
+
+Each event is drawn once, when it happens, from its own seed, and draws the dates of what follows (household.py has
+the rules): a single looks for a partner among the singles here, a couple forms with its end and its births, a child
+comes of age at 16 and is an adult at 20. Those who leave: a teen with no job (or, before the settlement has a
+university, one who goes to study), an Unemployed adult whose reputation falls to a fifth of their loyalty, a separated
+partner unhappy with their role (an Unemployed one is), each taking the minors they are the Main Progenitor of. A child
+raised by the Community is a relative elsewhere: known (for the names), never a resident.
+
+Who left to study or for want of a job may come back when a job here is free for them (see returner), with the
+household they made outside: the longer away, the less willing.
+"""
+
+from __future__ import annotations
+
+import heapq
+import random
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+
+from universe.society.people.role import CHILD, CHILD_AGE_MAX, STUDENT, STUDENT_AGE_MAX, UNEMPLOYED, UNIVERSITY_FROM
+from universe.structure import seeds
+
+if TYPE_CHECKING:
+    from universe.society.people.household import Birth, Couple, Household, Life
+    from universe.society.people.person import Person
+    from universe.society.people.role import Role
+    from universe.society.people.staffing import Staffing
+
+COMING_OF_AGE = 16  # years: from it a child works, studies or leaves
+REPUTATION_LOSS = 2.5  # a year, of an Unemployed adult's reputation, until UNEMPLOYED_UNTIL...
+UNEMPLOYED_UNTIL = 65
+LEAVES_AT_LOYALTY = 0.2  # ...who leaves when it falls to this share of their loyalty (at least 1): about 6% at once,
+# half within 6 years (temp/ideas/families_plan.md)
+
+RETURN_HALF_LIFE = 5.0  # years away after which a former resident is half as willing to come back for a job...
+RETURN_UNTIL = 20.0  # ...and after which they never do
+RETURNING = ('university', 'no job', 'unemployed')  # the reasons to leave of the ones who may come back
+DAYS_PER_YEAR = 365.2425
+DEATH = 0  # the kinds of the staffing's events that are the residents': a death before anything else at its instant
+LIFE = 3  # the rest, after the jobs have changed
+
+
+@dataclass
+class Resident:
+    """Somebody who lives here with their family: their Life, their Person once hired here (None while they have no
+    job, see Person.from_life), their couple now, and the Main Progenitor they would follow (a minor)."""
+    life: Life
+    person: Optional[Person] = None
+    hire_index: Optional[int] = None  # their index in Staffing.everyone, once hired
+    gone: bool = False  # dead, arrested or left
+    couple: Optional[Couple] = None
+    main_progenitor: Optional[int] = None
+    looks: int = 0  # how many times they looked for a partner here: the key of each draw
+    jobless_since: Optional[datetime] = None  # an adult with no job here, from when (see after_fill)
+    left_at: Optional[datetime] = None  # for one who may come back (RETURNING): when they left...
+    away_since: Optional[datetime] = None  # ...and from when they count as away (a student: from graduating, at 20)
+    graduate: bool = False
+    left_with: Tuple[Resident, ...] = ()  # the minors who left with them
+
+
+class Residents:
+    """The residents of one settlement, replayed with its staffing (see staffing.Staffing.advance)."""
+
+    def __init__(self, staffing: Staffing) -> None:
+        self.staffing: Staffing = staffing
+        self.by_seed: Dict[int, Resident] = {}  # the gone included
+        self.departures: List[Tuple[datetime, Resident, str]] = []  # who left, when, and why
+        self.deaths: List[Tuple[datetime, Resident]] = []
+        self.returns: List[Tuple[datetime, Resident]] = []  # who came back, when
+        self._freed: bool = False  # whether a job was freed since after_fill last looked
+        self._may_return: List[Resident] = []
+        self._shown: Dict[int, Tuple[Role, bool, Person]] = {}  # the Persons of the residents without a job, as shown
+        self._lives: Dict[int, Life] = {}  # every Life the households know of, for the names children take
+        self._name_givers: Dict[int, Person] = {}  # people made only to read their names and reputation
+        self._happenings: List[Tuple[str, Any]] = []  # what each event of the staffing's heap does, by its order
+
+    # region Events
+    def _schedule(self, when: datetime, what: str, subject: Any) -> None:
+        self._happenings.append((what, subject))
+        heapq.heappush(self.staffing.events, (when, DEATH if what == 'death' else LIFE, len(self._happenings) - 1))
+
+    def handle(self, order: int, when: datetime) -> None:
+        """Carries out the event with this order (see _schedule)."""
+        what, subject = self._happenings[order]
+        if what == 'death':
+            self._die(subject, when)
+        elif what == 'look':
+            self._look(subject, when)
+        elif what == 'couple end':
+            self._couple_ends(subject, when)
+        elif what == 'birth':
+            self._birth(subject[0], subject[1], when)
+        elif what == 'coming of age':
+            self._come_of_age(subject, when)
+        elif what == 'adult':
+            self._schedule_look(subject, when, after_couple=False)
+        elif what == 'unemployed leaves' and not subject.gone and subject.person is None:
+            self._leave(subject, when, 'unemployed')
+    # endregion
+
+    # region Arrivals
+    def move_in(self, household: Household, head: Person, hire_index: int, when: datetime) -> None:
+        """A household comes to live here; `head` has a job already."""
+        for couple in household.couples:
+            self._lives.setdefault(couple.first.seed, couple.first)
+            self._lives.setdefault(couple.second.seed, couple.second)
+        mains: Dict[int, int] = {birth.child.seed: birth.main_progenitor for birth in household.births}
+        for birth in household.births:
+            self._lives.setdefault(birth.child.seed, birth.child)
+        for life in household.members:
+            if life.seed in self.by_seed:  # already here (a former partner hired earlier, say)
+                continue
+            resident = Resident(life, main_progenitor=mains.get(life.seed))
+            if life.seed == head.seed:
+                resident.person, resident.hire_index = head, hire_index
+            self._arrive(resident, when)
+        current: Optional[Couple] = household.couples[-1] if household.couples else None
+        if household.partner is not None and current is not None and current.end > when \
+                and household.partner.seed in self.by_seed and not self.by_seed[household.partner.seed].gone:
+            self._live_together(current, when)
+        for life in household.members:
+            resident = self.by_seed[life.seed]
+            if resident.couple is None and not resident.gone and life.age_at(when) >= STUDENT_AGE_MAX:
+                self._schedule_look(resident, when, after_couple=False)
+
+    def _arrive(self, resident: Resident, when: datetime) -> None:
+        """A resident from now on: born here, or come with a household."""
+        life: Life = resident.life
+        assert life.seed not in self.by_seed, "Every resident has a seed of their own"
+        self._lives.setdefault(life.seed, life)
+        self.by_seed[life.seed] = resident
+        self._schedule(life.death, 'death', resident)
+        age: float = life.age_at(when)
+        if age < COMING_OF_AGE:
+            self._schedule(life.dob + _years(COMING_OF_AGE), 'coming of age', resident)
+        if age < STUDENT_AGE_MAX:
+            self._schedule(life.dob + _years(STUDENT_AGE_MAX), 'adult', resident)
+    # endregion
+
+    # region Couples
+    def _schedule_look(self, resident: Resident, when: datetime, after_couple: bool) -> None:
+        """When a single looks for a partner here next, if ever."""
+        from universe.society.people.household import wait  # local: the people load the world
+        gap: Optional[float] = wait(resident.life.core, after_couple,
+                                    random.Random(seeds.derive(resident.life.seed, 'single here', resident.looks)))
+        if gap is not None:
+            self._schedule(when + _years(gap), 'look', resident)
+
+    def _look(self, resident: Resident, when: datetime) -> None:
+        """A single looks for a partner among the singles here both ways compatible, and pairs with one drawn by
+        compatibility (not always the best); with nobody, they look again later."""
+        from universe.society.people.household import compatibility, compatible, form  # local: see _schedule_look
+        if resident.gone or resident.couple is not None:
+            return
+        rng = random.Random(seeds.derive(resident.life.seed, 'meeting here', resident.looks))
+        resident.looks += 1
+        met: List[Resident] = [other for other in self.by_seed.values()
+                               if other is not resident and not other.gone and other.couple is None
+                               and other.life.age_at(when) >= STUDENT_AGE_MAX
+                               and compatible(resident.life.core, other.life.core)]
+        if not met:
+            self._schedule_look(resident, when, after_couple=False)
+            return
+        partner: Resident = rng.choices(met, weights=[compatibility(resident.life, other.life) for other in met])[0]
+        self._live_together(form(resident.life, partner.life, when), when)
+
+    def _live_together(self, couple: Couple, when: datetime) -> None:
+        """Both partners of `couple` are here: it lasts to its end, with the births still to come."""
+        from universe.society.people.household import births  # local: see _schedule_look
+        for partner in (couple.first, couple.second):
+            self.by_seed[partner.seed].couple = couple
+        if couple.separated:
+            self._schedule(couple.end, 'couple end', couple)
+        for birth in births(couple):
+            if birth.child.dob > when:
+                self._schedule(birth.child.dob, 'birth', (couple, birth))
+
+    def _together(self, couple: Couple) -> bool:
+        """Whether both partners are still here, and still this couple."""
+        return all(not self.by_seed[life.seed].gone and self.by_seed[life.seed].couple is couple
+                   for life in (couple.first, couple.second))
+
+    def _couple_ends(self, couple: Couple, when: datetime) -> None:
+        """A separation: both are single again; a partner unhappy with their role (an Unemployed one is) may leave,
+        the less sociable the likelier."""
+        if not self._together(couple):
+            return
+        rng = random.Random(seeds.derive(couple.seed, 'after'))
+        for life in (couple.first, couple.second):
+            resident = self.by_seed[life.seed]
+            resident.couple = None
+            if rng.random() >= resident.life.core.sociability100 / 100 and self._unhappy(resident, when):
+                self._leave(resident, when, 'separation')
+            else:
+                self._schedule_look(resident, when, after_couple=True)
+
+    @staticmethod
+    def _unhappy(resident: Resident, when: datetime) -> bool:
+        person: Optional[Person] = resident.person
+        if person is None:
+            return True
+        return person.retirement_at > when and person.how_happy_with_role() == 0
+
+    def _birth(self, couple: Couple, birth: Birth, when: datetime) -> None:
+        """A child is born to a couple that is still here: a resident if raised in a Family, else a relative
+        elsewhere."""
+        from universe.society.people.person import Person  # local: see _schedule_look
+        if not self._together(couple):
+            return
+        self._lives[birth.child.seed] = birth.child
+        if birth.child.rising is Person.Rising.FAMILY:
+            self._arrive(Resident(birth.child, main_progenitor=birth.main_progenitor), when)
+    # endregion
+
+    # region Jobs and departures
+    def jobless(self, when: datetime) -> List[Resident]:
+        """The residents who could take a job: alive, never hired here, of a working age and not studying."""
+        return [resident for resident in self.by_seed.values()
+                if not resident.gone and resident.person is None
+                and COMING_OF_AGE <= resident.life.age_at(when) < UNEMPLOYED_UNTIL
+                and not self._studying(resident, when)]
+
+    @staticmethod
+    def _studying(resident: Resident, when: datetime) -> bool:
+        return resident.life.age_at(when) < STUDENT_AGE_MAX and resident.life.education >= UNIVERSITY_FROM
+
+    def _come_of_age(self, resident: Resident, when: datetime) -> None:
+        """At 16: one who would go to a university leaves while the settlement has none; the others look for a job
+        (the jobs are given after this instant's events, see after_fill)."""
+        university: Optional[int] = self.staffing.settlement.UNIVERSITY_FROM_SIZE
+        if not resident.gone and self._studying(resident, when) \
+                and (university is None or self.staffing.settlement.size_at(when) < university):
+            self._leave(resident, when, 'university')
+
+    def after_fill(self, when: datetime) -> bool:
+        """Those still without a job once the jobs are given: a teen leaves; an adult becomes Unemployed, and leaves
+        when their reputation, falling REPUTATION_LOSS a year, reaches a fifth of their loyalty (never after 65).
+        Returns whether a job is free again (a teen who worked followed a progenitor who left)."""
+        self._freed = False
+        for resident in self.jobless(when):
+            if resident.jobless_since is not None:
+                continue
+            resident.jobless_since = when
+            age: float = resident.life.age_at(when)
+            if age < STUDENT_AGE_MAX:
+                self._leave(resident, when, 'no job')
+                continue
+            person: Person = self.name_giver(resident.life.seed)
+            limit: float = max(1.0, person.loyalty100 * LEAVES_AT_LOYALTY)
+            leaves_at: datetime = when + _years(max(0.0, (person.reputation - limit) / REPUTATION_LOSS))
+            if leaves_at <= when:
+                self._leave(resident, when, 'unemployed')
+            elif leaves_at < resident.life.dob + _years(UNEMPLOYED_UNTIL):
+                self._schedule(leaves_at, 'unemployed leaves', resident)
+        return self._freed
+
+    def _leave(self, resident: Resident, when: datetime, why: str) -> None:
+        """A resident leaves the settlement, with the minors they are the Main Progenitor of."""
+        self.remove(resident, when)
+        self.departures.append((when, resident, why))
+        followers: List[Resident] = []
+        for child in self.by_seed.values():
+            if child.main_progenitor == resident.life.seed and not child.gone \
+                    and child.life.age_at(when) < STUDENT_AGE_MAX:
+                self.remove(child, when)
+                self.departures.append((when, child, 'with ' + why))
+                followers.append(child)
+        if why in RETURNING:
+            resident.left_at, resident.left_with, resident.graduate = when, tuple(followers), why == 'university'
+            resident.away_since = max(when, resident.life.dob + _years(STUDENT_AGE_MAX)) if resident.graduate else when
+            self._may_return.append(resident)
+
+    def returner(self, free: List[Role], when: datetime) -> Optional[Tuple[Resident, Role]]:
+        """A former resident who comes back for one of the free jobs: of age for it (and with a degree if it asks for
+        one), and willing, the less the longer away (each one's answer drawn once for that job and date); a graduate
+        first for a job that asks for a degree, then the best fit."""
+        from universe.society.people.person import role_distance  # local: see _schedule_look
+        self._may_return = [resident for resident in self._may_return if resident.gone and when < resident.life.death
+                            and (resident.away_since is None
+                                 or (when - resident.away_since).days / DAYS_PER_YEAR < RETURN_UNTIL)]
+        best: Optional[Tuple[Tuple[int, float], Resident, Role]] = None
+        for resident in self._may_return:
+            assert resident.away_since is not None, "Who may come back has left"
+            away: float = (when - resident.away_since).days / DAYS_PER_YEAR
+            if not 0 <= away < RETURN_UNTIL:
+                continue
+            age: float = resident.life.age_at(when)
+            for role in free:
+                if not role.accepts(age, resident.life.education):
+                    continue
+                rng = random.Random(seeds.derive(resident.life.seed, 'return', role.name, when.isoformat()))
+                if rng.random() >= 0.5 ** (away / RETURN_HALF_LIFE):
+                    continue
+                key = (0 if resident.graduate and role.degree_required else 1,
+                       role_distance(resident.life.core.ideal_role_dimensions, role))
+                if best is None or key < best[0]:
+                    best = (key, resident, role)
+        return None if best is None else (best[1], best[2])
+
+    def come_back(self, resident: Resident, household: Household, person: Person, hire_index: int,
+                  when: datetime) -> None:
+        """A former resident is back, hired: with the household they made outside, and the minors who left with them
+        and are still minors."""
+        resident.gone, resident.jobless_since, resident.away_since = False, None, None
+        self._may_return.remove(resident)
+        self.hired(resident, person, hire_index)
+        for child in resident.left_with:
+            if when < child.life.death and child.life.age_at(when) < STUDENT_AGE_MAX:
+                child.gone, child.jobless_since = False, None
+        self.returns.append((when, resident))
+        self.move_in(household, person, hire_index, when)
+
+    def remove(self, resident: Resident, when: datetime) -> None:
+        """A resident is no longer here (dead, arrested, gone): their partner is single again, their job free."""
+        resident.gone = True
+        couple: Optional[Couple] = resident.couple
+        if couple is not None:
+            resident.couple = None
+            other: Resident = self.by_seed[couple.other(resident.life).seed]
+            if other.couple is couple:
+                other.couple = None
+                if not other.gone:
+                    self._schedule_look(other, when, after_couple=True)
+        if self.staffing.free_job(resident):
+            self._freed = True
+
+    def _die(self, resident: Resident, when: datetime) -> None:
+        if not resident.gone:
+            self.remove(resident, when)
+            self.deaths.append((when, resident))
+    # endregion
+
+    def name_giver(self, seed: int) -> Person:
+        """The person with this seed as the replay knows them: the Person hired here, or one made with no job, to read
+        what their children take from them and an Unemployed's reputation."""
+        resident: Optional[Resident] = self.by_seed.get(seed)
+        if resident is not None and resident.person is not None:
+            return resident.person
+        if seed not in self._name_givers:
+            from universe.society.people.person import Person  # local: see _schedule_look
+            life: Life = self._lives[seed]
+            settlement = self.staffing.settlement
+            self._name_givers[seed] = Person.from_life(life, settlement, UNEMPLOYED, life.dob, self.name_giver)
+        return self._name_givers[seed]
+
+    def hired(self, resident: Resident, person: Person, hire_index: int) -> None:
+        resident.person, resident.hire_index = person, hire_index
+        self._name_givers.pop(person.seed, None)
+        self._shown.pop(person.seed, None)
+
+    # region Shown
+    def at_home(self, when: datetime) -> List[Resident]:
+        """The residents who live here at `when` and do not work: born, not gone, never hired or retired."""
+        return [resident for resident in self.by_seed.values()
+                if not resident.gone and resident.life.dob <= when
+                and (resident.person is None or resident.person.retirement_at <= when)]
+
+    def person_of(self, resident: Resident, when: datetime) -> Person:
+        """The Person of a resident as the pilot meets them at `when`: the one hired here, or one without a job, a
+        Child, a Student (a Dependent under 16) or Unemployed by their age, made again when that changes. One without a
+        job is in the ring of their household (see _home); an Unemployed's reputation has fallen REPUTATION_LOSS a year
+        since they had no job."""
+        if resident.person is not None:
+            return resident.person
+        from universe.society.people.person import DEPENDENT_AGE_MAX, Person  # local: see _schedule_look
+        age: float = resident.life.age_at(when)
+        role: Role = CHILD if age < CHILD_AGE_MAX else STUDENT if age < STUDENT_AGE_MAX else UNEMPLOYED
+        dependent: bool = age < DEPENDENT_AGE_MAX
+        shown = self._shown.get(resident.life.seed)
+        if shown is None or shown[:2] != (role, dependent):
+            person = Person.from_life(resident.life, self.staffing.settlement, role, when, self.name_giver, dependent)
+            home: Optional[Person] = self._home(resident)
+            person.workplace_address = home.workplace_address if home is not None else None
+            shown = (role, dependent, person)
+            self._shown[resident.life.seed] = shown
+        person = shown[2]
+        if role is UNEMPLOYED and resident.jobless_since is not None:
+            start: float = self.name_giver(resident.life.seed).reputation
+            until: datetime = min(when, resident.life.dob + _years(UNEMPLOYED_UNTIL))
+            years_jobless: float = max(0.0, (until - resident.jobless_since).days / DAYS_PER_YEAR)
+            person.reputation = start - REPUTATION_LOSS * years_jobless
+        return person
+
+    def _home(self, resident: Resident) -> Optional[Person]:
+        """Whose workplace a resident without a job is listed by: their partner's, else their Main Progenitor's, else
+        their household's (the one hired among the progenitors of their minors, say); None: nobody of theirs works."""
+        candidates: List[Optional[int]] = []
+        if resident.couple is not None:
+            candidates.append(resident.couple.other(resident.life).seed)
+        candidates.append(resident.main_progenitor)
+        candidates += [other.life.seed for other in self.by_seed.values()
+                       if other.main_progenitor == resident.life.seed]
+        for seed in candidates:
+            other: Optional[Resident] = self.by_seed.get(seed) if seed is not None else None
+            if other is not None and other.person is not None:
+                return other.person
+        return None
+    # endregion
+
+    # region Cache
+    def snapshot(self) -> dict:
+        """The state of the replay as plain data (see staffing_cache.py): the people by their seeds, the couples by
+        their place in a list."""
+        couples: Dict[int, int] = {}
+        rows: List[tuple] = []
+
+        def ref(couple: Couple) -> int:
+            if id(couple) not in couples:
+                couples[id(couple)] = len(rows)
+                rows.append((couple.seed, couple.first.seed, couple.second.seed, couple.start, couple.end,
+                             couple.separated))
+            return couples[id(couple)]
+
+        happenings: List[Tuple[str, Any]] = []
+        for what, subject in self._happenings:
+            if what == 'couple end':
+                happenings.append((what, ref(subject)))
+            elif what == 'birth':
+                happenings.append((what, (ref(subject[0]), subject[1].order)))
+            else:
+                happenings.append((what, subject.life.seed))
+        residents = [(seed, r.gone, None if r.couple is None else ref(r.couple), r.main_progenitor, r.looks,
+                      r.jobless_since, r.left_at, r.away_since, r.graduate, tuple(c.life.seed for c in r.left_with),
+                      r.hire_index) for seed, r in self.by_seed.items()]
+        return {
+            'lives': [_life_row(life) for life in self._lives.values()],
+            'couples': rows,
+            'happenings': happenings,
+            'residents': residents,
+            'departures': [(when, r.life.seed, why) for when, r, why in self.departures],
+            'deaths': [(when, r.life.seed) for when, r in self.deaths],
+            'returns': [(when, r.life.seed) for when, r in self.returns],
+            'may_return': [r.life.seed for r in self._may_return],
+        }
+
+    def restore(self, data: dict) -> Dict[int, int]:
+        """The state of `snapshot`, but the Persons, which the staffing makes again and gives (see hired). Returns the
+        hire index of each resident hired, by seed."""
+        from universe.society.people.household import Couple, births  # local: see _schedule_look
+        self._lives = {row[0]: _life_from(row) for row in data['lives']}
+        couples: List[Couple] = [Couple(seed, self._lives[first], self._lives[second], start, end, separated)
+                                 for seed, first, second, start, end, separated in data['couples']]
+        hires: Dict[int, int] = {}
+        self.by_seed = {}
+        for (seed, gone, couple, main, looks, jobless_since, left_at, away_since, graduate, _, hire_index) \
+                in data['residents']:
+            self.by_seed[seed] = Resident(self._lives[seed], gone=gone,
+                                          couple=None if couple is None else couples[couple], main_progenitor=main,
+                                          looks=looks, jobless_since=jobless_since, left_at=left_at,
+                                          away_since=away_since, graduate=graduate)
+            if hire_index is not None:
+                hires[seed] = hire_index
+        for row in data['residents']:
+            self.by_seed[row[0]].left_with = tuple(self.by_seed[seed] for seed in row[9])
+        born: Dict[int, list] = {}
+        self._happenings = []
+        for what, subject in data['happenings']:
+            if what == 'couple end':
+                self._happenings.append((what, couples[subject]))
+            elif what == 'birth':
+                couple = couples[subject[0]]
+                if subject[0] not in born:
+                    born[subject[0]] = births(couple)
+                self._happenings.append((what, (couple, born[subject[0]][subject[1]])))
+            else:
+                self._happenings.append((what, self.by_seed[subject]))
+        self.departures = [(when, self.by_seed[seed], why) for when, seed, why in data['departures']]
+        self.deaths = [(when, self.by_seed[seed]) for when, seed in data['deaths']]
+        self.returns = [(when, self.by_seed[seed]) for when, seed in data['returns']]
+        self._may_return = [self.by_seed[seed] for seed in data['may_return']]
+        self._name_givers = {}
+        return hires
+    # endregion
+
+
+def _life_row(life: Life) -> tuple:
+    heritage = life.heritage
+    inherited = None if heritage is None else (heritage.rising.name, heritage.race_of, heritage.name_language_of,
+                                                heritage.surname_of, heritage.surname_language_of, heritage.education)
+    return life.seed, life.dob, inherited, life.looks, life.degree
+
+
+def _life_from(row: tuple) -> Life:
+    from universe.society.people.household import Heritage, Life  # local: see Residents._schedule_look
+    from universe.society.people.person import Person, core_of
+    seed, dob, inherited, looks, degree = row
+    heritage = None if inherited is None else Heritage(Person.Rising[inherited[0]], *inherited[1:])
+    return Life(core_of(seed, looks, degree), dob, heritage, looks, degree)
+
+
+def _years(span: float) -> timedelta:
+    return timedelta(days=span * DAYS_PER_YEAR)

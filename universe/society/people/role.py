@@ -13,13 +13,14 @@ A person gets the role's traits once, when hired (see Person): a later change of
 from __future__ import annotations
 from dataclasses import dataclass
 
-STAFF_AGE_MIN = 25  # the age range of the staff when hired; a role raises it with `age_raise`
+STAFF_AGE_MIN = 20  # the age range of the staff when hired; a role raises it with `age_raise`
 STAFF_AGE_MAX = 60
 RETIREMENT_AGE_MIN = 65  # the age range of the retirement; a positive `age_raise` raises it too, so a leader hired at
 RETIREMENT_AGE_MAX = 70  # the top of the hiring range never retires at once
 CHILD_AGE_MAX = 13  # below this age a person is a Child, and from it to STUDENT_AGE_MAX a Student (a teen)
 STUDENT_AGE_MAX = 20  # from this age on a person is an adult
 SHIFT_HOURS = 8  # the length of every shift of the staff
+UNIVERSITY_FROM = 70  # the education (0 to 100) from which a person went to university: a degree
 
 
 @dataclass(frozen=True)
@@ -31,10 +32,23 @@ class Role:
     ideal_for: tuple # Ideal for loyalty, empathy, sociability.
     personality_bonus: tuple  # Added to loyalty, empathy, sociability.
     age_raise: int = 0  # years added to both ends of the age range
+    degree_required: bool = False  # University degree required.
     reputation_bonus: float = 0.0  # added to the reputation of each person if positive, multiplied if negative
     portrait: str = 'uniform'  # the part of the portrait file names (common/resources/portraits) that the role uses
     frequency: float = 0.0  # Just a number to compare with others, no real probability.
     shift_starts: tuple = ()  # the hour of the day each shift starts at; empty: one after the other from 00:00
+
+    @property
+    def hiring_ages(self) -> tuple[int, int]:
+        """The ages (years, both ends included) at which somebody can be hired for this role, a newcomer or a resident
+        (see staffing.py)."""
+        return STAFF_AGE_MIN + self.age_raise, STAFF_AGE_MAX + self.age_raise
+
+    def accepts(self, age: float, education: float) -> bool:
+        """Whether somebody of this age (years) and education can be hired for this role: the hiring ages, and a
+        degree where the role requires one."""
+        low, high = self.hiring_ages
+        return low <= age < high + 1 and (not self.degree_required or education >= UNIVERSITY_FROM)
 
     @property
     def always_on_duty(self) -> bool:
@@ -55,6 +69,7 @@ class Role:
 BUILDER = Role(
     'person',
     'Builder',
+    age_raise=-4,
     reputation_bonus=0,
     personality_bonus=(0, 0, 0),  #loy, emp, soc
     ideal_for=(40, 45, 50),
@@ -66,6 +81,7 @@ BUILDER = Role(
 BUREAUCRAT = Role(
     'bureaucrat',
     'Bureaucrat',
+    degree_required = True,
     reputation_bonus=10,
     personality_bonus=(0, -10, 10),  #loy, emp, soc
     ideal_for=(50, 45, 55),
@@ -77,6 +93,7 @@ BUREAUCRAT = Role(
 COM_OFFICER = Role(
     'person',
     'Communication Officer',
+    age_raise=-4,
     reputation_bonus=5,
     personality_bonus=(5, 5, 5),  #loy, emp, soc
     ideal_for=(60, 50, 60),
@@ -87,6 +104,7 @@ COM_OFFICER = Role(
 DOCKMASTER = Role(
     'outpost_dockmaster',
     'Dockmaster',
+    degree_required = True,
     reputation_bonus=10,
     personality_bonus=(-5, -5, -5),  #loy, emp, soc
     ideal_for=(65, 45, 50),
@@ -97,6 +115,7 @@ DOCKMASTER = Role(
 ENGINEER = Role(
     'engineer',
     'Engineer',
+    degree_required = True,
     reputation_bonus=5,
     personality_bonus=(0, 0, 0),  #loy, emp, soc
     ideal_for=(50, 50, 50),
@@ -108,6 +127,7 @@ ENGINEER = Role(
 FARMER = Role(
     'farmer',
     'Farmer',
+    age_raise=-4,
     reputation_bonus=0,
     personality_bonus=(0, 0, 0),  #loy, emp, soc
     ideal_for=(50, 50, 50),
@@ -119,7 +139,7 @@ FARMER = Role(
 GUNNER = Role(
     'gunner',
     'Gunner',
-    age_raise=-2,
+    degree_required = True,
     personality_bonus=(10, -10, -10),  #loy, emp, soc
     ideal_for=(70, 30, 30),
     shifts=3,
@@ -129,6 +149,7 @@ GUNNER = Role(
 JANITOR = Role(
     'janitor',
     'Janitor',
+    age_raise=-4,
     personality_bonus=(0, -5, -5),  #loy, emp, soc
     ideal_for=(30, 20, 30),
     shifts=3,
@@ -139,7 +160,7 @@ JANITOR = Role(
 KOMISAR = Role(
     'komisar',
     'Komisar',
-    age_raise=5,
+    degree_required = True,
     reputation_bonus=50.0,
     personality_bonus=(40, 10, 20),  #loy, emp, soc
     ideal_for=(80, 50, 80),
@@ -151,6 +172,7 @@ KOMISAR = Role(
 RESEARCHER = Role(
     'researcher',
     'Researcher',
+    degree_required = True,
     age_raise=10,
     reputation_bonus=100,
     personality_bonus=(5, -10, -10),  #loy, emp, soc
@@ -163,7 +185,7 @@ RESEARCHER = Role(
 SECURITY = Role(
     'security',
     'Security',
-    age_raise=-2,
+    age_raise=-4,
     reputation_bonus=5,
     personality_bonus=(5, 0, 0),  #loy, emp, soc
     ideal_for=(60, 45, 50),
@@ -174,7 +196,7 @@ SECURITY = Role(
 SMITH = Role(
     'smith',
     'Smith',
-    age_raise=0,
+    age_raise=-4,
     reputation_bonus=-5,
     personality_bonus=(-5, -5, -10),  #loy, emp, soc
     ideal_for=(40, 40, 20),
@@ -186,6 +208,7 @@ SMITH = Role(
 STEVEDORE = Role(
     'stevedore',
     'Stevedore',
+    age_raise=-4,
     reputation_bonus=-0.8,
     personality_bonus=(-5, -10, 0),  #loy, emp, soc
     ideal_for=(30, 30, 30),
@@ -197,6 +220,7 @@ STEVEDORE = Role(
 TEACHER = Role(
     'teacher',
     'Teacher',
+    degree_required = True,
     reputation_bonus=5,
     personality_bonus=(0, 10, 5),  #loy, emp, soc
     ideal_for=(60, 50, 60),
@@ -222,6 +246,7 @@ CHIEF_CAPTAIN = Role(
 CHIEF_KOMISAR = Role(
     'chief_komisar',
         'Chief Komisar',
+    degree_required = True,
     age_raise=5,
     reputation_bonus=60.0,
     personality_bonus=(35, 5, 15),  #loy, emp, soc
@@ -235,12 +260,23 @@ COORDINATOR = Role(
     'outpost_coordinator',
     'Coordinator',
     age_raise=10,
-    reputation_bonus=100.0,
+    reputation_bonus=200.0,
     personality_bonus=(10, 0, 5),  #loy, emp, soc
     ideal_for=(70, 50, 60),
     shifts=1,
     vacation=0.0,
-    frequency=0.01,
+    frequency=0.005,
+    )
+MAJOR = Role(
+    'major',
+    'Major',
+    age_raise=15,
+    reputation_bonus=500.0,
+    personality_bonus=(10, 5, 10),  #loy, emp, soc
+    ideal_for=(80, 50, 65),
+    shifts=1,
+    vacation=0.0,
+    frequency=0.05,
     )
 RINGMASTER = Role(
     'ringmaster',
@@ -255,9 +291,10 @@ RINGMASTER = Role(
     frequency=0.001,
     )
 
-# What a person who is not hired is: a minor (see Person.contact). A frequency of 0, they are never drawn, and no
-# settlement has them as staff. Their portraits are the ones for their age (child: street, teen: hydroponic). Their
-# title comes from their reputation: Dependent under 16, Student from then to 19.
+# What a person who is not hired is: a minor (see Person.contact), or an adult living in a settlement with their family
+# without a job there (UNEMPLOYED, see staffing.py). A frequency of 0, they are never drawn, and no settlement has them
+# as staff. A minor's portraits are the ones for their age (child: street, teen: hydroponic), and their title comes from
+# their reputation: Dependent under 16, Student from then to 19.
 CHILD = Role(
     'child',
     'Child',
@@ -277,8 +314,21 @@ STUDENT = Role(
     portrait="hydroponic",
     )
 
+UNEMPLOYED = Role(
+    'unemployed',
+    'Unemployed',
+    personality_bonus=(0, 0, 0),  #loy, emp, soc
+    ideal_for=(50, 50, 50),
+    shifts=1,
+    vacation=0.0,
+    portrait="street",
+    )
+
+# Every role by its title, unique: how the cache of the staffing (staffing_cache.py) names them.
+ROLES_BY_NAME: dict[str, Role] = {role.name: role for role in list(globals().values()) if isinstance(role, Role)}
+
 # The roles an adult may have, drawn by their frequencies.
 WORKING_ROLES: tuple[Role, ...] = (
-    BUILDER, BUREAUCRAT, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR, RESEARCHER, SECURITY, SMITH,
-    STEVEDORE, COORDINATOR, CHIEF_KOMISAR, CHIEF_CAPTAIN, RINGMASTER,
+    BUILDER, BUREAUCRAT, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR, KOMISAR, RESEARCHER, SECURITY,
+    SMITH, STEVEDORE, TEACHER, COORDINATOR, CHIEF_KOMISAR, CHIEF_CAPTAIN, RINGMASTER, MAJOR,
 )

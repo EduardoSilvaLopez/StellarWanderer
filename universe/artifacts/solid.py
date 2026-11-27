@@ -111,6 +111,8 @@ class Solid(ABC):
         """Whether the hull, with the camera at `position` (in the solid's frame) and the ship's axes, has a point
         inside the solid. `resolve` takes the hull out of it, and also slows it before a surface it has not reached."""
         x, y, z = position
+        if self.distance(x, y, z) > hull_radius(half_sizes):  # the whole hull is within that of the camera: clear
+            return False
         return any(self.distance(x + ox, y + oy, z + oz) < 0.0
                    for ox, oy, oz in (_turned(sample, right, up, forward) for sample in _hull_samples(half_sizes)))
 

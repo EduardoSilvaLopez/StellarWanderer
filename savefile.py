@@ -70,7 +70,7 @@ class Savefile:
                 'galactic_seed': env.galaxy.seed,
                 'date_time': env.date_time.strftime('%Y-%m-%d %H:%M:%S.%f'),
                 'galaxy_alterations': env.galaxy.get_alterations(),
-                'persons': dict(env.persons),
+                'persons': Savefile._found_persons(),
                 'target_index': env.target_index(player.ship.position.as_vector())
             }
             , 'player': player.serialize()
@@ -85,6 +85,20 @@ class Savefile:
         with open(temp_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
         os.replace(temp_path, file_path)
+
+    @staticmethod
+    def _found_persons() -> dict:
+        '''The records of the people the game still generates, in a settlement of a known system. A record whose seed
+        none of them has any more (left by a change in how people are generated) is dropped, also from memory.'''
+        env = gem.current_environment
+        settlements = [settlement for key in knowledge.current_knowledge.bodies
+                       if (system := env.galaxy.system_of_key(key)) is not None for settlement in system.settlements()]
+        found: dict = {seed: record for seed, record in env.persons.items()
+                       if any(settlement.person_with_seed(seed) is not None for settlement in settlements)}
+        if len(found) < len(env.persons):
+            logger.info(f"Records of {len(env.persons) - len(found)} people no longer generated: not saved.")
+        env.persons = found
+        return found
     # endregion
 
     # region Loading

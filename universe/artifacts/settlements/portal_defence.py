@@ -147,6 +147,7 @@ class PortalDefence:
         is game over."""
         player.ship.velocity.set_vector((0.0, 0.0, 0.0))
         player.adjust_reputation(-PortalDefence.REPUTATION_PENALTY)
+        chief: str = "Major" if base.is_grand else "Ringmaster"  # the chief of the base, as the texts name them
         if player.reputation < 0.0:
             final_status: str = ''
             if player.get_title() == "Prisoner":
@@ -164,7 +165,7 @@ class PortalDefence:
             player.game_over(
                 "You are collected from the inert ship by the security staff of the base. They look at you with"
                 " commiseration and respect, like nurses handling a demented person. They restrain you and put you"
-                " in a cell. Next day, you have a long talk with Ringmaster and Komisar. What you have done is a"
+                f" in a cell. Next day, you have a long talk with {chief} and Komisar. What you have done is a"
                 " severe crime against the whole Community. You are only alive because the autopilot worked,"
                 f" but {final_status}. And you will never touch a ship again."
                 )
@@ -182,7 +183,7 @@ class PortalDefence:
             title="Arrested",
             text="You are collected from the inert ship by the security staff of the base. They look at you with"
                 " surprise but respect. They beg your pardon for having to restrain you. You are brought into a cell."
-                " Not ten minutes later the Ringmaster and the Komisar arrive. They ask you many questions, but"
+                f" Not ten minutes later the {chief} and the Komisar arrive. They ask you many questions, but"
                 " remind you that what you have done is severe Crime Against the Community.\n\n"
                 "Were you a common"
                 " Pilot, you would now serve many years in prison. As it is, you can still pilot your ship, but"

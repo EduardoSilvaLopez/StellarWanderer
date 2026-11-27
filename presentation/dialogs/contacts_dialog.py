@@ -5,6 +5,7 @@ A person made from scratch is shown at the left, with the connection to choose n
 added are listed at the right."""
 
 from __future__ import annotations
+import random
 from typing import List, Optional, Tuple
 import pygame
 
@@ -33,8 +34,9 @@ class ContactsDialog(MessageDialog):
     Back drops every contact and ends with ('back', None), for the first mask to open again with what the pilot wrote.
     Randomize draws another person; with a connection chosen, one that fits it (the combo offers the connections the
     pilot can still have, the rest dimmed, and choosing one brings a new person that fits it). Add keeps the person
-    with the connection chosen; Finish ends: the sympathy pool is shared among the contacts (see distribute_sympathy), and the result is ('done', the list of Contact). ('exit',
-    None) when the window is closed. Esc and a right-click do nothing."""
+    with the connection chosen; Finish ends: the sympathy pool is shared among the contacts (see distribute_sympathy),
+    and the result is ('done', the list of Contact). ('exit', None) when the window is closed. Esc and a right-click do
+    nothing."""
 
     WIDTH = 960
     HEIGHT = 730
@@ -48,6 +50,7 @@ class ContactsDialog(MessageDialog):
         super().__init__(Message(title='CONTACTS', text='', buttons=['Back', 'Randomize', 'Add', 'Finish']))
         self.identity: PilotIdentity = identity
         self.added: List[Contact] = []
+        self.surname_roll: float = random.random()  # which progenitor, if any, the pilot's surname came from
         first: Optional[Contact] = draw_contact(identity, self.added)
         assert first is not None, "Anybody alive can be drawn"
         self.draft: Contact = first
@@ -92,7 +95,8 @@ class ContactsDialog(MessageDialog):
             and is_allowed(self.draft.connection, self.draft.person, self.identity, self.added)
 
     def _refresh(self) -> None:
-        """The combo for the person on show: the connections they fit, and the chosen one. An added contact's is fixed."""
+        """The combo for the person on show: the connections they fit, and the chosen one. An added contact's is
+        fixed."""
         shown = self.shown
         self.combo.locked = self.selected is not None
         self.combo.enabled = [is_possible(connection, self.identity, self.added) for connection in CONNECTIONS]
@@ -105,7 +109,7 @@ class ContactsDialog(MessageDialog):
         if contact is None:
             self.status = "Nobody fits that connection. Try again."
             return
-        contact.choose(connection, self.identity.surname)
+        contact.choose(connection, self.identity.surname, self.surname_roll, self.added)
         self.draft, self.status = contact, ''
         self._refresh()
 
@@ -116,7 +120,7 @@ class ContactsDialog(MessageDialog):
         if contact is None:
             self.status = "Nobody fits that connection. Try again, or choose another."
             return
-        contact.choose(wanted, self.identity.surname)
+        contact.choose(wanted, self.identity.surname, self.surname_roll, self.added)
         self.draft, self.selected, self.status = contact, None, ''
         self._refresh()
 

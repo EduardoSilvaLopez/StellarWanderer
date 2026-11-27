@@ -12,12 +12,21 @@ bigger base shows more of the same plating, not bigger plating):
     portal_base_interior_glow.png   the same tile, only the lamps
     portal_base_wall.png            1024 x 1024, a tile of 32 m: the floor of the rings and the small one's ceiling,
     portal_base_wall_glow.png       dark plating with a few beacons
-    portal_base_levels.png          2048 x 1024, a tile of 64 x 32 m: the sides of the rings, rows of long thin
-    portal_base_levels_glow.png     windows for the levels (12 rows of 2 m) with some big ones, few lit, and the
-                                    shielding band
+    portal_base_levels.png          2048 x 1024, a tile of 64 x 32 m: the sides of the small and the middle rings, rows
+    portal_base_levels_glow.png     of long thin windows for the levels (12 rows of 2 m), few lit, and the shielding
+                                    band
+    portal_base_levels_large.png    the same for the large ring, with some big windows lit in green
+    portal_base_levels_large_glow.png
+    portal_base_pylon_end.png       512 x 512, the end of the pylon: plain plating and the flag of Those-Who-Share
+    portal_base_hub.png             1536 x 1536, a tile of 48 m: the ends of the hubs, bronze plates and a few lamps
+    portal_base_hub_glow.png
+    portal_base_pylon.png           1536 x 1536, 80 m along the pylon of the docking shaft by its 8 faces of 10 m:
+                                    reddish
+    portal_base_pylon_glow.png      plating, black bands and vents, small windows (some lit, dim white), no stripes
+    portal_base_door.png            512 x 512, with transparency: the circular pressure door of the fourth size
     portal_base_ceiling.png         256 x 256, a cell of 8 m: the transparent sections of the medium ring's ceiling
     portal_base_ceiling_glow.png
-    portal_base_marks.png           1024 x 1280, with transparency: the sector numbers (A1 to A4, B1 to B6, C1 to
+    portal_base_marks.png           1024 x 1536, with transparency: the sector numbers (A1 to A4, B1 to B6, C1 to
                                     C6), the hazard stripes, the guide chevron (rectangles below, they must match
                                     presentation/scene/artificial/portal_base_shape.py)
 
@@ -28,6 +37,7 @@ are made on a torus (the noise wraps) so that they have no seams.
 """
 
 from __future__ import annotations
+import math
 import os
 import sys
 
@@ -52,18 +62,22 @@ CHAMFER = (1408, 0, 32, 880)  # a cut corner: across it is the 1.4 m between the
 SPOKE_SIZE = 256
 FREE_LIGHTS_FROM = 480  # on the sides, the first column of lights: the flag and the stencil are left of it
 EMBLEM_SIZE = (96, 90)  # the emblem on the flag, in pixels
-MARKS_SIZE = (1024, 1280)
+MARKS_SIZE = (1024, 1536)
 
 # Rectangles (x, y, w, h) of portal_base_marks.png; they must match presentation/scene/artificial/portal_base_shape.py.
-# The sector numbers of each ring, by its letter: A1 to A4 for the small ring, B1 to B6 and C1 to C6 for the middle ones.
+# The sector numbers of each ring, by its letter: A1 to A4 for the small ring, B1 to B6 and C1 to C6 for the middle
+# ones;
+# from the fourth size the middle rings are A (six numbers) and B, and the large ring is C (eight numbers).
 PLATES = {
-    'A': [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256)],
+    'A': [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256), (0, 1280, 256, 256),
+          (256, 1280, 256, 256)],
     'B': [(0, 512, 256, 256), (256, 512, 256, 256), (512, 512, 256, 256), (768, 512, 256, 256), (0, 768, 256, 256),
           (256, 768, 256, 256)],
     'C': [(512, 768, 256, 256), (768, 768, 256, 256), (0, 1024, 256, 256), (256, 1024, 256, 256),
-          (512, 1024, 256, 256), (768, 1024, 256, 256)],
+          (512, 1024, 256, 256), (768, 1024, 256, 256), (512, 1280, 256, 256), (768, 1280, 256, 256)],
 }
 STRIPES = (0, 272, 768, 64)
+HUB_PANELS = {'hatch': (0, 344, 384, 160), 'vent': (384, 344, 384, 160)}  # 12 x 5 m, laid on the ends of the hubs
 CHEVRON = (784, 272, 224, 224)
 
 Colour = tuple[int, int, int]
@@ -76,6 +90,7 @@ HAZARD_BLACK: Colour = (24, 24, 26)
 GLASS: Colour = (16, 22, 32)
 WINDOW_WARM: Colour = (255, 214, 140)
 WINDOW_COOL: Colour = (176, 220, 255)
+WINDOW_GREEN: Colour = (110, 232, 150)
 GUN_PORT_RED: Colour = (255, 48, 36)
 INTERIOR_PANEL: Colour = (92, 80, 84)
 LAMP: Colour = (205, 208, 204)
@@ -207,15 +222,17 @@ def make_wall(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
     return diffuse, with_halo(to_array(glow), 0.7)
 
 
-def make_levels(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+def make_levels(rng: np.random.Generator, big: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """The sides of the rings, where the levels of the buildings show. A tile of 64 m by 32 m: its first 24 m (from the
     ring's inner edge) are twelve rows of 2 m (the shape stretches them to the height of a level, about 2.5 m, and uses
-    an even number of them between its margins). Each row has long thin windows 4 m wide (two merged), a band of glass
-    of four panes. Now and then there is a big window instead, two rows tall and up to 12 m wide, or one row tall and
-    up to 20 m wide. Some windows are lit, few of them, more in some blocks of the wall (a building) than in others,
-    and dimly: the glow is added to the light of the star, and a face full of bright windows is not what is wanted.
-    Columns of the structure every 8 m. The 8 m beyond are the shielding, which a ring uses the first 2 or 6 m of:
-    plating with a hazard band and a few red lamps. The shape shifts and mirrors each tile at random."""
+    an even number of them between its margins). Each row has places for long thin windows 4 m wide (two merged), a
+    band of glass of four panes, of which only about a third have one. With `big` (the large ring's texture, and only
+    that) a window may be big instead, lit in green: two rows tall and up to 12 m wide, or one row tall and up to 20 m
+    wide. Some windows are lit, few of them, more in some blocks of the wall (a building) than in others, and dimly:
+    the glow is added to the light of the star, and a face full of bright windows is not what is wanted.
+    Columns of the structure every 8 m. The 8 m beyond are the shielding, which each ring uses as it is (stretched
+    if it is thicker, as a large ring's, never wrapped round): plating with a hazard band at the floor's edge and a few
+    red lamps. The shape shifts and mirrors each tile at random."""
     width, height = 2 * HULL_SIZE, HULL_SIZE
     row, rows, cell, bands = 64, 12, 128, width // 128
     halves = []
@@ -236,11 +253,13 @@ def make_levels(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
     for level in range(rows):
         pygame.draw.rect(surface, BEAM, (0, level * row + row - 3, width, 3))
     block_lit = rng.uniform(0.02, 0.30, bands // 2)  # how many of the bands of each block of two are lit
+    block_has = rng.uniform(0.15, 0.55, bands // 2)  # and how many have a window at all: about a third in all
     level_light = rng.uniform(0.45, 0.8, rows)
+    lit_gain, pane_lit = (2.0, 0.6) if big else (4.0, 0.9)  # the small and the middle rings have more of them lit
     occupied = np.zeros((rows, bands), bool)
 
-    def tone_for(level: int) -> tuple[int, ...]:
-        tone = WINDOW_WARM if rng.random() < 0.65 else WINDOW_COOL
+    def tone_for(level: int, green: bool = False) -> tuple[int, ...]:
+        tone = WINDOW_GREEN if green else WINDOW_WARM if rng.random() < 0.65 else WINDOW_COOL
         return tuple(int(channel * level_light[level] * rng.uniform(0.8, 1.0)) for channel in tone)
 
     def big_window(first_row: int, last_row: int, band: int, span: int) -> None:
@@ -254,39 +273,39 @@ def make_levels(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
         for pane in range(1, panes):
             pygame.draw.rect(surface, frame, (left + 7 + pane * 64 - 1, top + inset, 2, bottom - top - 2 * inset))
         if rng.random() < 0.45:  # the big ones are lit more often than the bands, or none would be
-            tone = tone_for(first_row)
+            tone = tone_for(first_row, green=True)  # the big windows are lit in green
             for pane in range(panes):
                 if rng.random() < 0.8:
                     pygame.draw.rect(glow, tone, (left + 9 + pane * 64, top + inset + 2, 60,
                                                   bottom - top - 2 * inset - 4))
         occupied[first_row:last_row + 1, band:band + span] = True
 
-    for pair in range(rows // 2):  # tall windows, over two rows (the pairs fit however many rows a ring has)
+    for pair in range(rows // 2 if big else 0):  # tall windows, over two rows (the pairs fit however many rows)
         for band in range(bands):
             span = int(rng.integers(1, 4))
             first_row = 2 * pair
-            if (rng.random() < 0.06 and band + span <= bands
+            if (rng.random() < 0.07 and band + span <= bands
                     and not occupied[first_row:first_row + 2, band:band + span].any()):
                 big_window(first_row, first_row + 1, band, span)
-    for level in range(rows):  # wide ones, over one row
+    for level in range(rows if big else 0):  # wide ones, over one row
         for band in range(bands):
             span = int(rng.integers(3, 6))
-            if rng.random() < 0.03 and band + span <= bands and not occupied[level, band:band + span].any():
+            if rng.random() < 0.04 and band + span <= bands and not occupied[level, band:band + span].any():
                 big_window(level, level, band, span)
     for level in range(rows):
         top = level * row
         for band in range(bands):
-            if occupied[level, band]:
+            if occupied[level, band] or rng.random() > block_has[band // 2]:
                 continue
             left = band * cell
             pygame.draw.rect(surface, frame, (left + 4, top + 18, 120, 28))
             pygame.draw.rect(surface, GLASS, (left + 7, top + 21, 114, 22))
             for pane in range(1, 4):
                 pygame.draw.rect(surface, frame, (left + 7 + pane * 28 - 1, top + 21, 2, 22))
-            if rng.random() < block_lit[band // 2]:
+            if rng.random() < min(1.0, lit_gain * block_lit[band // 2]):  # of the windows there are, not of all places
                 tone = tone_for(level)
                 for pane in range(4):
-                    if rng.random() < 0.6:
+                    if rng.random() < pane_lit:
                         pygame.draw.rect(glow, tone, (left + 9 + pane * 28, top + 22, 24, 20))
     shield_top = row * rows
     hazard_band(surface, shield_top + 16, shield_top + 48, 0, width)
@@ -312,6 +331,146 @@ def make_ceiling(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
     pygame.draw.rect(glow, (int(level * 0.7), int(level * 0.9), int(level * 1.3)), (9, 9, size - 18, size - 18))
     diffuse = np.clip(to_array(surface) * (0.95 + 0.1 * rng.random()), 0, 255)
     return diffuse, with_halo(to_array(glow), 0.05)
+
+
+def make_door() -> pygame.Surface:
+    """A circular pressure door on a transparent sheet, 512 x 512: a ring of hazard stripes, the dark plate with a
+    raised rim and eight bolts, a locking wheel in the middle, and two status lamps that glow (the door's light is the
+    star's alone, so it has no glow texture: the lamps are painted bright)."""
+    size = 512
+    centre = size // 2
+    sheet = pygame.Surface((size, size), pygame.SRCALPHA)
+    pygame.draw.circle(sheet, (30, 22, 24), (centre, centre), 254)
+    segments = 32
+    for index in range(segments):  # the hazard ring: alternate yellow and black arcs
+        first, last = math.tau * index / segments, math.tau * (index + 1) / segments
+        colour = HAZARD_YELLOW if index % 2 == 0 else HAZARD_BLACK
+        points = [(centre + radius * math.cos(angle), centre + radius * math.sin(angle))
+                  for radius, angle in ((250, first), (250, last), (212, last), (212, first))]
+        pygame.draw.polygon(sheet, colour, points)
+    pygame.draw.circle(sheet, (70, 46, 48), (centre, centre), 210)
+    pygame.draw.circle(sheet, (96, 64, 66), (centre, centre), 190, 10)
+    pygame.draw.circle(sheet, (52, 34, 36), (centre, centre), 160)
+    for index in range(8):  # the bolts
+        angle = math.tau * index / 8
+        bolt = (centre + int(176 * math.cos(angle)), centre + int(176 * math.sin(angle)))
+        pygame.draw.circle(sheet, (150, 154, 160), bolt, 9)
+    pygame.draw.circle(sheet, (120, 124, 130), (centre, centre), 78, 12)  # the wheel
+    for index in range(6):
+        angle = math.tau * index / 6 + 0.3
+        pygame.draw.line(sheet, (120, 124, 130), (centre, centre),
+                         (centre + int(78 * math.cos(angle)), centre + int(78 * math.sin(angle))), 10)
+    pygame.draw.circle(sheet, (150, 154, 160), (centre, centre), 20)
+    for side in (-1, 1):  # the lamps: a red one and a green one, by the rim
+        lamp = (255, 60, 40) if side < 0 else (80, 255, 120)
+        pygame.draw.circle(sheet, lamp, (centre + side * 120, centre - 120), 12)
+    return sheet
+
+
+def make_pylon(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """The pylon of the docking shaft, a texture of its own: 8 faces of 10 m side by side (one turn round the beam) and
+    80 m along it, at 19.2 pixels per metre, so that it does not come round often. Reddish plating in long plates with
+    riveted seams, darker conduits, black bands and black vents and a few small windows, some of them lit, dimly and
+    white. No hazard stripes and nothing grey: that is for the hull."""
+    face, height = 192, 1536
+    width = 8 * face
+    colour = np.empty((height, width, 3), np.float32)
+    colour[:] = STEEL
+    surface_rows = np.arange(height)[:, None]
+    surface_columns = np.arange(width)[None, :]
+    plate_height = 160
+    tone = rng.normal(1.0, 0.05, (height // plate_height + 1, 8)).astype(np.float32)
+    colour *= tone[surface_rows // plate_height, surface_columns // face][..., None]
+    seam = (surface_rows % plate_height < 3) | (surface_columns % face < 3)
+    colour[np.broadcast_to(seam, (height, width))] *= 0.55
+    surface = to_surface(colour)
+    glow = pygame.Surface((width, height))
+    glow.fill((0, 0, 0))
+    black, deep, rivet = (14, 12, 14), (46, 22, 24), (150, 110, 112)
+    for top in range(0, height, plate_height):  # rivets along the seams
+        for left in range(0, width, face):
+            for step in range(12, face - 8, 30):
+                pygame.draw.circle(surface, rivet, (left + step, top + 8), 2)
+    for band in range(0, height, 384):  # black bands, every 20 m, with a ridge of rivets
+        pygame.draw.rect(surface, black, (0, band + 40, width, 22))
+        for step in range(8, width, 24):
+            pygame.draw.circle(surface, (80, 46, 48), (step, band + 51), 3)
+    for index in range(8):  # a darker conduit along some faces
+        if rng.random() < 0.6:
+            left = index * face + int(rng.integers(40, face - 56))
+            pygame.draw.rect(surface, deep, (left, 0, 14, height))
+            pygame.draw.rect(surface, black, (left + 5, 0, 4, height))
+    for level in range(height // plate_height):  # black vents and small windows, now here, now there
+        top = level * plate_height
+        for index in range(8):
+            left = index * face
+            roll = rng.random()
+            if roll < 0.18:  # a vent: a black plate with slats
+                x, y = left + int(rng.integers(20, face - 100)), top + int(rng.integers(30, plate_height - 70))
+                pygame.draw.rect(surface, black, (x, y, 80, 40))
+                for slat in range(y + 6, y + 36, 8):
+                    pygame.draw.line(surface, (60, 32, 34), (x + 4, slat), (x + 76, slat), 2)
+            elif roll < 0.46:  # a group of two or three narrow windows, long in the direction of the pylon
+                count = int(rng.integers(2, 4))
+                x = left + int(rng.integers(16, face - 22 * count - 16))
+                y = top + int(rng.integers(16, plate_height - 84))
+                lit = rng.random() < 0.45
+                for window in range(count):
+                    pygame.draw.rect(surface, (30, 20, 22), (x + window * 22 - 2, y - 2, 16, 68))
+                    pygame.draw.rect(surface, black, (x + window * 22, y, 12, 64))
+                    if lit and rng.random() < 0.8:
+                        level_light = rng.uniform(0.5, 0.9)
+                        pygame.draw.rect(glow, tuple(int(c * level_light) for c in (190, 196, 206)),
+                                         (x + window * 22 + 2, y + 2, 8, 60))
+    diffuse = np.clip(weather(to_array(surface), rng), 0, 255)
+    return diffuse, with_halo(to_array(glow), 0.2)
+
+
+def make_pylon_end(rng: np.random.Generator) -> np.ndarray:
+    """The end of the pylon, 512 x 512 over the 24 m of its octagon: plain plating and nothing else but the flag of
+    Those-Who-Share, big (18 by 11 m) and in the middle."""
+    size = 512
+    colour = np.empty((size, size, 3), np.float32)
+    colour[:] = STEEL
+    surface = to_surface(colour)
+    width, height = 384, 240
+    left, top = (size - width) // 2, (size - height) // 2
+    pygame.draw.rect(surface, (200, 22, 26), (left, top, width, height))
+    emblem = pygame.transform.smoothscale(pygame.image.load(EMBLEM), (230, 216))
+    surface.blit(emblem, emblem.get_rect(center=(size // 2, size // 2)))
+    pygame.draw.rect(surface, HAZARD_YELLOW, (left, top, width, height), 8)
+    return np.clip(weather(to_array(surface), rng), 0, 255)
+
+
+def make_hub(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """The ends of the hubs (the cylinders the lifts meet at; their sides have the hull's texture): a tile of 48 m by
+    48 m at 32 pixels per metre, in a warmer, more bronze steel than the hull, in big plates (8 by 4 m) with heavy
+    seams and a few small lamps. No stripes: that is for the hull. The grey panels of the hubs' ends are not here but
+    in the marks sheet, which the shape lays where each fits whole."""
+    size = 1536
+    bronze = (128, 70, 50)
+    colour = np.empty((size, size, 3), np.float32)
+    colour[:] = bronze
+    rows = np.arange(size)[:, None]
+    columns = np.arange(size)[None, :]
+    plate_w, plate_h = 256, 128
+    tone = rng.normal(1.0, 0.05, (size // plate_h, size // plate_w)).astype(np.float32)
+    colour *= tone[rows // plate_h, columns // plate_w][..., None]
+    seam = (rows % plate_h < 4) | (columns % plate_w < 4)
+    colour[np.broadcast_to(seam, (size, size))] *= 0.5
+    surface = to_surface(colour)
+    glow = pygame.Surface((size, size))
+    glow.fill((0, 0, 0))
+    rivet, black = (160, 118, 100), (14, 12, 14)
+    for top in range(0, size, plate_h):
+        for left in range(0, size, plate_w):
+            for step in range(16, plate_w - 8, 40):
+                pygame.draw.circle(surface, rivet, (left + step, top + 10), 2)
+    for _ in range(40):  # small lamps along the seams
+        x, y = int(rng.integers(0, size // 32)) * 32 + 16, int(rng.integers(0, size // 128)) * 128 + 4
+        pygame.draw.circle(glow, (255, 170, 70), (x, y), 3)
+    diffuse = np.clip(weather(to_array(surface), rng), 0, 255)
+    return diffuse, with_halo(to_array(glow), 0.3)
 
 
 def gun_ports(surface: pygame.Surface, glow: pygame.Surface) -> None:
@@ -398,6 +557,23 @@ def make_marks() -> pygame.Surface:
     for x in range(width):
         for y in range(height):
             sheet.set_at((left + x, top + y), HAZARD_YELLOW if ((x + y) // 16) % 2 == 0 else HAZARD_BLACK)
+
+    for kind, (left, top, width, height) in HUB_PANELS.items():  # grey panels for the ends of the hubs, no labels
+        pygame.draw.rect(sheet, (40, 24, 24), (left, top, width, height))
+        pygame.draw.rect(sheet, (98, 100, 106), (left + 6, top + 6, width - 12, height - 12))
+        pygame.draw.rect(sheet, (70, 72, 78), (left + 6, top + 6, width - 12, height - 12), 4)
+        for step in range(left + 22, left + width - 12, 48):
+            pygame.draw.circle(sheet, (150, 152, 158), (step, top + 16), 3)
+            pygame.draw.circle(sheet, (150, 152, 158), (step, top + height - 16), 3)
+        pygame.draw.line(sheet, (74, 76, 82), (left + width // 2, top + 10), (left + width // 2, top + height - 10), 3)
+        if kind == 'hatch':  # an access hatch with its handle
+            pygame.draw.rect(sheet, (60, 62, 68), (left + 40, top + 32, 100, 96))
+            pygame.draw.rect(sheet, (130, 132, 138), (left + 40, top + 32, 100, 96), 3)
+            pygame.draw.rect(sheet, (200, 202, 206), (left + 118, top + 66, 8, 24))
+        else:  # a black vent
+            pygame.draw.rect(sheet, (14, 12, 14), (left + 232, top + 30, 120, 100))
+            for slat in range(top + 40, top + 126, 12):
+                pygame.draw.line(sheet, (60, 62, 68), (left + 238, slat), (left + 346, slat), 3)
 
     left, top, width, height = CHEVRON
     points = [(left + width // 2, top + 8), (left + width - 8, top + height * 0.55),
@@ -598,7 +774,18 @@ def save_rings() -> None:
     ceiling, ceiling_glow = make_ceiling(rng)
     save_array(ceiling, 'portal_base_ceiling.png')
     save_array(ceiling_glow, 'portal_base_ceiling_glow.png')
+    pylon, pylon_glow = make_pylon(rng)
+    save_array_of_size(pylon, 'portal_base_pylon.png')
+    save_array_of_size(pylon_glow, 'portal_base_pylon_glow.png')
+    save_array(make_pylon_end(rng), 'portal_base_pylon_end.png')
+    hub, hub_glow = make_hub(rng)
+    save_array(hub, 'portal_base_hub.png')
+    save_array(hub_glow, 'portal_base_hub_glow.png')
+    levels_large, levels_large_glow = make_levels(rng, big=True)
+    save_array_of_size(levels_large, 'portal_base_levels_large.png')
+    save_array_of_size(levels_large_glow, 'portal_base_levels_large_glow.png')
     pygame.image.save(make_marks(), os.path.join(TEXTURES, 'portal_base_marks.png'))
+    pygame.image.save(make_door(), os.path.join(TEXTURES, 'portal_base_door.png'))
     print('Ring textures written to', os.path.normpath(TEXTURES))
 
 

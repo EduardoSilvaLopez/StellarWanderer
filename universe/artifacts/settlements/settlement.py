@@ -67,6 +67,10 @@ class Settlement(Updatable):
     offices: Tuple[Role, ...] = (COORDINATOR,)
     # The size from which a kind's effects are not made yet: a visit then shows a message (see prepare).
     TBD_FROM_SIZE: int
+    # The size from which people live here with their families (see staffing.py); None: never, the staff only.
+    FAMILIES_FROM_SIZE: Optional[int] = None
+    # The size from which it has a university: before it, its children who would study leave at 16 (residents.py).
+    UNIVERSITY_FROM_SIZE: Optional[int] = None
     # The kind of settlement: what the missions' terms are looked up by (see settlement_kind.py).
     kind: SettlementKind
     name: str  # each kind sets its own name
@@ -193,8 +197,8 @@ class Settlement(Updatable):
         raise NotImplementedError
 
     def place_details(self) -> list[str]:
-        """The lines that name the settlement's place, under its name on the screen: what it is on, its star, its entity.
-        Never its own name again: the screen shows it already."""
+        """The lines that name the settlement's place, under its name on the screen: what it is on, its star, its
+        entity. Never its own name again: the screen shows it already."""
         raise NotImplementedError
 
     # region Staff
@@ -212,8 +216,21 @@ class Settlement(Updatable):
 
     def chat_rings(self) -> Tuple[Tuple[str, float], ...]:
         """The rings the Chat asks the pilot to choose from before listing anyone (none for most settlements), as
-        (letter, outer radius in m), and whose staff it then lists (see Person.workplace_address)."""
+        (letter, outer radius in m), and whose people it then lists (see ring_of)."""
         return ()
+
+    def chat_plan_seed(self) -> Optional[int]:
+        """The seed of the plans drawn inside the rings of the chat's map, or None to draw the rings as they are."""
+        return None
+
+    def ring_of(self, person: Person) -> Optional[str]:
+        """The ring a person works in, among those of chat_rings (None for none)."""
+        return person.workplace_address
+
+    def residents_on_duty(self, now: datetime) -> List[Person]:
+        """The people who live here without working and are listed in its chat now, as on duty, besides the staff: none
+        where only the staff live (see FAMILIES_FROM_SIZE)."""
+        return []
 
     def office_lists_people(self, role: Role) -> bool:
         """Whether the office of `role` lists the people to chat with (see people_in_office) instead of one holder on
@@ -280,9 +297,10 @@ class Settlement(Updatable):
         return self.coordinator
 
     def person_with_seed(self, seed: int) -> Optional[Person]:
-        """The person of this settlement with that seed, one who left included, or None if the seed is not one of
-        theirs."""
-        return next((person for person in self.everyone if person.seed == seed), None)
+        """The person of this settlement with that seed, hired here or a resident, one who left included, or None if
+        the seed is not one of theirs."""
+        self.generate_staff()
+        return self.staffing.person_with_seed(seed, gem.current_environment.date_time)
 
     def imprison(self, person: Person) -> Settlement:
         """The pilot had `person` arrested: they leave the staff now, for good, and somebody is hired in their role."""
@@ -319,10 +337,10 @@ class Settlement(Updatable):
         return [(shift, start) for shift, start in shifts if now - start < timedelta(hours=SHIFT_HOURS)]
 
     def _substitute_covers(self, role: Role, shift: int, shift_start: datetime, team: int = 0) -> bool:
-        """Whether the substitute of `team` of `role` is on duty in the `shift` that starts at `shift_start`. It is a draw
-        from the settlement's seed and that start, so a shift always has the same answer, whatever the visits. The
-        substitute is one: when a shift that started earlier and is still on is covered, the member of this one is not on
-        leave, so a team never has two members on leave at once."""
+        """Whether the substitute of `team` of `role` is on duty in the `shift` that starts at `shift_start`. It is a
+        draw from the settlement's seed and that start, so a shift always has the same answer, whatever the visits. The
+        substitute is one: when a shift that started earlier and is still on is covered, the member of this one is not
+        on leave, so a team never has two members on leave at once."""
         if role.vacation <= 0:
             return False
         keys = (role.seed_kind, shift_start.isoformat()) + ((team,) if team else ())

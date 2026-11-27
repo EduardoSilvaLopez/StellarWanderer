@@ -1,17 +1,25 @@
-"""The map of the rings of a portal base, shown in place of the Chat until the pilot chooses one (see settlement_screen.py):
-the rings seen from the star, drawn to scale like a CAD plan. The small ring A has its hangar in front. A middle ring has
-its chamber, its hub and spokes, and its rim; the first middle ring also has its thrusters. A click on a drawing, or
-Enter with the keyboard on it, chooses that ring, and a right-click elsewhere in the Chat brings the map back.
+"""The map of the rings of a portal base, shown in place of the Chat until the pilot chooses one (see settlement_screen.py).
 
-The sizes are the rings' own, from universe/artifacts/settlements/portal_base_solid.py; the arrangement of the three is
-only schematic."""
+Up to the third size the rings are drawn to scale, like a CAD plan, from universe/artifacts/settlements/portal_base_solid.py:
+the small ring A with its hangar in front, then the middle rings B and C with their chambers, hubs, spokes and rims, the
+first of them with its thrusters between its lifts. From the grand size (plan_seed given) the rings
+are the two middle ones and the large one, drawn as building plans with no dimensions: the ring as a band, wider than it
+is (`PLAN_BAND`) so that what is in it can be seen, its hub and its real lifts, and in the band the buildings, drawn
+from the seed of the base: a row standing on the floor (blocks, towers, domes, twin blocks, tanks) and a row of smaller
+ones hanging from the ceiling, clear of the lifts. Every ring has its letter, and its sections between the lifts their
+names (A1, A2...), where the numbers are on its ceiling. A click on a drawing, or Enter with the keyboard on it,
+chooses that ring, and a right-click elsewhere in the Chat brings the map back.
+
+The arrangement of the rings is only schematic."""
 
 from __future__ import annotations
 import math
+import random
 from typing import Optional, Tuple
 import pygame
 
 from universe.artifacts.settlements import portal_base_solid as solid
+from universe.structure import seeds
 from .dialog_fonts import body_font, title_font
 from .message_dialog import ACCENT, ACCENT_DIM, TEXT_COLOR
 from .mission_board_dialog import ROW_FILL
@@ -25,10 +33,19 @@ HEADING_BAND = 48  # px, above the drawings
 SCALE_BAR_BAND = 40  # px, below the drawings: the scale bar
 GAP = 120.0  # m between the drawings
 SMALL_SPOKES = 4
-MIDDLE_CENTRE_ANGLE = 45.0  # degrees: the first thruster, the others every 90 degrees
-LEADER_ANGLE = -35.0  # degrees: where the dimension of each radius is drawn
 DASH = 8  # px
 GAP_PX = 5  # px, between the dashes of the centre lines
+SECTION_SIZE = 13  # the names of the sections
+SECTION_OFFSET = 12  # px, from the ceiling toward the axis
+PLAN_BAND = 0.25  # of the outer radius: the width of the ring's band in a plan (a ring is 0.1 of it: too thin to read)
+PLAN_INSET = 0.04  # of the band: between a building and the floor or the ceiling it stands on or hangs from
+FLOOR_HEIGHT = (0.25, 0.6)  # of the band: how tall the buildings on the floor are
+CEILING_HEIGHT = (0.12, 0.28)  # and those hanging from the ceiling, which leave a street between the rows
+FLOOR_WIDTH = (0.3, 0.8)  # of the band: how wide a building is along the ring
+CEILING_WIDTH = (0.2, 0.45)
+FLOOR_GAP = (0.08, 0.5)  # of the band: the space between two buildings
+CEILING_GAP = (0.3, 1.2)
+DOME_SEGMENTS = 10
 
 Point = Tuple[float, float]  # metres in the plan, y down
 
@@ -50,19 +67,20 @@ class _Plan:
         return max(1, round(metres * self.scale))
 
 
-def _centre(letter: str, radius: float) -> Point:
-    """Where the ring `letter` is in the plan: the small one above the middle rings, B on the left, C on the right."""
+def _centre(letter: str, radius: float, grand: bool) -> Point:
+    """Where the ring `letter` is in the plan. Before the grand size the small ring is above the middle rings, B on the
+    left and C on the right. From the grand size the two middle rings A and B are side by side, A on the left, and the
+    large ring C is below them."""
     middle = solid.MEDIUM_RING_RADIUS
+    if grand:
+        if letter == 'C':
+            return 0.0, middle + GAP + solid.LARGE_RING_RADIUS
+        return (-(middle + GAP / 2.0), 0.0) if letter == 'A' else (middle + GAP / 2.0, 0.0)
     if letter == 'B':
         return -(middle + GAP / 2.0), 0.0
     if letter == 'C':
         return middle + GAP / 2.0, 0.0
     return 0.0, -(middle + GAP + radius)
-
-
-def _radius(letter: str, radius: float) -> float:
-    """The outer radius of the ring `letter`, whose small ring's radius is `radius`."""
-    return radius if letter == 'A' else solid.MEDIUM_RING_RADIUS
 
 
 def _dashed(surface: pygame.Surface, colour: Tuple[int, int, int], start: Tuple[int, int],
@@ -75,9 +93,8 @@ def _dashed(surface: pygame.Surface, colour: Tuple[int, int, int], start: Tuple[
     uy = (end[1] - start[1]) / length
     step = DASH + GAP_PX
     for along in range(0, int(length), step):
-        a = along
         b = min(along + DASH, length)
-        pygame.draw.line(surface, colour, (start[0] + ux * a, start[1] + uy * a),
+        pygame.draw.line(surface, colour, (start[0] + ux * along, start[1] + uy * along),
                          (start[0] + ux * b, start[1] + uy * b), 1)
 
 
@@ -88,12 +105,18 @@ def _octagon(width: float, height: float, chamfer: float) -> list[Point]:
 
 
 class RingMap:
-    """The rings `rings` (letter and outer radius of the small one, see _radius) as drawings in the rectangle of `draw`."""
+    """The rings `rings` (letter and outer radius, m) as drawings in the rectangle of `draw`. `plan_seed` is given
+    from the grand size on: the rings are then drawn as plans, from this seed."""
 
-    def __init__(self, rings: Tuple[Tuple[str, float], ...]) -> None:
+    def __init__(self, rings: Tuple[Tuple[str, float], ...], plan_seed: Optional[int] = None) -> None:
         self.rings: Tuple[Tuple[str, float], ...] = rings
         self.letters: Tuple[str, ...] = tuple(letter for letter, _ in rings)
+        self._plan_seed: Optional[int] = plan_seed
         self._hits: list[Tuple[str, pygame.Rect]] = []  # where each drawing was last drawn, for the clicks
+
+    @property
+    def grand(self) -> bool:
+        return self._plan_seed is not None
 
     def choose_at(self, position: Tuple[int, int]) -> Optional[str]:
         """The ring whose drawing is at `position`, as last drawn, or None."""
@@ -109,10 +132,12 @@ class RingMap:
         low, high = self._extent()
         plan = _Plan(plan_area, low, high)
         self._hits = []
-        for letter, radius in self.rings:
-            centre = _centre(letter, radius)
-            outer = _radius(letter, radius)
-            self._draw_wheel(surface, plan, letter, radius, centre)
+        for letter, outer in self.rings:
+            centre = _centre(letter, outer, self.grand)
+            if self._plan_seed is None:
+                self._draw_wheel(surface, plan, letter, outer, centre)
+            else:
+                self._draw_plan(surface, plan, letter, outer, centre)
             pixel = plan.point(*centre)
             half = plan.length(outer)
             self._hits.append((letter, pygame.Rect(pixel[0] - half, pixel[1] - half, 2 * half, 2 * half)))
@@ -123,22 +148,121 @@ class RingMap:
     def _extent(self) -> Tuple[Point, Point]:
         """The box (m) round all the rings, with a margin for their labels."""
         boxes = []
-        for letter, radius in self.rings:
-            cx, cy = _centre(letter, radius)
-            outer = _radius(letter, radius)
+        for letter, outer in self.rings:
+            cx, cy = _centre(letter, outer, self.grand)
             boxes.append((cx - outer, cy - outer, cx + outer, cy + outer))
         margin = 60.0
         low = (min(box[0] for box in boxes) - margin, min(box[1] for box in boxes) - margin)
         high = (max(box[2] for box in boxes) + margin, max(box[3] for box in boxes) + margin)
         return low, high
 
-    def _draw_wheel(self, surface: pygame.Surface, plan: _Plan, letter: str, radius: float, centre: Point) -> None:
-        """One ring: its centre lines, its rim (outer and floor), its spokes and hub, its chamber or hangar, and its
-        thrusters, each at its own size, with the dimension of its radius."""
+    def _draw_plan(self, surface: pygame.Surface, plan: _Plan, letter: str, outer: float, centre: Point) -> None:
+        """A ring as a building plan (see the module): its band, hub and lifts, its letter and sections, and its
+        buildings, drawn from the seed of the base and the letter of the ring, so the same plan every time."""
         cx, cy = centre
-        outer = _radius(letter, radius)
+        large = outer == solid.LARGE_RING_RADIUS
+        hub = solid.LARGE_HUB_RADIUS if large else solid.MEDIUM_HUB_RADIUS
+        lifts = solid.LARGE_SPOKES if large else solid.MEDIUM_SPOKES
+        lift = solid.LARGE_SPOKE_SIZE if large else solid.MEDIUM_SPOKE_SIZE
+        band = outer * PLAN_BAND
+        inner = outer - band
+
+        def to_px(x: float, y: float) -> Tuple[int, int]:
+            return plan.point(cx + x, cy + y)
+
+        def polygon(points: list[Point]) -> None:
+            pygame.draw.polygon(surface, ACCENT, [to_px(x, y) for x, y in points], 1)
+
+        def frame(angle: float) -> Tuple[float, float, float, float]:
+            """The outward and the along-the-ring unit vectors at `angle`."""
+            return math.cos(angle), math.sin(angle), -math.sin(angle), math.cos(angle)
+
+        for r_m in (outer, inner, hub):
+            pygame.draw.circle(surface, ACCENT, to_px(0, 0), plan.length(r_m), 1)
+        half = lift / 2.0
+        lift_angles = [math.tau * k / lifts for k in range(lifts)]
+        for angle in lift_angles:  # each lift, from the hub to the ceiling
+            ux, uy, px, py = frame(angle)
+            polygon([(ux * hub + px * half, uy * hub + py * half), (ux * inner + px * half, uy * inner + py * half),
+                     (ux * inner - px * half, uy * inner - py * half), (ux * hub - px * half, uy * hub - py * half)])
+        rng = random.Random(seeds.derive(self._plan_seed or 0, 'ring map', letter))
+        inset = band * PLAN_INSET
+
+        # The floor row: each building from the floor (the outer circle) toward the axis.
+        floor = outer - inset
+        along = rng.uniform(0.0, band)
+        while True:
+            width = band * rng.uniform(*FLOOR_WIDTH)
+            if along + width > math.tau * floor - band * FLOOR_GAP[0]:
+                break
+            ux, uy, px, py = frame((along + width / 2.0) / floor)
+            height = band * rng.uniform(*FLOOR_HEIGHT)
+            kind = rng.choice(('block', 'block', 'tower', 'dome', 'twin', 'tank'))
+
+            def at(out: float, side: float) -> Point:
+                return ux * out + px * side, uy * out + py * side
+
+            w = width / 2.0
+            if kind == 'tank':
+                radius = min(w, height / 2.0)
+                pygame.draw.circle(surface, ACCENT, to_px(*at(floor - radius, 0.0)), plan.length(radius), 1)
+            elif kind == 'dome':  # its round top toward the axis
+                top = floor - max(height - w, height * 0.3)
+                arc = [at(top - w * math.sin(math.pi * k / DOME_SEGMENTS), w * math.cos(math.pi * k / DOME_SEGMENTS))
+                       for k in range(DOME_SEGMENTS + 1)]
+                polygon([at(floor, w)] + arc + [at(floor, -w)])
+            elif kind == 'twin':  # two blocks side by side, of different heights
+                second = height * rng.uniform(0.45, 0.8)
+                polygon([at(floor, -w), at(floor - height, -w), at(floor - height, 0.0), at(floor, 0.0)])
+                polygon([at(floor, 0.0), at(floor - second, 0.0), at(floor - second, w), at(floor, w)])
+            else:
+                if kind == 'tower':
+                    w *= 0.5
+                    height = band * FLOOR_HEIGHT[1]
+                polygon([at(floor, -w), at(floor - height, -w), at(floor - height, w), at(floor, w)])
+            along += width + band * rng.uniform(*FLOOR_GAP)
+
+        # The ceiling row: smaller buildings hanging from the ceiling (the inner circle), clear of the lifts.
+        ceiling = inner + inset
+        along = rng.uniform(0.0, band)
+        while True:
+            width = band * rng.uniform(*CEILING_WIDTH)
+            if along + width > math.tau * ceiling:
+                break
+            angle = (along + width / 2.0) / ceiling
+            clear = (width / 2.0 + lift + band * 0.1) / ceiling
+            if all(abs((angle - lift_angle + math.pi) % math.tau - math.pi) > clear for lift_angle in lift_angles):
+                ux, uy, px, py = frame(angle)
+                height = band * rng.uniform(*CEILING_HEIGHT)
+                w = width / 2.0
+                polygon([(ux * ceiling + px * side, uy * ceiling + py * side) for side in (-w, w)]
+                        + [(ux * (ceiling + height) + px * side, uy * (ceiling + height) + py * side)
+                           for side in (w, -w)])
+            along += width + band * rng.uniform(*CEILING_GAP)
+        self._draw_letter(surface, plan, letter, outer, centre)
+        self._draw_sections(surface, plan, letter, lifts, inner, centre)
+
+    @staticmethod
+    def _draw_sections(surface: pygame.Surface, plan: _Plan, letter: str, count: int, inner: float,
+                       centre: Point) -> None:
+        """The names of the ring's sections (A1, A2...), each between two lifts, where its number is on the ceiling,
+        just inside it."""
+        font = body_font(SECTION_SIZE)
+        middle = plan.point(*centre)
+        radius = plan.length(inner) - SECTION_OFFSET
+        for number in range(1, count + 1):
+            angle = (number - 0.5) * math.tau / count
+            label = font.render(f"{letter}{number}", True, TEXT_COLOR)
+            surface.blit(label, label.get_rect(center=(middle[0] + radius * math.cos(angle),
+                                                       middle[1] + radius * math.sin(angle))))
+
+    @staticmethod
+    def _wheel(surface: pygame.Surface, plan: _Plan, letter: str, outer: float, centre: Point) -> None:
+        """A wheel: its rim, its spokes from the hub, and the hub; the middle rings have their chamber, the first one its
+        thrusters."""
+        cx, cy = centre
         small = letter == 'A'
-        scale = radius / solid.REFERENCE_RADIUS  # the small ring's dimensions grow with its radius
+        scale = outer / solid.REFERENCE_RADIUS  # the small ring's dimensions grow with its radius
         thickness = solid.RING_THICKNESS * scale if small else solid.MEDIUM_RING_THICKNESS
         hub = solid.HUB_RADIUS * scale if small else solid.MEDIUM_HUB_RADIUS
         spoke = solid.SPOKE_SIZE * scale if small else solid.MEDIUM_SPOKE_SIZE
@@ -178,26 +302,26 @@ class RingMap:
             pygame.draw.polygon(surface, ACCENT, [to_px(x, y) for x, y in chamber], 1)
             if letter == 'B':
                 orbit = solid.MEDIUM_RING_RADIUS - solid.MEDIUM_RING_THICKNESS / 2.0
-                for k in range(4):
-                    angle = math.radians(MIDDLE_CENTRE_ANGLE + 90 * k)
+                for k in range(solid.MEDIUM_SPOKES):  # between the lifts, as in the ring
+                    angle = (k + 0.5) * math.tau / solid.MEDIUM_SPOKES
                     tx, ty = orbit * math.cos(angle), orbit * math.sin(angle)
                     pygame.draw.circle(surface, ACCENT, to_px(tx, ty), plan.length(solid.MEDIUM_THRUSTER_RADIUS), 1)
-        self._draw_radius(surface, plan, letter, outer, centre)
 
-    def _draw_radius(self, surface: pygame.Surface, plan: _Plan, letter: str, outer: float, centre: Point) -> None:
-        """The dimension of the outer radius: a leader from the centre to the rim, with its value and the ring's letter
-        beside it."""
-        cx, cy = centre
-        angle = math.radians(LEADER_ANGLE)
-        end = (cx + outer * math.cos(angle), cy + outer * math.sin(angle))
-        start_px, end_px = plan.point(cx, cy), plan.point(*end)
-        pygame.draw.line(surface, TEXT_COLOR, start_px, end_px, 1)
-        font = body_font(LABEL_SIZE)
-        value = font.render(f"R {outer:.0f} m", True, TEXT_COLOR)
-        surface.blit(value, value.get_rect(midleft=(end_px[0] + 6, end_px[1])))
+    def _draw_wheel(self, surface: pygame.Surface, plan: _Plan, letter: str, outer: float, centre: Point) -> None:
+        """One ring to scale: its wheel (see _wheel), its letter and its sections."""
+        self._wheel(surface, plan, letter, outer, centre)
+        self._draw_letter(surface, plan, letter, outer, centre)
+        small = letter == 'A'
+        thickness = solid.RING_THICKNESS * outer / solid.REFERENCE_RADIUS if small else solid.MEDIUM_RING_THICKNESS
+        self._draw_sections(surface, plan, letter, SMALL_SPOKES if small else solid.MEDIUM_SPOKES, outer - thickness,
+                            centre)
+
+    @staticmethod
+    def _draw_letter(surface: pygame.Surface, plan: _Plan, letter: str, outer: float, centre: Point) -> None:
+        """The ring's letter, its name, above its drawing on the left."""
         letter_surface = title_font(LETTER_SIZE).render(letter, True, ACCENT)
-        surface.blit(letter_surface, letter_surface.get_rect(bottomright=(plan.point(cx, cy - outer)[0] - 10,
-                                                                          plan.point(cx, cy - outer)[1])))
+        top = plan.point(centre[0], centre[1] - outer)
+        surface.blit(letter_surface, letter_surface.get_rect(bottomright=(top[0] - 10, top[1])))
 
     def _draw_scale_bar(self, surface: pygame.Surface, plan: _Plan, area: pygame.Rect) -> None:
         """A bar of 100 m at the bottom left, at the scale of the drawings."""

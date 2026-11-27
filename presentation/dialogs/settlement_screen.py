@@ -618,7 +618,9 @@ class SettlementScreenDialog(Dialog):
         people = chat_staff(self.settlement)
         if self._ring_map is None:
             return people
-        return [person for person in people if person.workplace_address == self._ring] if self._ring is not None else []
+        if self._ring is None:
+            return []
+        return [person for person in people if self.settlement.ring_of(person) == self._ring]
 
     def _choose_ring(self, ring: str) -> None:
         """Chooses a ring on the map: the map goes, and the Chat lists the people working in that ring."""
@@ -1183,7 +1185,8 @@ class SettlementScreenDialog(Dialog):
         self._chat = StaffList(self.settlement, self._chat_people) if BUTTON_LABELS[self.selected] == 'Chat' else None
         rings = self.settlement.chat_rings()
         self._ring = None
-        self._ring_map = RingMap(rings) if rings and BUTTON_LABELS[self.selected] == 'Chat' else None
+        self._ring_map = RingMap(rings, self.settlement.chat_plan_seed()) \
+            if rings and BUTTON_LABELS[self.selected] == 'Chat' else None
         self._chat_tags = ChatTags(self._start_tag, self._delete_tag, self._toggle_pin)
         self._chat_view = ChatView(self._choose_reply, self._start_tag)
         self._chat_log = None

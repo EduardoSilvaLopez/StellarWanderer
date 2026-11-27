@@ -4,7 +4,8 @@ pilot finishes.
 
 A contact is saved by its seed and date of birth alone: the person is made again from them, in the game's first date
 (the one of a new game), so that nothing generated about them changes as the game goes on. What the pilot decided is
-kept next to it: the connection, whether they took the pilot's surname, and their sympathy.
+kept next to it: the connection, whether they have the pilot's surname (by the households' rules of inheritance), and
+their sympathy.
 
 The connections limit who can have them (`is_allowed`): the age against the pilot's, and for an ex the sexuality and the
 attraction. A connection chosen before the person is drawn steers the draw (`draw_contact`), so that the person fits.
@@ -17,6 +18,7 @@ from enum import Enum
 import random
 from typing import TYPE_CHECKING, Optional, Sequence
 
+from universe.society.people.household import SURNAME_OF_MAIN, SURNAME_OF_OTHER, compatible
 from universe.society.people.person import Person, SECONDS_PER_YEAR, UNIVERSITY_FROM, lifespan_of, physiognomy
 from universe.society.people.role import STUDENT_AGE_MAX
 from universe.society.politics import political_entity
@@ -28,7 +30,6 @@ if TYPE_CHECKING:
 AGE_GAP = 15  # years: a progenitor, a tutor or a child is at least this far in age from the pilot
 FELLOW_SPREAD = 2  # years: a fellow is as old as the pilot, give or take this
 MAX_AGE = 120  # the age no draw goes over, whatever the lifespan
-SURNAME_SHARE = 0.6  # of the progenitors: they have the pilot's surname
 MAX_TRIES = 600  # people drawn to find one that fits a connection, before giving up
 LOW_BELOW = 100 / 3  # a value (0 to 100) is low below this, medium up to HIGH_ABOVE, high above it
 HIGH_ABOVE = 200 / 3
@@ -84,7 +85,7 @@ class Contact:
         self.connection: Optional[Connection] = connection
         self.surname: Optional[str] = surname  # the pilot's, when the contact took it
         self.sympathy: float = sympathy
-        self.surname_roll: float = random.random()  # decides, once, whether a progenitor takes the pilot's surname
+        self.surname_roll: float = random.random()  # decides, once, whether a child has the pilot's surname
         self._person: Optional[Person] = None
 
     @property
@@ -97,12 +98,25 @@ class Contact:
             self._person.sympathy100 = self.sympathy
         return self._person
 
-    def choose(self, connection: Optional[Connection], pilot_surname: str) -> None:
-        """The pilot chooses how this contact is connected to them. A progenitor takes the pilot's surname for most of
-        the people (SURNAME_SHARE), by the roll made with the draft, so that choosing again does not roll again."""
+    def choose(self, connection: Optional[Connection], pilot_surname: str, pilot_roll: float,
+               added: Sequence[Contact]) -> None:
+        """The pilot chooses how this contact is connected to them, and so whether they have the pilot's surname, as a
+        household passes it on (household.heritage). The pilot's came from their Main Progenitor or from one other
+        progenitor, never two, by `pilot_roll` (drawn once for the pilot); a child has it as the pilot is their Main
+        Progenitor or the other one, by the roll made with the draft, so that choosing again does not roll again."""
         self.connection = connection
-        takes: bool = connection in (Connection.MAIN_PROGENITOR, Connection.PROGENITOR) \
-            and self.surname_roll < SURNAME_SHARE
+        match connection:
+            case Connection.MAIN_PROGENITOR:
+                takes: bool = pilot_roll < SURNAME_OF_MAIN
+            case Connection.PROGENITOR:
+                takes = SURNAME_OF_MAIN <= pilot_roll < SURNAME_OF_MAIN + SURNAME_OF_OTHER and not any(
+                    contact.connection is Connection.PROGENITOR and contact.surname is not None for contact in added)
+            case Connection.MAIN_CHILD:
+                takes = self.surname_roll < SURNAME_OF_MAIN
+            case Connection.CHILD:
+                takes = self.surname_roll < SURNAME_OF_OTHER
+            case _:
+                takes = False
         self.surname = pilot_surname if takes else None
         self._person = None  # made again, with the surname
 
@@ -156,8 +170,7 @@ def is_allowed(connection: Connection, person: Person, identity: PilotIdentity, 
         case Connection.EX:
             return min(person.age, identity.age_at(EPOCH)) >= STUDENT_AGE_MAX \
                 and min(person.sexuality, identity.sexuality) >= LOW_BELOW \
-                and physiognomy(identity.attracted_to) == physiognomy(person.physiology) \
-                and physiognomy(person.attracted_to) == physiognomy(identity.physiology)
+                and compatible(identity, person)
         case Connection.MAIN_CHILD | Connection.CHILD:
             return gap <= -AGE_GAP
         case _:  # a friend, an enemy

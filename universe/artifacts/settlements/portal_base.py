@@ -6,8 +6,10 @@ the star is: targetable, with a fixed zone round it, never bound to.
 Its form is a ring that spins for 0.1 g, with a hangar on the axis that does not spin; the mouth of the hangar faces the
 star. The radius of the small ring is drawn from the seed in steps of 5 m (the engineers' configurations). From the
 medium size on (`MEDIUM_FROM_SIZE`) a second, larger ring of fixed dimensions stands behind the small one and carries
-the thrusters, and from the third size on (`THIRD_RING_FROM_SIZE`) a third one, equal to it, behind that: the base
-grows with the date, so what it is (its radius, its solid) is read when needed. Only what
+the thrusters, and from the third size on (`THIRD_RING_FROM_SIZE`) a third one, equal to it, behind that. From the
+fourth (`GRAND_FROM_SIZE`) the small ring and the hangar are gone, a docking shaft with openings and a pylon stands
+behind the two middle rings, and a large ring with the engines behind that; the docking is then in the openings of
+the shaft. The base grows with the date, so what it is (its radius, its solid) is read when needed. Only what
 flying to it needs is here for now: where it is, how big, its name and its entry in the knowledge base."""
 
 from __future__ import annotations
@@ -21,10 +23,11 @@ from universe.structure import seeds
 from universe.bodies.body import Body
 from universe.society.people.role import (
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_KOMISAR, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR,
-    KOMISAR, RINGMASTER, Role, SECURITY, STEVEDORE,
+    KOMISAR, MAJOR, RINGMASTER, Role, SECURITY, SHIFT_HOURS, STEVEDORE, STUDENT_AGE_MAX, TEACHER,
 )
 from universe.artifacts.settlements.portal_base_solid import (
-    FLOOR_RADIUS_FRACTION, MEDIUM_RING_RADIUS, PortalBaseSolid, medium_extent,
+    DOCK_SHAFT_DEPTH, DOCK_SHAFT_WIDTH, FLOOR_RADIUS_FRACTION, GrandPortalBaseSolid, LARGE_RING_RADIUS,
+    MEDIUM_RING_RADIUS, PortalBaseSolid, dock_cavity_contains, dock_shaft_start, grand_extent, medium_extent,
 )
 from universe.artifacts.settlements.settlement import Settlement, SettlementFocus
 from universe.artifacts.settlements.settlement_kind import SettlementKind
@@ -37,6 +40,10 @@ if TYPE_CHECKING:
 
 
 WORKPLACE_ADDRESSES = ('A', 'B', 'C')  # the address of the staff, by the size of the base they were hired for
+GRAND_RINGS = ('A', 'B', 'C')  # the rings of a base from its grand size on: the two middle ones, then the large one
+# From the grand size on, where each person works: the letter of their old ring is now that of another ring, except the
+# people of the small ring, who moved to the large one. The people hired since work in the large ring.
+GRAND_MOVES: dict[Optional[str], str] = {'A': 'C', 'B': 'A', 'C': 'B', None: 'C'}
 
 
 class PortalBase(Body, Settlement):
@@ -64,9 +71,12 @@ class PortalBase(Body, Settlement):
         2: {STEVEDORE: 1, JANITOR: 1, SECURITY: 1, KOMISAR: 1, BUILDER: 3, ENGINEER: 1},
         3: {BUILDER: 2, BUREAUCRAT: 1, COM_OFFICER: 1, DOCKMASTER: 1, FARMER: 1, JANITOR: 1, SECURITY: 1,
             STEVEDORE: 2, CHIEF_CAPTAIN: 1},
+        4: {BUILDER: 3, BUREAUCRAT: 1, KOMISAR: 1, SECURITY: 1, GUNNER: 1, JANITOR: 2, FARMER: 4, TEACHER: 2},
     }
     # The offices a size adds, as the outposts' (see Outpost.SIZE_OFFICES): the Captain's, from size 3.
     SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_CAPTAIN}
+    # The roles a size takes the place of: from size 4 the Major is the base's chief, where the Ringmaster was.
+    SIZE_REPLACES: Dict[int, Dict[Role, Role]] = {4: {RINGMASTER: MAJOR}}
     # The offices that list the people working in them (see Settlement.people_in_office) instead of one holder: the
     # name of each, the roles listed besides its chief, and the size it starts at.
     LISTING_OFFICES: Dict[Role, Tuple[str, Tuple[Role, ...], int]] = {
@@ -77,8 +87,17 @@ class PortalBase(Body, Settlement):
     def has_settlements(self) -> bool:
         return True
 
+    def _role_at_size(self, role: Role, size: int) -> Role:
+        """The role that `role` is at `size` (see SIZE_REPLACES)."""
+        for from_size, replaced in self.SIZE_REPLACES.items():
+            if size >= from_size and role in replaced:
+                role = replaced[role]
+        return role
+
     def teams_at_size(self, size: int) -> Dict[Role, int]:
-        teams = dict(self.roles)
+        teams: Dict[Role, int] = {}
+        for role, count in self.roles.items():
+            teams[self._role_at_size(role, size)] = count
         for from_size, added in self.SIZE_TEAMS.items():
             if size >= from_size:
                 for role, count in added.items():
@@ -86,7 +105,8 @@ class PortalBase(Body, Settlement):
         return teams
 
     def offices_at_size(self, size: int) -> Tuple[Role, ...]:
-        return self.offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
+        offices = tuple(self._role_at_size(role, size) for role in self.offices)
+        return offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
 
     def _listing(self, role: Role) -> Optional[Tuple[str, Tuple[Role, ...], int]]:
         """The listing of the office of `role` here, if it lists people now (see LISTING_OFFICES)."""
@@ -109,9 +129,12 @@ class PortalBase(Body, Settlement):
         return self.on_duty.get(role, []) + working
 
     kind = SettlementKind.PORTAL_BASE
-    TBD_FROM_SIZE = 4
+    TBD_FROM_SIZE = 5
+    FAMILIES_FROM_SIZE = 4
+    UNIVERSITY_FROM_SIZE = 7
     MEDIUM_FROM_SIZE = 2  # the size from which the base has the medium ring
     THIRD_RING_FROM_SIZE = 3  # and the third ring, equal to it
+    GRAND_FROM_SIZE = 4  # the size of the large ring and the docking shaft: no small ring any more
     MOUTH_DEPTH = 48.0  # m, from the ring's centre to the mouth of the hangar, at the reference radius (100 m)
     BERTH_CLEARANCE = 200.0  # m, how far in front of the mouth the ship is put when the pilot leaves
     DOCK_MAX_SPEED = 1.0  # m/s relative to the base: the ship docks only below this, inside the docking place
@@ -143,6 +166,7 @@ class PortalBase(Body, Settlement):
         # what a ship cannot fly through, without and with the medium ring (see `solid`)
         self._solids: tuple[PortalBaseSolid, ...] = tuple(PortalBaseSolid(self.ring_radius, rings)
                                                           for rings in (1, 2, 3))
+        self._grand_solid: GrandPortalBaseSolid = GrandPortalBaseSolid(self.ring_radius)
         self.name: str = self._generate_name(my_random)
         Settlement.__init__(self, self.seed, enlargement_dates)
         self.focus: SettlementFocus = SettlementFocus.ADMINISTRATION
@@ -161,17 +185,31 @@ class PortalBase(Body, Settlement):
         return 1 + (self.size >= self.MEDIUM_FROM_SIZE) + (self.size >= self.THIRD_RING_FROM_SIZE)
 
     @property
+    def is_grand(self) -> bool:
+        """Whether the base has grown to the fourth size: the large ring and the docking shaft."""
+        import game_environment as gem  # local: the environment imports the galaxy
+        return gem.current_environment is not None and self.size >= self.GRAND_FROM_SIZE
+
+    @property
+    def stage(self) -> int:
+        """What the base looks like now, for the model it is drawn with: its number of rings (1 to 3), or 4 from the
+        fourth size."""
+        return 4 if self.is_grand else self.ring_count
+
+    @property
     def radius(self) -> float:  # pyright: ignore[reportIncompatibleVariableOverride] - it grows with the base
         """The radius of a sphere round the base's centre that holds all of it (m): the small ring's, or the medium
         ring's with the structure in front of it."""
+        if self.is_grand:
+            return grand_extent(self.ring_radius)
         if self.ring_count == 1:
             return self.ring_radius
         return max(self.ring_radius, medium_extent(self.ring_radius, self.ring_count))
 
     @property
-    def solid(self) -> PortalBaseSolid:
+    def solid(self) -> PortalBaseSolid | GrandPortalBaseSolid:
         """What a ship cannot fly through, as the base is now."""
-        return self._solids[self.ring_count - 1]
+        return self._grand_solid if self.is_grand else self._solids[self.ring_count - 1]
 
     def _generate_name(self, rnd: random.Random) -> str:
         entity = self._stellar_system.political_entity
@@ -226,11 +264,46 @@ class PortalBase(Body, Settlement):
         return WORKPLACE_ADDRESSES[size - 1] if 1 <= size <= len(WORKPLACE_ADDRESSES) else None
 
     CHAT_RINGS_FROM_SIZE = 3  # from it the Chat is by ring: the pilot chooses one, and lists the staff working in it
+    RESIDENT_HOURS = (10, 18)  # the chat's hours for the retired and the Unemployed who live here: 10:00 to 18:00...
+    YOUNG_HOURS = (8, 20)  # ...and for their children and teens without a job, awake: 8:00 to 20:00, but at school
 
     def chat_rings(self) -> tuple[tuple[str, float], ...]:
+        if self.size >= self.GRAND_FROM_SIZE:
+            return tuple(zip(GRAND_RINGS, (MEDIUM_RING_RADIUS, MEDIUM_RING_RADIUS, LARGE_RING_RADIUS)))
         if self.size < self.CHAT_RINGS_FROM_SIZE:
             return ()
         return tuple(zip(WORKPLACE_ADDRESSES, (self.ring_radius, MEDIUM_RING_RADIUS, MEDIUM_RING_RADIUS)))
+
+    def chat_plan_seed(self) -> Optional[int]:
+        return self.seed if self.size >= self.GRAND_FROM_SIZE else None
+
+    def ring_of(self, person: Person) -> Optional[str]:
+        """The ring a person works in: their hire's, and from the grand size on the letter they now have (see
+        GRAND_MOVES)."""
+        address = person.workplace_address
+        if self.size >= self.GRAND_FROM_SIZE:
+            return GRAND_MOVES[address]
+        return address
+
+    def residents_on_duty(self, now: datetime) -> List[Person]:
+        """The residents without a job (see residents.py) in the hours of their age: the retired and the Unemployed in
+        RESIDENT_HOURS, the minors in YOUNG_HOURS out of school. Half of them, by their seed, are taught in the
+        teachers' first shift and are free in the evening, the others in the second and are free in the morning."""
+        self.generate_staff(now)
+        residents = self.staffing.residents
+        result: List[Person] = []
+        for resident in residents.at_home(now):
+            if resident.life.age_at(now) >= STUDENT_AGE_MAX:
+                low, high = self.RESIDENT_HOURS
+                free: bool = low <= now.hour < high
+            else:
+                draw = random.Random(seeds.derive(resident.life.seed, 'school shift'))
+                school: int = TEACHER.starts[draw.randrange(len(TEACHER.starts))]
+                free = self.YOUNG_HOURS[0] <= now.hour < self.YOUNG_HOURS[1] \
+                    and not school <= now.hour < school + SHIFT_HOURS
+            if free:
+                result.append(residents.person_of(resident, now))
+        return result
 
     def residency_line(self) -> str:
         return f"Portal base {self.name}, {self._stellar_system.name}"
@@ -258,13 +331,20 @@ class PortalBase(Body, Settlement):
     def approach_position(self, clearance: float = BERTH_CLEARANCE) -> Vector3:
         """The point `clearance` metres in front of the mouth of the hangar, on the axis, toward the star: where the
         ship is put when the pilot leaves (the mouth faces the star, see
-        presentation/scene/artificial/portal_base_shape.py)."""
+        presentation/scene/artificial/portal_base_shape.py). From the fourth size, in front of the opening of the
+        docking shaft on its +x side."""
+        if self.is_grand:
+            middle = dock_shaft_start(self.ring_radius) + DOCK_SHAFT_DEPTH / 2.0
+            return Vector3(DOCK_SHAFT_WIDTH / 2.0 + clearance, 0.0, self.height + middle)
         mouth = self.MOUTH_DEPTH * self.ring_radius / self.RING_RADIUS_MIN
         return Vector3(0.0, 0.0, self.height - mouth - clearance)
 
     def contains_hangar(self, position: Vector3) -> bool:
         """Whether the stellar-frame `position` is inside the hangar, from its mouth to the hub: a ship that has
-        flown in through the mouth is at the base, whatever the beam says."""
+        flown in through the mouth is at the base, whatever the beam says. From the fourth size, the hollows of the
+        docking shaft are the hangars."""
+        if self.is_grand:
+            return dock_cavity_contains(self.ring_radius, position.x, position.y, position.z - self.height)
         scale = self.ring_radius / self.RING_RADIUS_MIN
         relative_x = position.x
         relative_y = position.y
@@ -277,7 +357,9 @@ class PortalBase(Body, Settlement):
 
     def in_docking_place(self, position: Vector3) -> bool:
         """Whether the stellar-frame `position` is in the docking place: through the mouth, before the door at its back.
-        It is where a ship stops to dock."""
+        It is where a ship stops to dock. From the fourth size, in a hollow of the docking shaft."""
+        if self.is_grand:
+            return dock_cavity_contains(self.ring_radius, position.x, position.y, position.z - self.height)
         scale = self.ring_radius / self.RING_RADIUS_MIN
         mouth_z = -self.MOUTH_DEPTH * scale
         relative_z = position.z - self.height
@@ -291,10 +373,16 @@ class PortalBase(Body, Settlement):
 
     def place_after_leaving(self, ship: Ship) -> None:
         """The ship is put in front of the hangar, at rest, facing the star with the base behind it
-        (forward along -z, up along +y)."""
+        (forward along -z, up along +y). From the fourth size, in front of the opening of the docking shaft, looking at
+        it (forward along -x)."""
         position = self.approach_position()
         ship.position.set_vector((position.x, position.y, position.z))
         ship.velocity.set_vector((0.0, 0.0, 0.0))
+        if self.is_grand:
+            ship.attitude.forward = Vector3(-1.0, 0.0, 0.0)
+            ship.attitude.right = Vector3(0.0, 0.0, 1.0)
+            ship.attitude.up = Vector3(0.0, 1.0, 0.0)
+            return
         ship.attitude.forward = Vector3(0.0, 0.0, -1.0)
         ship.attitude.right = Vector3(-1.0, 0.0, 0.0)
         ship.attitude.up = Vector3(0.0, 1.0, 0.0)
@@ -304,6 +392,11 @@ class PortalBase(Body, Settlement):
     def spin(self) -> float:
         """The angular speed of the small ring (rad/s) that gives `FLOOR_GRAVITY` at its floor."""
         return math.sqrt(PortalBase.FLOOR_GRAVITY / (PortalBase.FLOOR_RADIUS_FRACTION * self.ring_radius))
+
+    @property
+    def large_spin(self) -> float:
+        """The same for the large ring of the fourth size."""
+        return math.sqrt(PortalBase.FLOOR_GRAVITY / (PortalBase.FLOOR_RADIUS_FRACTION * LARGE_RING_RADIUS))
 
     @property
     def medium_spin(self) -> float:

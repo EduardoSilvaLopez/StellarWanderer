@@ -33,6 +33,7 @@ from common.frame_watch import frame_watch
 from common.paths import resource_path
 from presentation.constants import CONSOLE_TOP, MIN_VISIBLE_PX, VIEW_VERTICAL_FOV_RADIANS
 from presentation.cockpit.instruments.common import view_geometry
+from .portal_base_grand import make_grand_model
 from .portal_base_shape import BaseModel, Mesh, make_model
 
 if TYPE_CHECKING:
@@ -45,7 +46,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 TEXTURE_NAMES = ('hull', 'hull_glow', 'interior', 'interior_glow', 'marks', 'spoke', 'hangar', 'hangar_glow',
-                 'wall', 'wall_glow', 'ceiling', 'ceiling_glow', 'levels', 'levels_glow')
+                 'wall', 'wall_glow', 'ceiling', 'ceiling_glow', 'levels', 'levels_glow', 'levels_large',
+                 'levels_large_glow', 'door', 'pylon', 'pylon_glow', 'pylon_end', 'hub', 'hub_glow')
 
 # What a plume is made of, widest and faintest first: the width as a fraction of the nozzle's, the colour, the strength.
 PLUME_LAYERS = (
@@ -73,7 +75,8 @@ class PortalBaseGl:
     _textures: dict[str, int] = {}
     _soft_textures: tuple[int, int] | None = None  # the gradient across a strip, and the round sprite
     _spin: float = 0.0  # the angle of the small ring (rad), from the game's date
-    _medium_spin: float = 0.0  # the angle of the medium ring (rad)
+    _medium_spin: float = 0.0  # the angle of the middle rings (rad)
+    _large_spin: float = 0.0  # the angle of the large ring of the fourth size (rad)
     _seconds: float = 0.0  # the game's date in seconds since the epoch, for the flicker of the plumes
 
     # region Frame
@@ -151,6 +154,7 @@ class PortalBaseGl:
         PortalBaseGl._seconds = (date - GameEnvironment.EPOCH).total_seconds()
         PortalBaseGl._spin = (base.spin * PortalBaseGl._seconds) % math.tau
         PortalBaseGl._medium_spin = (base.medium_spin * PortalBaseGl._seconds) % math.tau
+        PortalBaseGl._large_spin = (base.large_spin * PortalBaseGl._seconds) % math.tau
     # endregion
 
     # region Drawing
@@ -181,6 +185,7 @@ class PortalBaseGl:
         GL.glEnableClientState(GL.GL_TEXTURE_COORD_ARRAY)
         angle = math.degrees(PortalBaseGl._spin)
         medium_angle = math.degrees(PortalBaseGl._medium_spin)
+        large_angle = math.degrees(PortalBaseGl._large_spin)
 
         def spinning(draw: Callable[[], None]) -> None:
             GL.glPushMatrix()
@@ -194,27 +199,47 @@ class PortalBaseGl:
             draw()
             GL.glPopMatrix()
 
+        def spinning_large(draw: Callable[[], None]) -> None:
+            GL.glPushMatrix()
+            GL.glRotated(large_angle, 0.0, 0.0, 1.0)
+            draw()
+            GL.glPopMatrix()
+
         GL.glEnableClientState(GL.GL_COLOR_ARRAY)
         draw_mesh = PortalBaseGl._draw_mesh
         draw_mesh(model.fixed_hull, 'hull')
+        draw_mesh(model.pylon, 'pylon')
+        draw_mesh(model.pylon_ends, 'pylon_end')
+        draw_mesh(model.plain_plating, 'wall')
         draw_mesh(model.hangar, 'hangar')
         draw_mesh(model.interior, 'interior')
         draw_mesh(model.doors, 'interior')
         spinning(lambda: draw_mesh(model.spinning_hull, 'hull'))
+        spinning(lambda: draw_mesh(model.hub, 'hub'))
+        spinning_medium(lambda: draw_mesh(model.medium_hub, 'hub'))
+        spinning_large(lambda: draw_mesh(model.large_hub, 'hub'))
         spinning(lambda: draw_mesh(model.walls, 'wall'))
         spinning_medium(lambda: draw_mesh(model.medium_hull, 'hull'))
         spinning_medium(lambda: draw_mesh(model.medium_walls, 'wall'))
-        # The spokes lie in the plane of the ring's walls, so their depth ties with the ring's glow behind them: they
-        # are pulled a little toward the camera, so that the glow does not show through them.
-        GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)
-        GL.glPolygonOffset(-2.0, -8.0)
+        spinning_large(lambda: draw_mesh(model.large_hull, 'hull'))
+        spinning_large(lambda: draw_mesh(model.large_walls, 'wall'))
         spinning(lambda: draw_mesh(model.sides, 'levels'))
         spinning(lambda: draw_mesh(model.side_plating, 'wall'))
         spinning(lambda: draw_mesh(model.spokes, 'spoke'))
         spinning_medium(lambda: draw_mesh(model.medium_sides, 'levels'))
         spinning_medium(lambda: draw_mesh(model.medium_side_plating, 'wall'))
-        spinning_medium(lambda: draw_mesh(model.medium_panes, 'ceiling'))
         spinning_medium(lambda: draw_mesh(model.medium_spokes, 'spoke'))
+        spinning_large(lambda: draw_mesh(model.large_sides, 'levels_large'))
+        spinning_large(lambda: draw_mesh(model.large_side_plating, 'wall'))
+        spinning_large(lambda: draw_mesh(model.large_spokes, 'spoke'))
+        # Only what lies on another surface is pulled toward the camera, to win the tie: the transparent sections over
+        # the ceiling. A pull is not a few centimetres: its part that grows with the slant of the face, and the near
+        # plane this view needs, make it many metres for a face seen from far, enough to show a face through what is in
+        # front of it (the far side of a ring, once).
+        GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)
+        GL.glPolygonOffset(-2.0, -8.0)
+        spinning_medium(lambda: draw_mesh(model.medium_panes, 'ceiling'))
+        spinning_large(lambda: draw_mesh(model.large_panes, 'ceiling'))
         GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
 
         GL.glEnable(GL.GL_BLEND)
@@ -225,24 +250,38 @@ class PortalBaseGl:
         draw_mesh(model.fixed_marks, 'marks')
         spinning(lambda: draw_mesh(model.spinning_marks, 'marks'))
         spinning_medium(lambda: draw_mesh(model.medium_marks, 'marks'))
+        spinning_large(lambda: draw_mesh(model.large_marks, 'marks'))
+        draw_mesh(model.pressure_doors, 'door')
 
         GL.glDisableClientState(GL.GL_COLOR_ARRAY)
         GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE)
         GL.glDepthFunc(GL.GL_LEQUAL)
         GL.glColor3f(1.0, 1.0, 1.0)
+        # What shines is drawn at the depth of the surface it is on, with the same pull as that surface had, if any:
+        # then it shows only where that surface is the one seen. A different pull (a bigger one, say) lets the light of
+        # a face show through what is in front of it, by as many metres as the pull comes to at that distance and
+        # slope, which is a lot for a surface seen at a slant from far.
+        GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
         draw_mesh(model.fixed_hull, 'hull_glow')
+        draw_mesh(model.pylon, 'pylon_glow')
         draw_mesh(model.hangar, 'hangar_glow')
         draw_mesh(model.interior, 'interior_glow')
         spinning(lambda: draw_mesh(model.spinning_hull, 'hull_glow'))
+        spinning(lambda: draw_mesh(model.hub, 'hub_glow'))
+        spinning_medium(lambda: draw_mesh(model.medium_hub, 'hub_glow'))
+        spinning_large(lambda: draw_mesh(model.large_hub, 'hub_glow'))
         spinning(lambda: draw_mesh(model.walls, 'wall_glow'))
         spinning_medium(lambda: draw_mesh(model.medium_hull, 'hull_glow'))
         spinning_medium(lambda: draw_mesh(model.medium_walls, 'wall_glow'))
-        # The windows are on the sides, and the transparent sections of the medium ring's ceiling lie over it: both
-        # were drawn pulled toward the camera (see above), so their light is pulled farther, or they would hide it.
-        GL.glPolygonOffset(-3.0, -12.0)
+        spinning_large(lambda: draw_mesh(model.large_hull, 'hull_glow'))
+        spinning_large(lambda: draw_mesh(model.large_walls, 'wall_glow'))
         spinning(lambda: draw_mesh(model.sides, 'levels_glow'))
         spinning_medium(lambda: draw_mesh(model.medium_sides, 'levels_glow'))
+        spinning_large(lambda: draw_mesh(model.large_sides, 'levels_large_glow'))
+        GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)  # the transparent sections were pulled (see above): their light too
+        GL.glPolygonOffset(-2.0, -8.0)
         spinning_medium(lambda: draw_mesh(model.medium_panes, 'ceiling_glow'))
+        spinning_large(lambda: draw_mesh(model.large_panes, 'ceiling_glow'))
         GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
 
         GL.glDepthFunc(GL.GL_LESS)
@@ -289,7 +328,8 @@ class PortalBaseGl:
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE)
         GL.glPushMatrix()
-        spin = PortalBaseGl._medium_spin if model.medium else PortalBaseGl._spin  # the ring that has the thrusters
+        spin = {'small': PortalBaseGl._spin, 'medium': PortalBaseGl._medium_spin,
+                'large': PortalBaseGl._large_spin}[model.plumes_on]  # the ring that has the thrusters
         GL.glRotated(math.degrees(spin), 0.0, 0.0, 1.0)
         cos_a, sin_a = math.cos(-spin), math.sin(-spin)
         rotation = np.array([[cos_a, -sin_a, 0.0], [sin_a, cos_a, 0.0], [0.0, 0.0, 1.0]])
@@ -399,12 +439,14 @@ class PortalBaseGl:
     def _get_model(base: PortalBase) -> BaseModel:
         """The model of the base, made when it is first seen: the lighting in it depends on the colour of the star."""
         star_colour = tuple(int(channel) for channel in base.stellar_system.star.color)
-        key = (base.ring_radius, star_colour, base.ring_count, base.seed)
+        key = (base.ring_radius, star_colour, base.stage, base.seed)
         model = PortalBaseGl._models.get(key)
         if model is None:  # kept for each look: the base of the other end of a Portal is seen through its window
             with frame_watch.timed('portal base model'):
                 tint = tuple(int(255 * (0.7 + 0.3 * channel / 255.0)) for channel in star_colour)
-                model = PortalBaseGl._models[key] = make_model(base.ring_radius, tint, base.ring_count, base.seed)
+                model = PortalBaseGl._models[key] = (make_grand_model(base.ring_radius, tint, base.seed)
+                                                     if base.stage == 4
+                                                     else make_model(base.ring_radius, tint, base.stage, base.seed))
         return model
 
     @staticmethod
@@ -423,7 +465,7 @@ class PortalBaseGl:
                 pixels = pygame.image.tostring(surface, 'RGBA', False)
                 texture = GL.glGenTextures(1)
                 GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
-                wrap = GL.GL_CLAMP_TO_EDGE if name == 'marks' else GL.GL_REPEAT
+                wrap = GL.GL_CLAMP_TO_EDGE if name in ('marks', 'door') else GL.GL_REPEAT
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MIN_FILTER, GL.GL_LINEAR_MIPMAP_LINEAR)
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_LINEAR)
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, wrap)

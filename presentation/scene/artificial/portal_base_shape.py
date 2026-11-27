@@ -44,7 +44,9 @@ import numpy as np
 from universe.artifacts.settlements.portal_base_solid import (
     CHAMBER_CHAMFER, CHAMBER_DEPTH, CHAMBER_HEIGHT, CHAMBER_WIDTH, MEDIUM_HUB_LENGTH, MEDIUM_HUB_RADIUS,
     MEDIUM_RING_RADIUS, MEDIUM_RING_THICKNESS, MEDIUM_RING_WIDTH, MEDIUM_SPOKES, MEDIUM_SPOKE_SIZE,
-    MEDIUM_THRUSTER_LENGTH, MEDIUM_THRUSTER_RADIUS, FLOOR_RADIUS_FRACTION, chamber_start, medium_centre_z,
+    MEDIUM_THRUSTER_LENGTH, MEDIUM_THRUSTER_RADIUS, FLOOR_RADIUS_FRACTION, LARGE_HUB_LENGTH, LARGE_HUB_RADIUS,
+    LARGE_RING_RADIUS, LARGE_RING_THICKNESS, LARGE_RING_WIDTH, LARGE_SPOKE_SIZE, LARGE_SPOKES, chamber_start,
+    medium_centre_z,
 )
 
 REFERENCE_RADIUS = 100.0  # m, the outer radius of the ring that the dimensions below are for
@@ -57,6 +59,8 @@ SPOKE_SIZE = 2.5
 SPOKE_TILE = 8.0  # m that the spoke texture covers
 SIDE_TILE = 32.0  # m that the plain plating of the sides covers
 LEVELS_TILE = 64.0  # m that the levels texture covers along the wall (across it, 32 m)
+HUB_TILE = 48.0  # m that the texture of the ends of the hubs (the cylinders that the lifts meet at) covers
+LEVEL_ROWS = 12  # the rows of windows that the levels texture has
 LEVEL_STEPS = 16  # the shifts of a tile of the levels texture: whole bands of windows
 SIDE_SEGMENTS = 24  # for each tile of the levels texture, so that the plain parts round the engines fit
 LEVEL_PITCH = 2.5  # m, about how high a level of the sides is: the rows are whole, so a base gets 2.2 to 3 m
@@ -65,7 +69,8 @@ SHIELD_V = 24.0 / SIDE_TILE  # where the shielding band starts in the levels tex
 CEILING_CELL = 8.0  # m, a cell of the transparent sections of the medium ring's ceiling
 CEILING_CELLS_ACROSS = 4  # of them across the ring
 CEILING_PAD = 12.0  # m of plating between a transparent section and a lift or a number
-SIDE_MARGIN = 2.0  # m of plain plating on a side, next to the ceiling and next to the floor, before the windows
+SIDE_MARGIN = 2.0  # m of plain plating on a side, next to the ceiling and next to the floor, before the windows,
+SIDE_MARGIN_FRACTION = 0.1  # or this share of the ring's thickness, if that is more: a large ring has wider margins
 ENGINE_CLEARANCE = 1.6  # radii of a thruster's housing, round it on the side it sits on, without windows
 HANGAR_WIDTH = 12.0
 HANGAR_HEIGHT = 10.0
@@ -91,16 +96,23 @@ AMBIENT_REAR = 0.16  # on a face that looks away from it
 AMBIENT_INTERIOR = 0.32  # in the docking place, which is dark, with a few lamps
 AMBIENT_DOOR = 0.2  # on the doors and the ramp, which are darker than the walls
 
-MARKS_SIZE = (1024, 1280)  # the marks sheet; its rectangles (x, y, w, h) match tools/generate_portal_base_texture.py
-# The sector numbers of each ring, by its letter: A1 to A4 for the small ring, B1 to B6 and C1 to C6 for the middle ones.
+MARKS_SIZE = (1024, 1536)  # the marks sheet; its rectangles (x, y, w, h) match tools/generate_portal_base_texture.py
+# The sector numbers of each ring, by its letter: A1 to A4 for the small ring, B1 to B6 and C1 to C6 for the middle
+# ones;
+# from the fourth size the middle rings are A (six numbers) and B, and the large ring is C (eight numbers).
 PLATES = {
-    'A': [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256)],
+    'A': [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256), (0, 1280, 256, 256),
+          (256, 1280, 256, 256)],
     'B': [(0, 512, 256, 256), (256, 512, 256, 256), (512, 512, 256, 256), (768, 512, 256, 256), (0, 768, 256, 256),
           (256, 768, 256, 256)],
     'C': [(512, 768, 256, 256), (768, 768, 256, 256), (0, 1024, 256, 256), (256, 1024, 256, 256),
-          (512, 1024, 256, 256), (768, 1024, 256, 256)],
+          (512, 1024, 256, 256), (768, 1024, 256, 256), (512, 1280, 256, 256), (768, 1280, 256, 256)],
 }
 STRIPES = (0, 272, 768, 64)
+HUB_PANELS = {'hatch': (0, 344, 384, 160), 'vent': (384, 344, 384, 160)}  # on the sheet: grey panels for the hubs' ends
+PANEL_SIZE = (12.0, 5.0)  # m, of such a panel
+PANEL_AREA = 2300.0  # m2 of the end of a hub for each panel: they are few, and each is laid whole or not at all
+PANEL_MARGIN = 3.0  # m, from a panel to the edge of the end, to what is attached to it and to another panel
 CHEVRON = (784, 272, 224, 224)
 
 # The hangar's own atlas (portal_base_hangar.png, 20 pixels per metre of the faces): the four sides of the box, as
@@ -123,6 +135,29 @@ class Mesh:
     positions: np.ndarray  # (n, 3) float32
     uvs: np.ndarray  # (n, 2) float32
     colours: np.ndarray  # (n, 3) uint8
+
+
+EMPTY_MESH = Mesh(np.zeros((0, 3), np.float32), np.zeros((0, 2), np.float32), np.zeros((0, 3), np.uint8))
+
+
+@dataclass(frozen=True)
+class RingSpec:
+    """The dimensions of a middle or a large ring, in metres: the large one is the middle one three times over (its
+    lifts, twice as thick as the middle ones, and their number apart)."""
+    radius: float
+    thickness: float
+    width: float
+    hub_radius: float
+    hub_length: float
+    lifts: int
+    lift_size: float
+    scale: float  # of the details that have a human size: how many times the middle ring's
+
+
+MIDDLE = RingSpec(MEDIUM_RING_RADIUS, MEDIUM_RING_THICKNESS, MEDIUM_RING_WIDTH, MEDIUM_HUB_RADIUS, MEDIUM_HUB_LENGTH,
+                  MEDIUM_SPOKES, MEDIUM_SPOKE_SIZE, 1.0)
+LARGE = RingSpec(LARGE_RING_RADIUS, LARGE_RING_THICKNESS, LARGE_RING_WIDTH, LARGE_HUB_RADIUS, LARGE_HUB_LENGTH,
+                 LARGE_SPOKES, LARGE_SPOKE_SIZE, 3.0)
 
 
 @dataclass(frozen=True)
@@ -156,6 +191,22 @@ class BaseModel:
     nozzles: list[Vector]  # where the plume of each thruster begins, in the frame of the ring that carries them
     bounding_radius: float  # m, of a sphere round the origin that holds the base, without the plumes
     plume_start_z: float  # m, the z of the thrusters' exits
+    # The fourth size: the large ring turns on its own, and the doors on the docking shaft are pressure doors.
+    large_hull: Mesh = EMPTY_MESH
+    large_walls: Mesh = EMPTY_MESH
+    large_spokes: Mesh = EMPTY_MESH
+    large_sides: Mesh = EMPTY_MESH
+    large_side_plating: Mesh = EMPTY_MESH
+    large_panes: Mesh = EMPTY_MESH
+    large_marks: Mesh = EMPTY_MESH
+    pressure_doors: Mesh = EMPTY_MESH
+    pylon: Mesh = EMPTY_MESH  # the pylon of the docking shaft, with a texture of its own
+    plain_plating: Mesh = EMPTY_MESH  # the docking shaft round its openings, plain: the hull's marks stay away
+    pylon_ends: Mesh = EMPTY_MESH  # the two ends of the pylon: the flag, big
+    hub: Mesh = EMPTY_MESH  # the ends of the hubs (the cylinders that the lifts meet at): a texture of their own
+    medium_hub: Mesh = EMPTY_MESH
+    large_hub: Mesh = EMPTY_MESH
+    plumes_on: str = 'small'  # the ring that carries the thrusters: 'small', 'medium' or 'large'
 
     def reach(self, plume_length: float) -> float:
         """m from the origin to the farthest point of the base with its plumes (a sphere that holds it all)."""
@@ -333,13 +384,14 @@ def _level_sides(windows: Builder, plating: Builder, z_low: float, z_high: float
                  engines: list[tuple[float, float]], shuffle: random.Random) -> None:
     """The two sides of a ring, with the levels of its buildings. From the ceiling to the floor there is a margin of
     plain plating (`SIDE_MARGIN`), an even number of rows of windows (about `LEVEL_PITCH` high) and another margin; the
-    shielding is beyond the floor. The tiles of the pattern are shifted at random (`shuffle`). `engines` are the
-    (angle, radius of the housing) of the thrusters, on the low side (the one that looks at the star): round each of
-    them the plain plating goes all the way."""
+    shielding is beyond the floor. The texture has twelve rows, so a ring with more (a large one) gets them in chunks.
+    The tiles of the pattern are shifted at random (`shuffle`). `engines` are the (angle, radius of the housing) of the
+    engines, on the low side (the one that looks at the star): round each of them the plain plating goes all the way."""
     floor = FLOOR_RADIUS_FRACTION * outer
-    top, bottom = inner + SIDE_MARGIN, floor - SIDE_MARGIN
+    margin = max(SIDE_MARGIN, SIDE_MARGIN_FRACTION * (outer - inner))
+    top, bottom = inner + margin, floor - margin
     levels = 2 * max(1, round((bottom - top) / (2.0 * LEVEL_PITCH)))  # in pairs: the big windows are two rows tall
-    segments = SIDE_SEGMENTS * max(1, round(math.tau * bottom / LEVELS_TILE))
+    segments = SIDE_SEGMENTS * max(1, round(math.tau * bottom / LEVELS_TILE)) if engines else None  # only for gaps
     gaps = [(angle, ENGINE_CLEARANCE * housing / (0.5 * (inner + outer))) for angle, housing in engines]
 
     def in_gap(angle: float) -> bool:
@@ -348,28 +400,34 @@ def _level_sides(windows: Builder, plating: Builder, z_low: float, z_high: float
     for z, normal in ((z_low, -1.0), (z_high, 1.0)):
         annulus(plating, z, inner, top, normal, SIDE_TILE)
         annulus(plating, z, bottom, floor, normal, SIDE_TILE)
-        annulus(windows, z, top, bottom, normal, LEVELS_TILE, 0.0, levels * LEVEL_TEXELS / SIDE_TILE,
-                keep=(lambda angle: not in_gap(angle)) if normal < 0.0 else None, segments=segments, shuffle=shuffle)
+        for first in range(0, levels, LEVEL_ROWS):
+            rows = min(LEVEL_ROWS, levels - first)
+            annulus(windows, z, top + (bottom - top) * first / levels, top + (bottom - top) * (first + rows) / levels,
+                    normal, LEVELS_TILE, 0.0, rows * LEVEL_TEXELS / SIDE_TILE,
+                    keep=(lambda angle: not in_gap(angle)) if normal < 0.0 else None, segments=segments,
+                    shuffle=shuffle)
         if normal < 0.0 and gaps:
             annulus(plating, z, top, bottom, normal, SIDE_TILE, keep=in_gap, segments=segments)
-        annulus(windows, z, floor, outer, normal, LEVELS_TILE, SHIELD_V, SHIELD_V + (outer - floor) / SIDE_TILE)
+        annulus(windows, z, floor, outer, normal, LEVELS_TILE, SHIELD_V,
+                min(1.0, SHIELD_V + (outer - floor) / SIDE_TILE))  # a thick shielding is stretched, never wrapped
 
 
-def _ceiling_panes(builder: Builder, inner: float, z: float) -> None:
-    """The transparent sections of the medium ring's ceiling (its inner wall, of radius `inner`, centred at `z`): in
-    each of the twelve spaces between a lift and a number, one, of a whole number of cells of `CEILING_CELL` m, as long
-    as the space allows with `CEILING_PAD` m of plating to the lift and to the number, centred in it, and
-    `CEILING_CELLS_ACROSS` cells wide."""
-    plate_half = MEDIUM_RING_WIDTH * 0.4  # the half size of a number (see make_model)
-    start = (MEDIUM_SPOKE_SIZE / 2.0 + CEILING_PAD) / inner  # angle from the lift's axis to the pane
-    end = (plate_half + CEILING_PAD) / inner  # and from the number's axis
-    gap = math.tau / MEDIUM_SPOKES / 2.0  # angle from a lift to the number after it
-    cells = max(1, int((gap - start - end) * inner / CEILING_CELL))
-    half_angle = cells * CEILING_CELL / inner / 2.0
-    half_width = CEILING_CELLS_ACROSS * CEILING_CELL / 2.0
+def _ceiling_panes(builder: Builder, inner: float, z: float, spec: RingSpec) -> None:
+    """The transparent sections of a middle or large ring's ceiling (its inner wall, of radius `inner`, centred at
+    `z`): in each of the spaces between a lift and a number, one, of a whole number of cells of `CEILING_CELL` m (times
+    the ring's scale), as long as the space allows with `CEILING_PAD` m of plating to the lift and to the number,
+    centred in it, and `CEILING_CELLS_ACROSS` cells wide."""
+    cell, pad = CEILING_CELL * spec.scale, CEILING_PAD * spec.scale
+    plate_half = spec.width * 0.4  # the half size of a number (see `_ring`)
+    start = (spec.lift_size / 2.0 + pad) / inner  # angle from the lift's axis to the pane
+    end = (plate_half + pad) / inner  # and from the number's axis
+    gap = math.tau / spec.lifts / 2.0  # angle from a lift to the number after it
+    cells = max(1, int((gap - start - end) * inner / cell))
+    half_angle = cells * cell / inner / 2.0
+    half_width = CEILING_CELLS_ACROSS * cell / 2.0
     middle = (start + gap - end) / 2.0  # from the lift, for the pane on this side of the number
-    for step in range(MEDIUM_SPOKES):
-        lift = step * math.tau / MEDIUM_SPOKES
+    for step in range(spec.lifts):
+        lift = step * math.tau / spec.lifts
         for centre in (lift + middle, lift + 2.0 * gap - middle):
             parts = cells * 2
             for part in range(parts):
@@ -395,15 +453,19 @@ def _ceiling_plate(builder: Builder, region: tuple[int, int, int, int], inner: f
     builder.quad(points, [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], (-math.cos(angle), -math.sin(angle), 0.0))
 
 
-def _chamber(builder: Builder, start: float, tile: float) -> None:
-    """The octagonal chamber that does not spin, from z = `start` for `CHAMBER_DEPTH`: the four long sides, the four
-    cut corners and the front end, plated like the hull. Its rear end is hidden by the medium hub."""
-    end = start + CHAMBER_DEPTH
-    half_w, half_h, cut = CHAMBER_WIDTH / 2.0, CHAMBER_HEIGHT / 2.0, CHAMBER_CHAMFER
+def build_chamber(builder: Builder, start: float, tile: float, width: float = CHAMBER_WIDTH,
+                  height: float = CHAMBER_HEIGHT, depth: float = CHAMBER_DEPTH, cut: float = CHAMBER_CHAMFER,
+                  skip_sides: bool = False, cap: bool = True, flats: Builder | None = None) -> None:
+    """The octagonal chamber that does not spin, from z = `start` for `depth`: the four long sides (the two at the
+    sides of the x axis are left out with `skip_sides`), the four cut corners and, with `cap`, the front end, plated
+    like the hull (the two flat sides at the y axis go to `flats` if it is given). Its rear end is hidden by the hub
+    behind it."""
+    end = start + depth
+    half_w, half_h = width / 2.0, height / 2.0
     axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     oriented_box(builder, axes, ((-half_w, half_w), (-(half_h - cut), half_h - cut), (start, end)), tile,
-                 skip=(2, 3, 4, 5))
-    oriented_box(builder, axes, ((-(half_w - cut), half_w - cut), (-half_h, half_h), (start, end)), tile,
+                 skip=(0, 1, 2, 3, 4, 5) if skip_sides else (2, 3, 4, 5))
+    oriented_box(flats or builder, axes, ((-(half_w - cut), half_w - cut), (-half_h, half_h), (start, end)), tile,
                  skip=(0, 1, 4, 5))
     for sx, sy in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)):
         corners = [(sx * half_w, sy * (half_h - cut), start), (sx * (half_w - cut), sy * half_h, start),
@@ -412,11 +474,13 @@ def _chamber(builder: Builder, start: float, tile: float) -> None:
                      (sx * math.sqrt(0.5), sy * math.sqrt(0.5), 0.0))
     outline = [(half_w, half_h - cut), (half_w - cut, half_h), (-half_w + cut, half_h), (-half_w, half_h - cut),
                (-half_w, -half_h + cut), (-half_w + cut, -half_h), (half_w - cut, -half_h), (half_w, -half_h + cut)]
-    builder.polygon([(x, y, start) for x, y in outline], [(x / tile, y / tile) for x, y in outline], (0.0, 0.0, -1.0))
+    if cap:
+        builder.polygon([(x, y, start) for x, y in outline], [(x / tile, y / tile) for x, y in outline],
+                        (0.0, 0.0, -1.0))
 
 
 @dataclass
-class _Middle:
+class RingMeshes:
     """What the middle rings are built of, as the groups of `BaseModel`."""
     hull: Builder
     walls: Builder
@@ -425,45 +489,87 @@ class _Middle:
     side_plating: Builder
     panes: Builder
     marks: Builder
+    hub: Builder
 
 
-def _middle_ring(into: _Middle, centre_z: float, letter: str, nozzles: list[Vector] | None,
-                 shuffle: random.Random) -> None:
-    """A middle ring, its hub, its lifts and its numbers (the sector plates of this letter), centred at z = `centre_z`.
-    With `nozzles` it has the thrusters, whose plumes' starts it adds to the list."""
-    half_width = MEDIUM_RING_WIDTH / 2.0
-    inner = MEDIUM_RING_RADIUS - MEDIUM_RING_THICKNESS
+def _hub_panels(builder: Builder, radius: float, z: float, normal_z: float,
+                attached: tuple[float, float] | None, shuffle: random.Random) -> None:
+    """Grey panels (the hatch and the vent of the marks sheet) laid on the end of a hub of this radius, at `z`, facing
+    `normal_z`: few (one for each `PANEL_AREA` m2 that is free), each only where it fits whole, inside the end, away
+    from what is attached to the end (an octagon of these half sizes round the axis) and from the other panels."""
+    free = math.pi * radius ** 2 - (3.6 * attached[0] * attached[1] if attached else 0.0)
+    wanted = round(free / PANEL_AREA)
+    placed: list[tuple[float, float, float, float]] = []
+    for _ in range(120):
+        if len(placed) >= wanted:
+            break
+        width, height = PANEL_SIZE if shuffle.random() < 0.5 else PANEL_SIZE[::-1]
+        x, y = shuffle.uniform(-radius, radius), shuffle.uniform(-radius, radius)
+        if math.hypot(abs(x) + width / 2.0, abs(y) + height / 2.0) > radius - PANEL_MARGIN:
+            continue
+        if attached and (abs(x) < attached[0] + PANEL_MARGIN + width / 2.0
+                         and abs(y) < attached[1] + PANEL_MARGIN + height / 2.0):
+            continue
+        if any(abs(x - other_x) < (width + other_w) / 2.0 + PANEL_MARGIN
+               and abs(y - other_y) < (height + other_h) / 2.0 + PANEL_MARGIN for other_x, other_y, other_w, other_h
+               in placed):
+            continue
+        placed.append((x, y, width, height))
+        u0, v0, u1, v1 = marks_rect(HUB_PANELS['hatch' if shuffle.random() < 0.5 else 'vent'])
+        uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)] if width > height else [(u1, v1), (u1, v0), (u0, v0), (u0, v1)]
+        builder.quad([(x + dx * width / 2.0, y + dy * height / 2.0, z)
+                      for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], uvs, (0.0, 0.0, normal_z))
+
+
+def build_ring(into: RingMeshes, spec: RingSpec, centre_z: float, letter: str, shuffle: random.Random,
+               engines: list[tuple[float, float]],
+               attached: tuple[tuple[float, float] | None, tuple[float, float] | None] = (None, None)) -> None:
+    """A middle or large ring (its hub, its lifts, its numbers: the sector plates of this letter), centred at
+    z = `centre_z`. `engines` are the (angle, housing radius) of the engines on its front side, which the windows
+    leave room for; the engines themselves are not here. `attached` are the half sizes of what is attached to the
+    front and to the back end of the hub (a chamber or a shaft), which the grey panels there keep away from."""
+    half_width = spec.width / 2.0
+    inner = spec.radius - spec.thickness
     front, back = centre_z - half_width, centre_z + half_width
-    wall(into.walls, MEDIUM_RING_RADIUS, front, back, True, HULL_TILE)
+    wall(into.walls, spec.radius, front, back, True, HULL_TILE)
     wall(into.walls, inner, front, back, False, HULL_TILE)
-    _ceiling_panes(into.panes, inner, centre_z)
-    hub_start, hub_end = centre_z - MEDIUM_HUB_LENGTH / 2.0, centre_z + MEDIUM_HUB_LENGTH / 2.0
-    wall(into.hull, MEDIUM_HUB_RADIUS, hub_start, hub_end, True, HULL_TILE)
-    disc(into.hull, hub_start, MEDIUM_HUB_RADIUS, -1.0, HULL_TILE)
-    disc(into.hull, hub_end, MEDIUM_HUB_RADIUS, 1.0, HULL_TILE)
-    engines = [] if nozzles is None else [((step + 0.5) * math.tau / MEDIUM_SPOKES, MEDIUM_THRUSTER_RADIUS * 1.25)
-                                          for step in range(MEDIUM_SPOKES)]
-    _level_sides(into.sides, into.side_plating, front, back, inner, MEDIUM_RING_RADIUS, engines, shuffle)
-    spoke_half = MEDIUM_SPOKE_SIZE / 2.0
-    for step in range(MEDIUM_SPOKES):
-        angle = step * math.tau / MEDIUM_SPOKES
+    _ceiling_panes(into.panes, inner, centre_z, spec)
+    hub_start, hub_end = centre_z - spec.hub_length / 2.0, centre_z + spec.hub_length / 2.0
+    wall(into.hull, spec.hub_radius, hub_start, hub_end, True, HULL_TILE)
+    disc(into.hub, hub_start, spec.hub_radius, -1.0, HUB_TILE)
+    disc(into.hub, hub_end, spec.hub_radius, 1.0, HUB_TILE)
+    _hub_panels(into.marks, spec.hub_radius, hub_start - 0.2, -1.0, attached[0], shuffle)
+    _hub_panels(into.marks, spec.hub_radius, hub_end + 0.2, 1.0, attached[1], shuffle)
+    _level_sides(into.sides, into.side_plating, front, back, inner, spec.radius, engines, shuffle)
+    lift_half = spec.lift_size / 2.0
+    for step in range(spec.lifts):
+        angle = step * math.tau / spec.lifts
         along = (math.cos(angle), math.sin(angle), 0.0)
         across = (-math.sin(angle), math.cos(angle), 0.0)
         oriented_box(into.spokes, (along, across, (0.0, 0.0, 1.0)),
-                     ((MEDIUM_HUB_RADIUS - 1.5, inner + 1.5), (-spoke_half, spoke_half),
-                      (centre_z - spoke_half, centre_z + spoke_half)), SPOKE_TILE, skip=(0, 1))
+                     ((spec.hub_radius - 1.5 * spec.scale, inner + 1.5 * spec.scale), (-lift_half, lift_half),
+                      (centre_z - lift_half, centre_z + lift_half)), SPOKE_TILE, skip=(0, 1))
+    for step, region in enumerate(PLATES[letter][:spec.lifts]):  # on the ceiling, between the lifts
+        _ceiling_plate(into.marks, region, inner, centre_z, spec.width * 0.4, (step + 0.5) * math.tau / spec.lifts,
+                       4.5 * spec.scale)
+
+
+def _middle_ring(into: RingMeshes, centre_z: float, letter: str, nozzles: list[Vector] | None,
+                 shuffle: random.Random, attached: tuple[tuple[float, float] | None,
+                                                         tuple[float, float] | None] = (None, None)) -> None:
+    """A middle ring (see `_ring`). With `nozzles` it has the thrusters, whose plumes' starts it adds to the list."""
+    engines = [] if nozzles is None else [((step + 0.5) * math.tau / MEDIUM_SPOKES, MEDIUM_THRUSTER_RADIUS * 1.25)
+                                          for step in range(MEDIUM_SPOKES)]
+    build_ring(into, MIDDLE, centre_z, letter, shuffle, engines, attached)
     if nozzles is not None:
-        exit_z = front - MEDIUM_THRUSTER_LENGTH
+        exit_z = centre_z - MEDIUM_RING_WIDTH / 2.0 - MEDIUM_THRUSTER_LENGTH
         thruster_ring = MEDIUM_RING_RADIUS - MEDIUM_RING_THICKNESS / 2.0
         for step in range(MEDIUM_SPOKES):  # between the lifts
             angle = (step + 0.5) * math.tau / MEDIUM_SPOKES
             centre = (thruster_ring * math.cos(angle), thruster_ring * math.sin(angle))
-            thruster(into.hull, centre, front, exit_z, MEDIUM_THRUSTER_RADIUS,
+            thruster(into.hull, centre, centre_z - MEDIUM_RING_WIDTH / 2.0, exit_z, MEDIUM_THRUSTER_RADIUS,
                      2.0 * MEDIUM_THRUSTER_RADIUS / THRUSTER_RADIUS)
             nozzles.append((centre[0], centre[1], exit_z))
-    for step, region in enumerate(PLATES[letter]):  # on the ceiling, between the lifts
-        _ceiling_plate(into.marks, region, inner, centre_z, MEDIUM_RING_WIDTH * 0.4,
-                       (step + 0.5) * math.tau / MEDIUM_SPOKES, 3.0 * 1.5)
 
 
 def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255), rings: int = 1,
@@ -488,9 +594,10 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
                                        for step in range(4)]
     _level_sides(sides, side_plating, -half_width, half_width, inner_radius, radius, small_engines,
                  random.Random(f'{seed}:small'))
+    small_hub = Builder(sun_colour)
     wall(spinning, HUB_RADIUS * a, hub_front, -hub_front, True, hull_tile)
-    disc(spinning, hub_front, HUB_RADIUS * a, -1.0, hull_tile)
-    disc(spinning, -hub_front, HUB_RADIUS * a, 1.0, hull_tile)
+    disc(small_hub, hub_front, HUB_RADIUS * a, -1.0, HUB_TILE)
+    disc(small_hub, -hub_front, HUB_RADIUS * a, 1.0, HUB_TILE)
     spokes = Builder(sun_colour)
     for step in range(4):
         angle = step * math.pi / 2.0
@@ -512,19 +619,22 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
             nozzles.append((centre[0], centre[1], thruster_z))
 
     fixed = Builder(sun_colour)
-    middle = _Middle(*(Builder(sun_colour) for _ in range(7)))
+    middle = RingMeshes(*(Builder(sun_colour) for _ in range(8)))
     rear_z = half_width
     largest_radius = radius
     if rings > 1:
-        _chamber(fixed, chamber_start(radius), hull_tile)
-        _middle_ring(middle, medium_centre_z(radius), 'B', nozzles, random.Random(f'{seed}:medium'))
+        build_chamber(fixed, chamber_start(radius), hull_tile)
+        chamber = (CHAMBER_WIDTH / 2.0, CHAMBER_HEIGHT / 2.0)
+        _middle_ring(middle, medium_centre_z(radius), 'B', nozzles, random.Random(f'{seed}:medium'),
+                     (chamber, chamber if rings > 2 else None))
         thruster_z = medium_centre_z(radius) - MEDIUM_RING_WIDTH / 2.0 - MEDIUM_THRUSTER_LENGTH
         plume_scale = MEDIUM_THRUSTER_RADIUS / THRUSTER_RADIUS
         rear_z = medium_centre_z(radius) + MEDIUM_RING_WIDTH / 2.0
         largest_radius = MEDIUM_RING_RADIUS
     if rings > 2:  # the third ring, equal to the second, with no thrusters: its exhaust would hit the second
-        _chamber(fixed, chamber_start(radius, 1), hull_tile)
-        _middle_ring(middle, medium_centre_z(radius, 1), 'C', None, random.Random(f'{seed}:third'))
+        build_chamber(fixed, chamber_start(radius, 1), hull_tile)
+        _middle_ring(middle, medium_centre_z(radius, 1), 'C', None, random.Random(f'{seed}:third'),
+                     (chamber, None))
         rear_z = medium_centre_z(radius, 1) + MEDIUM_RING_WIDTH / 2.0
     half_w, half_h = HANGAR_WIDTH * a / 2.0, HANGAR_HEIGHT * a / 2.0
     hangar = Builder(sun_colour)
@@ -595,7 +705,7 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
 
     spinning_marks = Builder(sun_colour)
     offset = 1.5  # m, the marks stand off the walls: nearer, they flicker (depth fighting) as the ring turns
-    for step, region in enumerate(PLATES['A']):  # on the ceiling, between the spokes
+    for step, region in enumerate(PLATES['A'][:4]):  # on the ceiling, between the spokes
         _ceiling_plate(spinning_marks, region, inner_radius, 0.0, RING_WIDTH * a * 0.4, (step + 0.5) * math.pi / 2.0,
                        offset)
 
@@ -628,6 +738,7 @@ def make_model(radius: float, sun_colour: tuple[int, int, int] = (255, 255, 255)
         spinning_hull=spinning.build(), walls=walls.build(), medium_walls=middle.walls.build(),
         medium_panes=middle.panes.build(), sides=sides.build(),
         side_plating=side_plating.build(), medium_side_plating=middle.side_plating.build(), spokes=spokes.build(),
+        plumes_on='medium' if medium else 'small', hub=small_hub.build(), medium_hub=middle.hub.build(),
         medium_hull=middle.hull.build(), medium_spokes=middle.spokes.build(), medium_sides=middle.sides.build(),
         fixed_hull=fixed.build(),
         hangar=hangar.build(), interior=interior.build(), doors=doors.build(),
