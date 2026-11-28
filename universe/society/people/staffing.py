@@ -157,7 +157,7 @@ class Staffing:
             role: Role = ROLES_BY_NAME[role_name]
             if from_life:
                 person = Person.from_life(self.residents.by_seed[seed].life, self.settlement, role, hired_at,
-                                          self.residents.name_giver)
+                                          self.residents.name_giver, born_here=seed in self.residents.born_here)
             else:
                 person = Person(seed, self.settlement, role, hired_at)
             self.everyone.append(person)
@@ -277,7 +277,8 @@ class Staffing:
 
     def _hire_resident(self, resident: Resident, role: Role, when: datetime) -> None:
         from universe.society.people.person import Person  # local: the people load the world
-        person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver)
+        person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver,
+                                  born_here=resident.life.seed in self.residents.born_here)
         index: int = self._employ(person)
         self.residents.hired(resident, person, index)
         self.residents.chronicle.append((when, 'job', (resident.life.seed,), role.name))
@@ -285,7 +286,8 @@ class Staffing:
     def _hire_returner(self, resident: Resident, role: Role, when: datetime) -> None:
         from universe.society.people.household import past  # local: the people load the world
         from universe.society.people.person import Person
-        person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver)
+        person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver,
+                                  born_here=resident.life.seed in self.residents.born_here)
         index: int = self._employ(person)
         self.residents.come_back(resident, past(resident.life, when, since=resident.left_at), person, index, when)
 
@@ -321,7 +323,8 @@ class Staffing:
 # The kinds of the residents' chronicle (residents.py) that are tidings, as which happening.
 _CHRONICLED: dict[str, tidings.Happening] = {
     'couple': tidings.Happening.COUPLE, 'separation': tidings.Happening.SEPARATION,
-    'birth': tidings.Happening.BIRTH, 'death': tidings.Happening.DEATH, 'job': tidings.Happening.NEW_JOB,
+    'birth': tidings.Happening.BIRTH, 'death': tidings.Happening.DEATH, 'widowed': tidings.Happening.WIDOWED,
+    'job': tidings.Happening.NEW_JOB,
     'return': tidings.Happening.RETURN, 'university': tidings.Happening.LEFT_TO_STUDY,
     'unemployed': tidings.Happening.LEFT_JOBLESS,
 }

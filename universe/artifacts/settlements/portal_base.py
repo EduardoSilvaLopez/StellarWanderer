@@ -218,7 +218,7 @@ class PortalBase(Body, Settlement):
     def name(self) -> str:  # pyright: ignore[reportIncompatibleVariableOverride] - it changes at the fourth size
         """The base's name: "Protecting-..." until the fourth size. Then the Ringmasters are gone, and the last worthy
         one (sociability plus empathy over `WORTHY_TRAITS`), tried from the last one back, gives the base their first
-        name in place of "Protecting": "Peter's-Solicitude", "Thomas'-Solicitude". With none worthy it keeps its name.
+        name in place of "Protecting-": "Peter's Solicitude", "Thomas' Solicitude". With none worthy it keeps its name.
         Worked out from the staffing history, so the same every time, and nothing saved."""
         if not self.is_grand:
             return self._protecting_name
@@ -236,7 +236,7 @@ class PortalBase(Body, Settlement):
             else:
                 first = worthy.name
                 possessive = f"{first}'" if first.lower().endswith('s') else f"{first}'s"
-                self._grand_name = self._protecting_name.replace("Protecting", possessive, 1)
+                self._grand_name = self._protecting_name.replace("Protecting-", f"{possessive} ", 1)
         return self._grand_name
 
     def _generate_name(self, rnd: random.Random) -> str:

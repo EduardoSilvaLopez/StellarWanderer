@@ -14,11 +14,12 @@ from unittest import mock
 import game_environment as gem
 from common.paths import data_path
 from universe.society.people import knowledge
-from universe.society.politics import political_entity
+from universe.society.politics import political_entity, tidings
 from universe.society.politics.expansion_history import ExpansionHistory, SystemHistory
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
+    from universe.society.people.person import Person
     from universe.bodies.world import World
     from universe.structure.stellar_system import StellarSystem
 
@@ -57,10 +58,28 @@ COLUMNS: tuple[Column, ...] = (
 
 @dataclass
 class Row:
-    """A line of the tree: its name, its cells by column key (raw values), and, if it opens, what is under it."""
+    """A line of the tree: its name, its cells by column key (raw values), and, if it opens, what is under it. A
+    settlement's line also says which settlement it is, so that its people can be shown."""
     name: str
     cells: dict[str, Any]
     children: Optional[Callable[[], list[Row]]] = None
+    settlement: Optional[Settlement] = None
+
+
+PEOPLE_COLUMNS: tuple[Column, ...] = (
+    Column('role', "Role", 150, False),
+    Column('pronoun', "Pronoun", 75, False),
+    Column('age', "Age", 50, True),
+    Column('ring', "Ring", 50, False),
+    Column('ethnicity', "Ethnicity", 85, False),
+    Column('language', "Language", 150, False),
+    Column('loyalty', "Loyalty", 65, True),
+    Column('empathy', "Empathy", 65, True),
+    Column('sociability', "Sociability", 85, True),
+    Column('education', "Education", 90, False),
+    Column('rising', "Raised", 110, False),
+    Column('born', "Born in", 140, False),
+)
 
 
 def size_class(size: int) -> str:
@@ -210,5 +229,105 @@ class Chart:
             'founded': day(settlement.founded_at),
             'size': size,
             'class': size_class(size) if kind != "Portal base" else "",
-        })
+        }, settlement=settlement)
+    # endregion
+
+    # region People
+    def people_of(self, settlement: Settlement) -> list[Row]:
+        """The people of a settlement at the date: those who work there, and those who live there with them (retired and
+        unemployed included). Each opens into their life so far, in order, from the settlement's chronicle (see tidings)."""
+        from universe.society.people import staffing_cache  # local: the replay may cache, which a chart must not write
+        with mock.patch.object(staffing_cache, 'store', lambda *_args: None):
+            now: datetime = gem.current_environment.date_time
+            settlement.generate_staff(now)
+            residents = settlement.staffing.residents
+            people: dict[int, Person] = {person.seed: person for person in settlement.staff}
+            for resident in residents.by_seed.values():
+                if not resident.gone and resident.life.dob <= now and resident.life.seed not in people:
+                    people[resident.life.seed] = residents.person_of(resident, now)
+            return [self._person_row(settlement, person) for person in people.values()]
+
+    def _person_row(self, settlement: Settlement, person: Person) -> Row:
+        from universe.society.people.contact import education_level  # local: the contacts load the people
+        now: datetime = gem.current_environment.date_time
+        names: str = person.name_language if person.name_language == person.surname_language \
+            else f"{person.name_language} / {person.surname_language}"
+        cells: dict[str, Any] = {
+            'role': 'Retiree' if person.retirement_at <= now else person.role.name,
+            'pronoun': person.pronoun.name.capitalize(),
+            'age': int(person.age),
+            'ring': settlement.ring_of(person) or "",
+            'ethnicity': person.race.name.capitalize(),
+            'language': names,
+            'loyalty': round(person.loyalty100),
+            'empathy': round(person.empathy100),
+            'sociability': round(person.sociability100),
+            'education': education_level(person.education),
+            'rising': person.rising.name.capitalize(),
+            'born': person.place_of_birth,
+        }
+        events: list[Any] = self._life_of(settlement, person)
+        return Row(f"{person.name} {person.surname}", cells,
+                   lambda: [Row(self._event_line(event), {}) for event in events])
+
+    def _life_of(self, settlement: Settlement, person: Person) -> list[Any]:
+        """The events of a person's life up to the date, in order: their birth, their hiring, and what the settlement's
+        chronicle has of them (the couples, the children, the departures, the deaths)."""
+        from universe.society.people.staffing import _CHRONICLED  # local: the chart reads the chronicle's kinds
+        now: datetime = gem.current_environment.date_time
+        staffing = settlement.staffing
+        residents = staffing.residents
+        name: str = f"{person.name} {person.surname}"
+        born: str = f"{person.dob.date().isoformat()}  Born in {person.place_of_birth}."
+        events: list[tuple[datetime, Any]] = [(person.dob, born)]
+        hired_by_chronicle: bool = False
+        records: list = []  # the history from before the arrivals, then the chronicle: each record once
+        seen: set = set()
+        for record in residents.history + residents.chronicle:
+            if record[:3] not in seen:
+                seen.add(record[:3])
+                records.append(record)
+        for when, kind, seeds_, role in records:
+            if person.seed not in seeds_ or when > now:
+                continue
+            if kind == 'moved in':
+                events.append((when, f"{when.date().isoformat()}  {name} moved in."))
+                continue
+            if kind in ('job', 'return') and seeds_[0] == person.seed:
+                hired_by_chronicle = True
+            if kind in ('birth', 'widowed'):  # the child, or the dead, first: the same line for each of them
+                names = [residents.name_of(seed, when) for seed in seeds_]
+            else:
+                names = [name] + [residents.name_of(seed, when) for seed in seeds_ if seed != person.seed]
+            event = tidings.Event(when.date(), _CHRONICLED[kind], subject=name, settlement=settlement,
+                                  facts={'names': names, 'role': role})
+            events.append((when, event))
+        hired_here: bool = any(hired is person for hired in staffing.everyone)
+        if not hired_by_chronicle and hired_here and person.hired_at <= now:
+            event = tidings.Event(person.hired_at.date(), tidings.Happening.NEW_JOB, subject=name,
+                                  settlement=settlement, facts={'names': [name], 'role': person.role.name})
+            events.append((person.hired_at, event))
+        for when, retired in staffing.retirements:
+            if retired.seed == person.seed and when <= now:
+                events.append((when, tidings.Event(when.date(), tidings.Happening.RETIREMENT, subject=name,
+                                                   settlement=settlement)))
+        for when, arrested in staffing.arrests:
+            if arrested.seed == person.seed and when <= now:
+                events.append((when, tidings.Event(when.date(), tidings.Happening.ARREST, subject=name,
+                                                   settlement=settlement)))
+        events.sort(key=lambda pair: pair[0])
+        return [event for _, event in events]
+
+    @staticmethod
+    def _event_line(event: Any) -> str:
+        """What an event of a life is told as, with its day (see tidings for the kinds)."""
+        if isinstance(event, str):
+            return event
+        if event.happening is tidings.Happening.RETIREMENT:
+            text = f"{event.subject} retired."
+        elif event.happening is tidings.Happening.ARREST:
+            text = f"{event.subject} was arrested."
+        else:
+            text = tidings._life_text(event)
+        return f"{event.day.isoformat()}  {text}"
     # endregion

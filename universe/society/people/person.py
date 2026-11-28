@@ -244,12 +244,12 @@ class Person:
 
     @classmethod
     def from_life(cls, life: Life, residency: Settlement, role: Role, hired_at: datetime,
-                  progenitor: Callable[[int], Person], dependent: bool = False) -> Person:
+                  progenitor: Callable[[int], Person], dependent: bool = False, born_here: bool = False) -> Person:
         """A person who lives in `residency` with their family (household.py), hired there for `role` at `hired_at`, or
         without a job (a pseudo-role: a minor, `dependent` under 16, or UNEMPLOYED). Born before their role, their
         ethnicity does not lean to it; a child born in a household takes what its Heritage says from its progenitors,
         whom `progenitor` gives by their seed. The role's nudges and the retirement come with the hire, as for the
-        staff."""
+        staff. One `born_here` was born into a household of `residency`, which is their birthplace."""
         person: Person = cls.__new__(cls)
         my_random = random.Random(life.seed)
         person.seed = life.seed
@@ -264,6 +264,8 @@ class Person:
         person._roll_traits(my_random, dependent=dependent)
         if life.heritage is not None:
             person._inherit(life.heritage, progenitor, my_random)
+        if born_here:
+            person._born_in = residency
         person._roll_life(my_random, residency.stellar_system.name)
         person._roll_end(my_random)
         person._init_state(residency)
@@ -372,9 +374,11 @@ class Person:
         self.sympathy100: float = 50.0
 
     def _roll_life(self, my_random: random.Random, fallback_world: str) -> None:
-        """What is drawn once the date of birth is known: the birthplace, childhood, hobby, perception and
-        ideology."""
-        self.planet_of_birth, self.place_of_birth = self._generate_place_of_birth(my_random, fallback_world, self.dob)
+        """What is drawn once the date of birth is known: the birthplace (unless they were born here, see from_life),
+        childhood, hobby, perception and ideology."""
+        if self._born_in is None:
+            self.planet_of_birth, self.place_of_birth = self._generate_place_of_birth(my_random, fallback_world,
+                                                                                      self.dob)
         self.childhood: str = self._generate_childhood(my_random)
         self.hobby: str = self._generate_hobby(my_random)
         self.perception: float = my_random.uniform(0, 100)
@@ -454,6 +458,28 @@ class Person:
         world: str = my_random.choices(biggest.worlds, weights=[big.size for big in biggest.worlds])[0].name \
             if biggest.worlds else fallback_world
         return world, ('a small city' if my_random.random() < 2 / 3 else 'a town') + ", " + world
+
+    _born_in: Any = None  # the settlement of one born into a household there (see from_life), else None
+
+    @property
+    def place_of_birth(self) -> str:
+        """Where they were born: the settlement they were born in, for one born into a household there (its name as it
+        is now), else the place drawn for them."""
+        if self._born_in is not None:
+            return f"{self._born_in.name}, {self._born_in.stellar_system.name}"
+        return self._place_of_birth
+
+    @place_of_birth.setter
+    def place_of_birth(self, value: str) -> None:
+        self._place_of_birth = value
+
+    @property
+    def planet_of_birth(self) -> str:
+        return self._born_in.stellar_system.name if self._born_in is not None else self._planet_of_birth
+
+    @planet_of_birth.setter
+    def planet_of_birth(self, value: str) -> None:
+        self._planet_of_birth = value
 
     def diploma_place(self) -> str:
         """Where they got their diploma: where they were born, unless that is a town (it has no college), and then one

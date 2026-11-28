@@ -346,15 +346,23 @@ def past(head: Life, arrival: datetime, since: Optional[datetime] = None) -> Hou
     from their 20th year, and their partner's before they met (one level, no further). Somebody who comes back to a
     settlement they left at `since` brings only what they made outside since then: their progenitors are known."""
     couples, born = _history(head, arrival, since)
-    household = Household(head, arrival, couples=couples, births=born)
     current: Optional[Couple] = couples[-1] if couples and couples[-1].end > arrival else None
-    keepers: set[int] = {head.seed}
+    partner_couples: List[Couple] = []
+    partner_born: List[Birth] = []
+    partner: Optional[Life] = None
     if current is not None:
-        household.partner = current.other(head)
-        keepers.add(household.partner.seed)
-        partner_couples, partner_born = _history(household.partner, current.start)
-        household.couples = partner_couples + couples
-        household.births = partner_born + born
+        partner = current.other(head)
+        partner_couples, partner_born = _history(partner, current.start)
+        if any(couple.end > current.start for couple in partner_couples):
+            # The partner was still in another couple when this one began: it is not one, nor its children.
+            couples = couples[:-1]
+            born = [birth for birth in born if birth.couple_seed != current.seed]
+            current, partner = None, None
+    household = Household(head, arrival, couples=partner_couples + couples, births=partner_born + born)
+    keepers: set[int] = {head.seed}
+    if current is not None and partner is not None:
+        household.partner = partner
+        keepers.add(partner.seed)
     household.children = [
         birth.child for birth in household.births
         if _lives_at_home(birth.child, arrival)

@@ -76,6 +76,8 @@ class Residents:
         # What happened to whom, as (when, kind, seeds, role): a couple, a separation, a birth (the child, then the
         # progenitors), a death, a job or a return (with the role), a departure to study or for want of a job.
         self.chronicle: List[Tuple[datetime, str, Tuple[int, ...], str]] = []
+        self.history: List[Tuple[datetime, str, Tuple[int, ...], str]] = []  # what happened before the arrivals
+        self.born_here: set[int] = set()  # the seeds of those born into a household here: it is their birthplace
         self._freed: bool = False  # whether a job was freed since after_fill last looked
         self._may_return: List[Resident] = []
         self._shown: Dict[int, Tuple[Role, bool, Person]] = {}  # the Persons of the residents without a job, as shown
@@ -113,12 +115,31 @@ class Residents:
         for couple in household.couples:
             self._lives.setdefault(couple.first.seed, couple.first)
             self._lives.setdefault(couple.second.seed, couple.second)
+        # What happened before they came: the couples and the children they had outside. Kept for the chart, not told as
+        # tidings: the settlement did not see it.
+        for couple in household.couples:
+            if couple.start <= when:
+                self.history.append((couple.start, 'couple', (couple.first.seed, couple.second.seed), ''))
+            # How it ends, even after they came: the chart shows it once its date is past (the partner may be elsewhere).
+            if couple.separated:
+                self.history.append((couple.end, 'separation', (couple.first.seed, couple.second.seed), ''))
+            else:  # ended by a death: the first one to die is the dead
+                dead, left = (couple.first, couple.second) if couple.first.death == couple.end \
+                    else (couple.second, couple.first)
+                self.history.append((couple.end, 'widowed', (dead.seed, left.seed), ''))
+        for birth in household.births:
+            parents = next((couple for couple in household.couples if couple.seed == birth.couple_seed), None)
+            if birth.child.dob <= when and parents is not None:
+                self.history.append((birth.child.dob, 'birth', (birth.child.seed, parents.first.seed,
+                                                                parents.second.seed), ''))
         mains: Dict[int, int] = {birth.child.seed: birth.main_progenitor for birth in household.births}
         for birth in household.births:
             self._lives.setdefault(birth.child.seed, birth.child)
         for life in household.members:
             if life.seed in self.by_seed:  # already here (a former partner hired earlier, say)
                 continue
+            if life.dob < when:  # born outside: the history has their moving in (not a tiding: the chart shows it)
+                self.history.append((when, 'moved in', (life.seed,), ''))
             resident = Resident(life, main_progenitor=mains.get(life.seed))
             if life.seed == head.seed:
                 resident.person, resident.hire_index = head, hire_index
@@ -220,6 +241,7 @@ class Residents:
             return
         self._lives[birth.child.seed] = birth.child
         self.chronicle.append((when, 'birth', (birth.child.seed, couple.first.seed, couple.second.seed), ''))
+        self.born_here.add(birth.child.seed)
         if birth.child.rising is Person.Rising.FAMILY:
             self._arrive(Resident(birth.child, main_progenitor=birth.main_progenitor), when)
     # endregion
@@ -326,8 +348,9 @@ class Residents:
         self.chronicle.append((when, 'return', (resident.life.seed,), person.role.name))
         self.move_in(household, person, hire_index, when)
 
-    def remove(self, resident: Resident, when: datetime) -> None:
-        """A resident is no longer here (dead, arrested, gone): their partner is single again, their job free."""
+    def remove(self, resident: Resident, when: datetime, ended: str = 'separation') -> None:
+        """A resident is no longer here (dead, arrested, gone): their partner is single again, their job free. Their
+        couple ends then, which the chronicle tells as `ended` (a death: 'widowed')."""
         resident.gone = True
         couple: Optional[Couple] = resident.couple
         if couple is not None:
@@ -336,13 +359,14 @@ class Residents:
             if other.couple is couple:
                 other.couple = None
                 if not other.gone:
+                    self.chronicle.append((when, ended, (resident.life.seed, other.life.seed), ''))
                     self._schedule_look(other, when, after_couple=True)
         if self.staffing.free_job(resident):
             self._freed = True
 
     def _die(self, resident: Resident, when: datetime) -> None:
         if not resident.gone:
-            self.remove(resident, when)
+            self.remove(resident, when, ended='widowed')
             self.deaths.append((when, resident))
             self.chronicle.append((when, 'death', (resident.life.seed,), ''))
     # endregion
@@ -357,7 +381,8 @@ class Residents:
             from universe.society.people.person import Person  # local: see _schedule_look
             life: Life = self._lives[seed]
             settlement = self.staffing.settlement
-            self._name_givers[seed] = Person.from_life(life, settlement, UNEMPLOYED, life.dob, self.name_giver)
+            self._name_givers[seed] = Person.from_life(life, settlement, UNEMPLOYED, life.dob, self.name_giver,
+                                                       born_here=seed in self.born_here)
         return self._name_givers[seed]
 
     def name_of(self, seed: int, when: datetime) -> str:
@@ -391,7 +416,8 @@ class Residents:
         dependent: bool = age < DEPENDENT_AGE_MAX
         shown = self._shown.get(resident.life.seed)
         if shown is None or shown[:2] != (role, dependent):
-            person = Person.from_life(resident.life, self.staffing.settlement, role, when, self.name_giver, dependent)
+            person = Person.from_life(resident.life, self.staffing.settlement, role, when, self.name_giver, dependent,
+                                      born_here=resident.life.seed in self.born_here)
             home: Optional[Person] = self.home_of(resident)
             person.workplace_address = home.workplace_address if home is not None else None
             shown = (role, dependent, person)
@@ -463,6 +489,7 @@ class Residents:
             'deaths': [(when, r.life.seed) for when, r in self.deaths],
             'returns': [(when, r.life.seed) for when, r in self.returns],
             'chronicle': list(self.chronicle),
+            'history': list(self.history),
             'may_return': [r.life.seed for r in self._may_return],
         }
 
@@ -501,6 +528,8 @@ class Residents:
         self.deaths = [(when, self.by_seed[seed]) for when, seed in data['deaths']]
         self.returns = [(when, self.by_seed[seed]) for when, seed in data['returns']]
         self.chronicle = list(data['chronicle'])
+        self.history = list(data.get('history', []))
+        self.born_here = {people[0] for _, kind, people, _ in self.chronicle if kind == 'birth'}
         self._may_return = [self.by_seed[seed] for seed in data['may_return']]
         self._name_givers = {}
         return hires

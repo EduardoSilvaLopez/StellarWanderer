@@ -49,6 +49,7 @@ class Happening(Enum):
     SEPARATION = 'separation'
     BIRTH = 'birth'
     DEATH = 'death'
+    WIDOWED = 'widowed'  # a couple ends by a death: the other partner is single again
     NEW_JOB = 'new job'
     RETURN = 'return'
     LEFT_TO_STUDY = 'left to study'
@@ -138,8 +139,8 @@ def _tiding_of(event: Event, system: StellarSystem) -> Optional[Tiding]:
         case Happening.ARREST:
             return Tiding(event.happening, event.day, Scope.SETTLEMENT, f"{event.subject} was arrested.",
                           event.settlement)
-        case Happening.COUPLE | Happening.SEPARATION | Happening.BIRTH | Happening.DEATH | Happening.NEW_JOB \
-                | Happening.RETURN | Happening.LEFT_TO_STUDY | Happening.LEFT_JOBLESS:
+        case Happening.COUPLE | Happening.SEPARATION | Happening.BIRTH | Happening.DEATH | Happening.WIDOWED \
+                | Happening.NEW_JOB | Happening.RETURN | Happening.LEFT_TO_STUDY | Happening.LEFT_JOBLESS:
             return Tiding(event.happening, event.day, Scope.SETTLEMENT, _life_text(event), event.settlement)
         case _:
             return None
@@ -159,6 +160,8 @@ def _life_text(event: Event) -> str:
             return f"{names[1]} and {names[2]} had a child: {names[0]}."
         case Happening.DEATH:
             return f"{names[0]} died."
+        case Happening.WIDOWED:  # the dead first, then the one left
+            return f"{names[0]} died, and {names[1]} is single again."
         case Happening.NEW_JOB:
             return f"{names[0]} started working as {role}."
         case Happening.RETURN:

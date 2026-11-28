@@ -2487,7 +2487,6 @@ class SettlementChat(Conversation):
                     " the Community is for."
                 )
 
-
     def talk_major(self) -> str:
         soc: float = self.interlocutor.sociability100
         if self.interlocutor.sympathy100 < 20:
@@ -2548,57 +2547,83 @@ class SettlementChat(Conversation):
     def talk_protection(self) -> str:
         # Only sociability matters here: it sets the verbosity.
         soc: float = self.interlocutor.sociability100
-        if self.interlocutor.role is SECURITY:
+        if random.random() < 0.5 or self.interlocutor.role is SECURITY:
             return self.talk_of_own_role(
-                ("Keep the peace. Nothing else.", "Watch. Wait. Step in if needed.", "Handle conflicts. Protect."),
                 (
-                    "We break up fights before they become problems. Talking first, always.",
-                    "The officers are there so nobody has to get hurt. We talk first. Then, if we must, we step in.",
-                    "The officers handle the conflicts. Trained to de-escalate, but ready to do what it takes.",
+                    "Keep the peace.",
+                    "Watch. Wait.",
+                    "Step in if needed.",
+                    "Handle conflicts.",
+                    "Protect."
+                ),
+                (
+                    "We break up fights before they escalate. Talking first, always.",
+                    "We are here so nobody gets hurt. We try to de-escalete first, always.",
+                    "We use violence only when everything else has failed.",
+                    "We handle conflicts. We are trained to de-escalate, but also for violence.",
+                    "There are no 'mysterious murders' here <laugh>. Serious crime is rare.",
                 ),
                 (
                     "The officers handle the conflicts. Trained to de-escalate, but ready to do what it takes. Force is"
-                    " the last resort. Psychology and social pressure enforce the law first.",
+                    " the last resort. Usually people do the right thing anyway, if not out of the kindness of their"
+                    " hearts, at least to keep their reputation. Nobody wants to be called 'Citizen' again.",
                     "I walk the square and see the fights before they start, and I talk people down. Most of the time"
-                    " it works. The rest of the time I'm ready to do what it takes, and I won't pretend otherwise."
-                    "\n\nWe go in when talking has failed. It's never a good day when we do.",
+                    " it works. The rest of the time... well, we train for that too.",
                     "When there's a fight, the first thing I do is listen to both sides. Sometimes that's all it takes."
                     " Sometimes it isn't, and then I do what has to be done.",
+                    "This is not a soap opera, so were not all the time running around and resoving mysterious murders"
+                    " <laugh>. Serious crime is rare. Maybe because this is Those-Who-Share. Theft does not make a lot"
+                    " of sense here, does it?",
+                    "Sometimes we get a call. You would not expect what an attentive janitor, a builder, a gardener,"
+                    " can realise about somebody who is not doing their job.",
+                    "Life is not a soap opera, but forensics is sometimes really necessary. Grim job, that one. More"
+                    " often than not, it is pure negligence what can cost a life. We all have a responsibility here.",
+                    "You know what astonishes me from foreigners in the soap operas? The crimes! They have invented"
+                    " so many crimes! 'counterfeiting'! 'duel break'! 'robbery'! 'disrespect'!"
+                    " And what the hell is 'insider trading'!?",
+                    "When I look outside, I think we have it simply here. People brawl. Yes, sometimes even kill."
+                    " But have you checked the crimes in the soap operas? That's creativity! 'infidelity'! 'fraud'!"
+                    " 'pretension'! 'misleading advertising'! And what the hell is a 'cartel'!?",
                 ),
             )
         if self.interlocutor.role is CHIEF_CAPTAIN:
             return self.talk_of_own_role(
-                ("Command. Orders. Uniform.", "Protect. Obey. Command.", "Lead them. Keep them safe."),
                 (
-                    "Officers: lieutenants, captains and more, all under the Ministry of Protection. Uniform, always.",
-                    "I command the armed posts and the defence platforms. Orders come down, and we carry them out.",
-                    "The armed posts and the Mobile Defence Platforms need someone who answers for them. That's me.",
+                    "Command. Orders. Uniform.",
+                    "Protect. Obey. Lead.",
+                    "Lead them. Keep them safe.",
                 ),
                 (
-                    "The officers, lieutenants, captains and so on, all depend on the Ministry of Protection. I command"
-                    " the armed posts here and the Mobile Defence Platforms of the system. People think we are only"
-                    " muscle. We decide when force is needed, and we answer for it afterwards.",
+                    "Officers: lieutenants, captains and more, all under the Ministry of Protection. Uniform, always.",
+                    "We command armed posts and defence platforms. Orders come down, and we carry them out. As long"
+                    " as they are legal, of course. If not, a Komisar is always on reach.",
+                    "The armed posts and the Mobile Defence Platforms need officers. That's us.",
+                    "I served in a Mobile Defence Platform. Our job there is to imagine the horrible.",
+                ),
+                (
+                    "The officers, lieutenants, captains and so on, all depend on the Ministry of Protection. We"
+                    " command security, but also armed posts and Platforms. Some people"
+                    " concentrate on the muscle. But the use of force is always controlled. And we answer for it"
+                    " afterwards.",
                     "Protecting the Community is a hard duty, and the officers carry its weight. We wear the uniform so"
-                    " people know who we are. A decision can save a settlement, or cost one. I try to make sure it's"
+                    " people know who we are. A decision can save a life, or cost one. I try to make sure it's"
                     " the first.",
-                    "Command is not a matter of shouting. Officers listen, decide, and then the whole post moves. I"
-                    " take"
+                    "Command is not a matter of shouting. We listen, decide, and then the whole post moves. I take"
                     " that weight every shift, and I don't put it down at night.",
                 ),
             )
 
         if soc < 20:
             return "Handle conflicts. Protect."
-        elif soc < 80:
+        if soc < 80:
             return (
                 "Security officers, captains and more are part of the Ministry of Protection."
                 " You have to wear uniform."
             )
-        else:
-            return (
-                "Security officers handle the conflicts. Trained to de-escalate, but ready to do what it takes."
-                " Then come the officers: lieutenants, captains and so on, all  depend on the Ministry of Protection."
-            )
+        return (
+            "Security officers handle the conflicts. Trained to de-escalate, but ready to do what it takes."
+            " Then come the officers: lieutenants, captains and so on, all  depend on the Ministry of Protection."
+        )
 
     def talk_researcher(self) -> str:
         if self.interlocutor.role is RESEARCHER:
@@ -2771,7 +2796,7 @@ class SettlementChat(Conversation):
 
 # endregion
 
-#region Promotion
+# region Promotion
     def promotion_effects(self) -> str:
         """What the one who has the say when the pilot leaves (Settlement.officer_for_leaving) tells and gives a pilot
         who has earned the next step of the promotions (see promotion.py), when the pilot presents themselves to them:
@@ -2865,7 +2890,7 @@ class SettlementChat(Conversation):
             self.player.ship.upgrade_to(TwsHauler)
 #endregion Promotion
 
-#region Give away mine codes
+# region Give away mine codes
     def talk_give_away_the_mine_codes(self) -> str:
         """The pilot gives the control of all their mines in this system to the Community. Only the Coordinator and the
         chief are responsible for that; anybody else, the Komisar included, sends the pilot to them."""

@@ -54,8 +54,10 @@ class ChartWindow:
         self.status.pack(side=tk.LEFT)
 
     def _build_tree(self) -> None:
-        frame = ttk.Frame(self.root)
-        frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=8)
+        self.notebook = ttk.Notebook(self.root)
+        self.notebook.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=8)
+        frame = ttk.Frame(self.notebook)
+        self.notebook.add(frame, text="Tree")
         keys: list[str] = [column.key for column in model.COLUMNS]
         self.tree = ttk.Treeview(frame, columns=keys, selectmode='browse')
         self.tree.heading('#0', text="Name", command=lambda: self._sort('#0'))
@@ -70,6 +72,81 @@ class ChartWindow:
         vertical.pack(side=tk.RIGHT, fill=tk.Y)
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.tree.bind('<<TreeviewOpen>>', lambda _event: self._open(self.tree.focus()))
+        self.tree.bind('<<TreeviewSelect>>', lambda _event: self._selected())
+        self._build_people()
+
+    def _build_people(self) -> None:
+        """The People tab: the people of the settlement selected in the tree, each opening into the events of their life."""
+        frame = ttk.Frame(self.notebook)
+        self.notebook.add(frame, text="People")
+        self.people_frame: ttk.Frame = frame
+        keys: list[str] = [column.key for column in model.PEOPLE_COLUMNS]
+        self._people_rows: dict[str, model.Row] = {}  # the people of the tab, by item (their events are not in it)
+        self._people_sorted_by: Optional[tuple[str, bool]] = None  # the column and whether it is descending
+        self.people = ttk.Treeview(frame, columns=keys, selectmode='browse')
+        self.people.heading('#0', text="Name", command=lambda: self._sort_people('#0'))
+        self.people.column('#0', width=300, stretch=False)
+        for column in model.PEOPLE_COLUMNS:
+            self.people.heading(column.key, text=column.heading, command=lambda key=column.key: self._sort_people(key))
+            self.people.column(column.key, width=column.width, stretch=False, anchor=tk.E if column.numeric else tk.W)
+        vertical = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.people.yview)
+        horizontal = ttk.Scrollbar(frame, orient=tk.HORIZONTAL, command=self.people.xview)
+        self.people.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+        horizontal.pack(side=tk.BOTTOM, fill=tk.X)
+        vertical.pack(side=tk.RIGHT, fill=tk.Y)
+        self.people.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+    def _selected(self) -> None:
+        """A settlement clicked in the tree: its people at the date are made, and shown in the People tab."""
+        selection = self.tree.selection()
+        row: Optional[model.Row] = self._rows.get(selection[0]) if selection else None
+        if row is None or row.settlement is None or self.chart is None:
+            return
+        settlement = row.settlement
+        self._busy(f"Making the people of {settlement.name}...")
+        try:
+            people: list[model.Row] = self.chart.people_of(settlement)
+        except Exception as error:  # the window stays open, whatever the settlement does
+            traceback.print_exc()
+            self._say(f"Failed to make the people of {settlement.name}: {error}", error=True)
+            return
+        finally:
+            self.root.configure(cursor='')
+        self.people.delete(*self.people.get_children())
+        self._people_rows.clear()
+        for person in sorted(people, key=lambda row: row.name):
+            values = [self._text(person.cells.get(column.key)) for column in model.PEOPLE_COLUMNS]
+            item = self.people.insert('', tk.END, text=person.name, values=values)
+            self._people_rows[item] = person
+            for line in (person.children() if person.children else []):
+                self.people.insert(item, tk.END, text=line.name)
+        if self._people_sorted_by is not None:
+            self._sort_people_by(*self._people_sorted_by)
+        self.notebook.tab(self.people_frame, text=f"People: {settlement.name}")
+        self.notebook.select(self.people_frame)
+        self._say(f"{len(people)} people in {settlement.name} on {model.day(self.chart.date)}.")
+
+    def _sort_people(self, key: str) -> None:
+        """Sorts the people by a column; the same column again reverses it. Their events keep their order."""
+        descending: bool = self._people_sorted_by == (key, False)
+        self._people_sorted_by = (key, descending)
+        self._sort_people_by(key, descending)
+
+    def _sort_people_by(self, key: str, descending: bool) -> None:
+        numeric: bool = key != '#0' and next(column for column in model.PEOPLE_COLUMNS if column.key == key).numeric
+
+        def sort_key(item: str) -> tuple[bool, Any]:
+            row: model.Row = self._people_rows[item]
+            value: Any = row.name.lower() if key == '#0' else row.cells.get(key)
+            if isinstance(value, str):
+                value = value.lower()
+            return value is None, (value if value is not None else (0 if numeric else ""))
+
+        items: list[str] = [item for item in self.people.get_children('') if item in self._people_rows]
+        present: list[str] = [item for item in items if not sort_key(item)[0]]
+        absent: list[str] = [item for item in items if sort_key(item)[0]]
+        for index, item in enumerate(sorted(present, key=sort_key, reverse=descending) + absent):
+            self.people.move(item, '', index)
     # endregion
 
     # region Showing a galaxy
