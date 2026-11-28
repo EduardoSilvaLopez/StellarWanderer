@@ -56,6 +56,7 @@ class Staffing:
         self.everyone: List[Person] = []  # all hired so far, in order of hire: index N is the Nth person
         self._from_life: List[bool] = []  # for each of everyone: hired here as a resident (Person.from_life), or not
         self._started: bool = False  # whether advance was called: the first call may resume from the cache
+        self._advancing: bool = False  # whether a replay is under way (see advance)
         self.teams: Dict[Role, int] = {}  # the teams of each role now, from the settlement's size
         self._present: Dict[Role, List[Person]] = {}
         self._gone: set[int] = set()  # indices of the people who have left
@@ -78,7 +79,22 @@ class Staffing:
         """When the staff changes next (a departure or an enlargement), None if never."""
         return self.events[0][0] if self.events else None
 
+    @property
+    def advancing(self) -> bool:
+        """Whether a replay is under way: then a person being made must not replay the staff again."""
+        return self._advancing
+
     def advance(self, until: datetime) -> bool:
+        """Brings the replay up to `until`, unless one is under way (then nothing happens: it is the same replay)."""
+        if self._advancing:
+            return False
+        self._advancing = True
+        try:
+            return self._advance(until)
+        finally:
+            self._advancing = False
+
+    def _advance(self, until: datetime) -> bool:
         """Replays everything that happens up to `until`, resuming the first time from the cache if it has this
         replay up to a date before it, and keeping it there if it took long. Returns whether the staff changed."""
         changed = False
@@ -198,17 +214,20 @@ class Staffing:
         """A newcomer for `role`, from outside."""
         # local: the people load the world, which loads the settlements
         from universe.society.people.person import Person
-        index = len(self.everyone)
         person = Person(seeds.derive(self.settlement.seed, 'person', self._newcomers), self.settlement, role, when)
         self._newcomers += 1
-        self._employ(person, index, from_life=False)
+        self._employ(person, from_life=False)
         return person
 
-    def _employ(self, person: Person, index: int, from_life: bool = True) -> None:
+    def _employ(self, person: Person, from_life: bool = True) -> int:
+        """Adds a hire to the staff, as the last one, and returns its index. The index is taken here, not before the
+        Person is made: making a Person can read the settlement's name, which can replay the staff."""
+        index = len(self.everyone)
         self.everyone.append(person)
         self._from_life.append(from_life)
         self._present.setdefault(person.role, []).append(person)
         heapq.heappush(self.events, (person.departure_at, _DEPARTURE, index))
+        return index
 
     def _families_move_in(self, when: datetime) -> None:
         """The settlement reaches the size of families: the staff present become residents, and their families come."""
@@ -250,26 +269,25 @@ class Staffing:
             elif pair is not None:
                 self._hire_resident(pair[0], pair[1], when)
             else:
-                index: int = len(self.everyone)
                 newcomer: Person = self._hire(free[0], when)
+                index: int = len(self.everyone) - 1  # the newcomer, hired last
                 degree = newcomer.role.degree_required
                 life = Life(core_of(newcomer.seed, degree=degree), newcomer.dob, degree=degree)
                 self.residents.move_in(past(life, when), newcomer, index, when)
 
     def _hire_resident(self, resident: Resident, role: Role, when: datetime) -> None:
         from universe.society.people.person import Person  # local: the people load the world
-        index: int = len(self.everyone)
         person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver)
+        index: int = self._employ(person)
         self.residents.hired(resident, person, index)
-        self._employ(person, index)
+        self.residents.chronicle.append((when, 'job', (resident.life.seed,), role.name))
 
     def _hire_returner(self, resident: Resident, role: Role, when: datetime) -> None:
         from universe.society.people.household import past  # local: the people load the world
         from universe.society.people.person import Person
-        index: int = len(self.everyone)
         person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver)
+        index: int = self._employ(person)
         self.residents.come_back(resident, past(resident.life, when, since=resident.left_at), person, index, when)
-        self._employ(person, index)
 
 
     def arranged(self, role: Role) -> List[Person]:
@@ -298,6 +316,29 @@ class Staffing:
     def staff(self) -> List[Person]:
         """Everyone present, in the order of the roles and then of `arranged`."""
         return [person for role in self.teams for person in self.arranged(role)]
+
+
+# The kinds of the residents' chronicle (residents.py) that are tidings, as which happening.
+_CHRONICLED: dict[str, tidings.Happening] = {
+    'couple': tidings.Happening.COUPLE, 'separation': tidings.Happening.SEPARATION,
+    'birth': tidings.Happening.BIRTH, 'death': tidings.Happening.DEATH, 'job': tidings.Happening.NEW_JOB,
+    'return': tidings.Happening.RETURN, 'university': tidings.Happening.LEFT_TO_STUDY,
+    'unemployed': tidings.Happening.LEFT_JOBLESS,
+}
+
+
+@tidings.source
+def _lives(system: StellarSystem, first: date, last: date) -> Iterator[tidings.Event]:
+    """What happened in the lives of the residents of a settlement of this system is a tiding of that settlement only:
+    the names (`facts['names']`, in the order of the chronicle's seeds) and the role, if any (`facts['role']`)."""
+    for settlement in system.settlements():
+        settlement.generate_staff()
+        residents = settlement.staffing.residents
+        for when, kind, people, role in residents.chronicle:
+            if first <= when.date() <= last:
+                names = [residents.name_of(seed, when) for seed in people]
+                yield tidings.Event(when.date(), _CHRONICLED[kind], system, subject=names[0], settlement=settlement,
+                                    facts={'names': names, 'role': role})
 
 
 @tidings.source

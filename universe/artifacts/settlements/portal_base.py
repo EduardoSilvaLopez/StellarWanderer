@@ -26,8 +26,9 @@ from universe.society.people.role import (
     KOMISAR, MAJOR, RINGMASTER, Role, SECURITY, SHIFT_HOURS, STEVEDORE, STUDENT_AGE_MAX, TEACHER,
 )
 from universe.artifacts.settlements.portal_base_solid import (
-    DOCK_SHAFT_DEPTH, DOCK_SHAFT_WIDTH, FLOOR_RADIUS_FRACTION, GrandPortalBaseSolid, LARGE_RING_RADIUS,
-    MEDIUM_RING_RADIUS, PortalBaseSolid, dock_cavity_contains, dock_shaft_start, grand_extent, medium_extent,
+    DOCK_SHAFT_DEPTH, DOCK_SHAFT_WIDTH, FLOOR_RADIUS_FRACTION, GrandPortalBaseSolid, LARGE_RING_RADIUS, LARGE_SPOKES,
+    MEDIUM_RING_RADIUS, MEDIUM_SPOKES, SPOKES, PortalBaseSolid, dock_cavity_contains, dock_shaft_start, grand_extent,
+    medium_extent,
 )
 from universe.artifacts.settlements.settlement import Settlement, SettlementFocus
 from universe.artifacts.settlements.settlement_kind import SettlementKind
@@ -135,6 +136,7 @@ class PortalBase(Body, Settlement):
     MEDIUM_FROM_SIZE = 2  # the size from which the base has the medium ring
     THIRD_RING_FROM_SIZE = 3  # and the third ring, equal to it
     GRAND_FROM_SIZE = 4  # the size of the large ring and the docking shaft: no small ring any more
+    WORTHY_TRAITS = 100.0  # sociability plus empathy over this: a Ringmaster worthy to give the base their name
     MOUTH_DEPTH = 48.0  # m, from the ring's centre to the mouth of the hangar, at the reference radius (100 m)
     BERTH_CLEARANCE = 200.0  # m, how far in front of the mouth the ship is put when the pilot leaves
     DOCK_MAX_SPEED = 1.0  # m/s relative to the base: the ship docks only below this, inside the docking place
@@ -167,7 +169,8 @@ class PortalBase(Body, Settlement):
         self._solids: tuple[PortalBaseSolid, ...] = tuple(PortalBaseSolid(self.ring_radius, rings)
                                                           for rings in (1, 2, 3))
         self._grand_solid: GrandPortalBaseSolid = GrandPortalBaseSolid(self.ring_radius)
-        self.name: str = self._generate_name(my_random)
+        self._protecting_name: str = self._generate_name(my_random)  # its name until the fourth size
+        self._grand_name: Optional[str] = None  # and from then (see `name`), once worked out
         Settlement.__init__(self, self.seed, enlargement_dates)
         self.focus: SettlementFocus = SettlementFocus.ADMINISTRATION
         self.clearance_announced: bool = False  # not saved: the cleared pilot was told of the approach (PortalDefence)
@@ -210,6 +213,31 @@ class PortalBase(Body, Settlement):
     def solid(self) -> PortalBaseSolid | GrandPortalBaseSolid:
         """What a ship cannot fly through, as the base is now."""
         return self._grand_solid if self.is_grand else self._solids[self.ring_count - 1]
+
+    @property
+    def name(self) -> str:  # pyright: ignore[reportIncompatibleVariableOverride] - it changes at the fourth size
+        """The base's name: "Protecting-..." until the fourth size. Then the Ringmasters are gone, and the last worthy
+        one (sociability plus empathy over `WORTHY_TRAITS`), tried from the last one back, gives the base their first
+        name in place of "Protecting": "Peter's-Solicitude", "Thomas'-Solicitude". With none worthy it keeps its name.
+        Worked out from the staffing history, so the same every time, and nothing saved."""
+        if not self.is_grand:
+            return self._protecting_name
+        if self.staffing.advancing:  # a person is being made by the replay: the name is not worked out, nor kept, yet
+            return self._grand_name or self._protecting_name
+        if self._grand_name is None:
+            grown = self.enlargement_dates[self.GRAND_FROM_SIZE - 1]
+            self.staffing.advance(grown)  # the history up to then at least, for the Ringmasters hired before it
+            ringmasters = [person for person in self.staffing.everyone
+                           if person.role is RINGMASTER and person.hired_at < grown]
+            worthy = next((person for person in reversed(ringmasters)
+                           if person.sociability100 + person.empathy100 > self.WORTHY_TRAITS), None)
+            if worthy is None:
+                self._grand_name = self._protecting_name
+            else:
+                first = worthy.name
+                possessive = f"{first}'" if first.lower().endswith('s') else f"{first}'s"
+                self._grand_name = self._protecting_name.replace("Protecting", possessive, 1)
+        return self._grand_name
 
     def _generate_name(self, rnd: random.Random) -> str:
         entity = self._stellar_system.political_entity
@@ -305,8 +333,18 @@ class PortalBase(Body, Settlement):
                 result.append(residents.person_of(resident, now))
         return result
 
-    def residency_line(self) -> str:
-        return f"Portal base {self.name}, {self._stellar_system.name}"
+    def residency_line(self, person: Person) -> str:
+        """Also the ring and the zone of the person's home: their household's (see Residents.home_of), else theirs. The
+        zone is a section of the ring, as on its ceiling."""
+        self.generate_staff()
+        residents = self.staffing.residents
+        resident = residents.by_seed.get(person.seed)
+        home: Person = (residents.home_of(resident) if resident is not None else None) or person
+        ring: str = self.ring_of(home) or 'A'
+        sections: int = SPOKES if ring == 'A' and not self.is_grand \
+            else LARGE_SPOKES if ring == 'C' and self.is_grand else MEDIUM_SPOKES
+        zone: int = 1 + random.Random(seeds.derive(home.seed, 'zone')).randrange(sections)
+        return f"Portal base {self.name}, {ring}{zone}, {self._stellar_system.name}"
 
     def place_details(self) -> list[str]:
         system = self._stellar_system

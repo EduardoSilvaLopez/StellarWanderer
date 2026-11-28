@@ -76,9 +76,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-11-26 (5/13)
 
-### 2026-11-27 (6/13)
-
-> STARTED: Extra time: 209h00' + 16:30 - 
+> STARTED: Extra time: 209h00' + 16:30 - 19:45 + 11:15 - 12:30
 
   * Portal base 4 - present and name ("Charlie-Solicitude" but only sometimes)
   * Portal base 4 - structure.
@@ -89,6 +87,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Portal base 5 - structure.
 
   * talk_life adds lines about family.
+  * New tidings from the familiar changes of any kind.
   * Rings map in Chat area: present the names, correct the "inner structure".
   * Extra: Fellows.
   * Extra: Friends and enemies.

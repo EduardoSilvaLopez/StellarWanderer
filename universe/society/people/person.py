@@ -618,7 +618,7 @@ class Person:
 
         from universe.artifacts.settlements.settlement import Settlement
         if isinstance(self.residency, Settlement):
-            result.append(('Residency', self.residency.residency_line()))
+            result.append(('Residency', self.residency.residency_line(self)))
         elif isinstance(self.residency, str):
             result.append(('Residency', self.residency))
         return result

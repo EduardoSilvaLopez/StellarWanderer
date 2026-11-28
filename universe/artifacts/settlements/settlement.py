@@ -192,8 +192,8 @@ class Settlement(Updatable):
         """The user-friendly address of the settlement."""
         raise NotImplementedError
 
-    def residency_line(self) -> str:
-        """Where the staff who live here are: a line of the person's record."""
+    def residency_line(self, person: Person) -> str:
+        """Where `person`, who lives here, is: a line of their record."""
         raise NotImplementedError
 
     def place_details(self) -> list[str]:

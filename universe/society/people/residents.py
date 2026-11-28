@@ -11,6 +11,8 @@ raised by the Community is a relative elsewhere: known (for the names), never a 
 
 Who left to study or for want of a job may come back when a job here is free for them (see returner), with the
 household they made outside: the longer away, the less willing.
+
+What changes in their lives is kept in `chronicle`, which the settlement tells as its tidings (staffing.py).
 """
 
 from __future__ import annotations
@@ -71,6 +73,9 @@ class Residents:
         self.departures: List[Tuple[datetime, Resident, str]] = []  # who left, when, and why
         self.deaths: List[Tuple[datetime, Resident]] = []
         self.returns: List[Tuple[datetime, Resident]] = []  # who came back, when
+        # What happened to whom, as (when, kind, seeds, role): a couple, a separation, a birth (the child, then the
+        # progenitors), a death, a job or a return (with the role), a departure to study or for want of a job.
+        self.chronicle: List[Tuple[datetime, str, Tuple[int, ...], str]] = []
         self._freed: bool = False  # whether a job was freed since after_fill last looked
         self._may_return: List[Resident] = []
         self._shown: Dict[int, Tuple[Role, bool, Person]] = {}  # the Persons of the residents without a job, as shown
@@ -167,6 +172,7 @@ class Residents:
             return
         partner: Resident = rng.choices(met, weights=[compatibility(resident.life, other.life) for other in met])[0]
         self._live_together(form(resident.life, partner.life, when), when)
+        self.chronicle.append((when, 'couple', (resident.life.seed, partner.life.seed), ''))
 
     def _live_together(self, couple: Couple, when: datetime) -> None:
         """Both partners of `couple` are here: it lasts to its end, with the births still to come."""
@@ -189,6 +195,7 @@ class Residents:
         the less sociable the likelier."""
         if not self._together(couple):
             return
+        self.chronicle.append((when, 'separation', (couple.first.seed, couple.second.seed), ''))
         rng = random.Random(seeds.derive(couple.seed, 'after'))
         for life in (couple.first, couple.second):
             resident = self.by_seed[life.seed]
@@ -212,6 +219,7 @@ class Residents:
         if not self._together(couple):
             return
         self._lives[birth.child.seed] = birth.child
+        self.chronicle.append((when, 'birth', (birth.child.seed, couple.first.seed, couple.second.seed), ''))
         if birth.child.rising is Person.Rising.FAMILY:
             self._arrive(Resident(birth.child, main_progenitor=birth.main_progenitor), when)
     # endregion
@@ -262,6 +270,9 @@ class Residents:
         """A resident leaves the settlement, with the minors they are the Main Progenitor of."""
         self.remove(resident, when)
         self.departures.append((when, resident, why))
+        if why in RETURNING:
+            self.chronicle.append((when, 'university' if why == 'university' else 'unemployed', (resident.life.seed,),
+                                   ''))
         followers: List[Resident] = []
         for child in self.by_seed.values():
             if child.main_progenitor == resident.life.seed and not child.gone \
@@ -312,6 +323,7 @@ class Residents:
             if when < child.life.death and child.life.age_at(when) < STUDENT_AGE_MAX:
                 child.gone, child.jobless_since = False, None
         self.returns.append((when, resident))
+        self.chronicle.append((when, 'return', (resident.life.seed,), person.role.name))
         self.move_in(household, person, hire_index, when)
 
     def remove(self, resident: Resident, when: datetime) -> None:
@@ -332,6 +344,7 @@ class Residents:
         if not resident.gone:
             self.remove(resident, when)
             self.deaths.append((when, resident))
+            self.chronicle.append((when, 'death', (resident.life.seed,), ''))
     # endregion
 
     def name_giver(self, seed: int) -> Person:
@@ -346,6 +359,12 @@ class Residents:
             settlement = self.staffing.settlement
             self._name_givers[seed] = Person.from_life(life, settlement, UNEMPLOYED, life.dob, self.name_giver)
         return self._name_givers[seed]
+
+    def name_of(self, seed: int, when: datetime) -> str:
+        """The name and surname of anybody the households know of, as the settlement would tell them at `when`."""
+        resident: Optional[Resident] = self.by_seed.get(seed)
+        person: Person = self.person_of(resident, when) if resident is not None else self.name_giver(seed)
+        return f"{person.name} {person.surname}"
 
     def hired(self, resident: Resident, person: Person, hire_index: int) -> None:
         resident.person, resident.hire_index = person, hire_index
@@ -362,7 +381,7 @@ class Residents:
     def person_of(self, resident: Resident, when: datetime) -> Person:
         """The Person of a resident as the pilot meets them at `when`: the one hired here, or one without a job, a
         Child, a Student (a Dependent under 16) or Unemployed by their age, made again when that changes. One without a
-        job is in the ring of their household (see _home); an Unemployed's reputation has fallen REPUTATION_LOSS a year
+        job is in the ring of their household (see home_of); an Unemployed's reputation has fallen REPUTATION_LOSS a year
         since they had no job."""
         if resident.person is not None:
             return resident.person
@@ -373,7 +392,7 @@ class Residents:
         shown = self._shown.get(resident.life.seed)
         if shown is None or shown[:2] != (role, dependent):
             person = Person.from_life(resident.life, self.staffing.settlement, role, when, self.name_giver, dependent)
-            home: Optional[Person] = self._home(resident)
+            home: Optional[Person] = self.home_of(resident)
             person.workplace_address = home.workplace_address if home is not None else None
             shown = (role, dependent, person)
             self._shown[resident.life.seed] = shown
@@ -385,20 +404,29 @@ class Residents:
             person.reputation = start - REPUTATION_LOSS * years_jobless
         return person
 
-    def _home(self, resident: Resident) -> Optional[Person]:
-        """Whose workplace a resident without a job is listed by: their partner's, else their Main Progenitor's, else
-        their household's (the one hired among the progenitors of their minors, say); None: nobody of theirs works."""
-        candidates: List[Optional[int]] = []
-        if resident.couple is not None:
-            candidates.append(resident.couple.other(resident.life).seed)
-        candidates.append(resident.main_progenitor)
+    def home_of(self, resident: Resident) -> Optional[Person]:
+        """The hired member of a resident's household whose home they share, so that a family lives in one place (and
+        one without a job is listed in the chat of its ring): the couple's, else their Main Progenitor's, else that of
+        the progenitors of their minors. None: nobody of theirs works."""
+        candidates: List[Optional[int]] = [resident.life.seed, resident.main_progenitor]
         candidates += [other.life.seed for other in self.by_seed.values()
                        if other.main_progenitor == resident.life.seed]
         for seed in candidates:
             other: Optional[Resident] = self.by_seed.get(seed) if seed is not None else None
-            if other is not None and other.person is not None:
-                return other.person
+            home: Optional[Person] = self._worker(other) if other is not None else None
+            if home is not None:
+                return home
         return None
+
+    def _worker(self, resident: Resident) -> Optional[Person]:
+        """The one hired of a resident and their partner, the first hired if both are."""
+        pair: List[Resident] = [resident]
+        partner: Optional[Resident] = None if resident.couple is None \
+            else self.by_seed.get(resident.couple.other(resident.life).seed)
+        if partner is not None:
+            pair.append(partner)
+        hired: List[Resident] = [member for member in pair if member.person is not None]
+        return min(hired, key=lambda member: member.hire_index or 0).person if hired else None
     # endregion
 
     # region Cache
@@ -434,6 +462,7 @@ class Residents:
             'departures': [(when, r.life.seed, why) for when, r, why in self.departures],
             'deaths': [(when, r.life.seed) for when, r in self.deaths],
             'returns': [(when, r.life.seed) for when, r in self.returns],
+            'chronicle': list(self.chronicle),
             'may_return': [r.life.seed for r in self._may_return],
         }
 
@@ -471,6 +500,7 @@ class Residents:
         self.departures = [(when, self.by_seed[seed], why) for when, seed, why in data['departures']]
         self.deaths = [(when, self.by_seed[seed]) for when, seed in data['deaths']]
         self.returns = [(when, self.by_seed[seed]) for when, seed in data['returns']]
+        self.chronicle = list(data['chronicle'])
         self._may_return = [self.by_seed[seed] for seed in data['may_return']]
         self._name_givers = {}
         return hires

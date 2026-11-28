@@ -45,6 +45,14 @@ class Happening(Enum):
     SHIP_RESCUED = 'ship rescued'
     RETIREMENT = 'retirement'
     ARREST = 'arrest'
+    COUPLE = 'couple'
+    SEPARATION = 'separation'
+    BIRTH = 'birth'
+    DEATH = 'death'
+    NEW_JOB = 'new job'
+    RETURN = 'return'
+    LEFT_TO_STUDY = 'left to study'
+    LEFT_JOBLESS = 'left jobless'
 
 @dataclass(frozen=True)
 class Event:
@@ -130,9 +138,35 @@ def _tiding_of(event: Event, system: StellarSystem) -> Optional[Tiding]:
         case Happening.ARREST:
             return Tiding(event.happening, event.day, Scope.SETTLEMENT, f"{event.subject} was arrested.",
                           event.settlement)
+        case Happening.COUPLE | Happening.SEPARATION | Happening.BIRTH | Happening.DEATH | Happening.NEW_JOB \
+                | Happening.RETURN | Happening.LEFT_TO_STUDY | Happening.LEFT_JOBLESS:
+            return Tiding(event.happening, event.day, Scope.SETTLEMENT, _life_text(event), event.settlement)
         case _:
             return None
     return Tiding(event.happening, event.day, Scope.SYSTEM, text)
+
+
+def _life_text(event: Event) -> str:
+    """What a change in the life of residents (see staffing._lives) is told as."""
+    names: List[str] = event.facts['names']
+    role: str = event.facts['role']
+    match event.happening:
+        case Happening.COUPLE:
+            return f"{names[0]} and {names[1]} are a couple now."
+        case Happening.SEPARATION:
+            return f"{names[0]} and {names[1]} separated."
+        case Happening.BIRTH:
+            return f"{names[1]} and {names[2]} had a child: {names[0]}."
+        case Happening.DEATH:
+            return f"{names[0]} died."
+        case Happening.NEW_JOB:
+            return f"{names[0]} started working as {role}."
+        case Happening.RETURN:
+            return f"{names[0]} came back to work as {role}."
+        case Happening.LEFT_TO_STUDY:
+            return f"{names[0]} left to study at a university."
+        case _:
+            return f"{names[0]} left to look for work elsewhere."
 
 
 def _incidents(system: StellarSystem, first: date, last: date) -> Iterator[Event]:

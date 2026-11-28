@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from universe.bodies.body import Body
+    from universe.society.people.person import Person
     from universe.structure.stellar_system import StellarSystem
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
@@ -199,7 +200,7 @@ class Outpost(Settlement):
     def needs_water(self) -> bool:
         return self.planet.surface_type is not SurfaceType.ICE
 
-    def residency_line(self) -> str:
+    def residency_line(self, person: Person) -> str:
         return (f"Outpost {self.name}, planet {self.planet.name}"
                 f", {self.planet.parent_orbit.parent_stellar_system.name}")
 

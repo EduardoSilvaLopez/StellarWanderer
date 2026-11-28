@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 import random
 from datetime import date, datetime, timedelta
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 import logging
 from universe.society.people.chat_log import NPC, PLAYER, ChatLog, parse_marks
@@ -25,6 +25,7 @@ from universe.structure import seeds
 from universe.society.people.role import (
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
     GUNNER, JANITOR, CHIEF_KOMISAR, MAJOR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE,
+    CHILD, STUDENT, UNEMPLOYED,
 )
 from universe.society.people.player import Player
 from universe.society.politics import political_entity
@@ -170,6 +171,7 @@ class SettlementChat(Conversation):
             'custodian thirds': self.talk_custodian_thirds,
             'dockmaster': self.talk_dockmaster,
             'engineer': self.talk_engineer,
+            'family, families': self.talk_family,
             'farmer, farmers': self.talk_farmer,
             'Founders, Founder': self.talk_founders,
             'give away the mine codes': self.talk_give_away_the_mine_codes,
@@ -821,7 +823,41 @@ class SettlementChat(Conversation):
             " few like it when they are *your* personnel department, but I am glad they are there.",
         ])
 
+    def _no_job_text(self) -> Optional[str]:
+        """What a child, a student, an unemployed or a retired person says of work: they have no job, and a retiree says
+        what they were. None for the people who work."""
+        person = self.interlocutor
+        soc: float = person.sociability100
+        if person.retirement_at <= self.date_time:
+            if soc < 20:
+                return "I retired. Leave me alone."
+            if soc < 80:
+                return f"I retired. I was a {person.role.name} before."
+            return f"I retired. I was a {person.role.name} for years, and I still miss the people."
+        if person.role is CHILD:
+            if soc < 20:
+                return "Eh... school?"
+            if soc < 80:
+                return "I don't know yet. Maybe a pilot like you?"
+            return "I don't know yet, I must think about that. I have time. Yes?"
+        if person.role is STUDENT:
+            if soc < 20:
+                return "Student."
+            if soc < 80:
+                return "I'm still studying, so I don't have a job."
+            return "When I finish my studies... hopefully."
+        if person.role is UNEMPLOYED:
+            if soc < 20:
+                return "No job right now."
+            if soc < 80:
+                return "I don't have a job right now. I'm looking."
+            return "I don't have a job right now. It's hard to find one, honestly."
+        return None
+
     def talk_job(self) -> str:
+        no_job: Optional[str] = self._no_job_text()
+        if no_job is not None:
+            return no_job
         text: str = ''
         how_happy_with_role: int = self.interlocutor.how_happy_with_role()
         if how_happy_with_role == 0 and self.interlocutor.sociability100 >= 20:
@@ -894,6 +930,20 @@ class SettlementChat(Conversation):
             # Stable families are common; the other children are raised by the Community, in a collective house.
             pieces.append("I grew up in a family." if person.rising is Person.Rising.FAMILY
                           else "I grew up in a collective house.")
+        status, name, children, progenitors = self._family()  # the present family, as talk_family tells it
+        if progenitors:
+            who = f"my parents, {' and '.join(progenitors)}" if len(progenitors) > 1 else f"my parent, {progenitors[0]}"
+            pieces.append(f"My family is with me: I live with {who}.")
+        elif progenitors == []:
+            pieces.append("My family is not all here: my parents are elsewhere.")
+        if status == 'here':
+            pieces.append(f"My family is with me: {name} lives with me.")
+        elif status == 'away':
+            pieces.append("My family is not all here, my partner is elsewhere.")
+        if children == 1:
+            pieces.append("My family has one child here.")
+        elif children > 1:
+            pieces.append(f"My family has {children} children here.")
         if high:
             pieces.append(f"I had {person.childhood}, I would say." + (" But that's the past." if warm else ""))
         pieces.append(f"I am {person.age} years old." + (" I know, I know." if high and warm else ""))
@@ -2140,6 +2190,82 @@ class SettlementChat(Conversation):
         return (
             "Design and handle all kinds of machinery, above all heavy industry."
         )
+
+    def _family(self) -> Tuple[str, Optional[str], int, Optional[List[str]]]:
+        """The family the person has here, from the residents' record: whether they have a partner ('none', 'here' or
+        'away'), the partner's first name when they are here, the children of theirs who live here, and, for one who
+        lives with their progenitors (a child, a student), the first names of those who are here (None: not one of
+        them, the list empty: none here)."""
+        residents = self.place.staffing.residents
+        resident = residents.by_seed.get(self.interlocutor.seed)
+        partner_seed: Optional[int] = resident.couple.other(resident.life).seed \
+            if resident is not None and resident.couple is not None else None
+        status: str = 'none'
+        name: Optional[str] = None
+        if partner_seed is not None:
+            partner = residents.by_seed.get(partner_seed)
+            if partner is not None and not partner.gone:
+                status, name = 'here', residents.person_of(partner, self.date_time).name
+            else:
+                status = 'away'
+        parents = {self.interlocutor.seed} | ({partner_seed} if partner_seed is not None else set())
+        children = sum(1 for child in residents.by_seed.values() if not child.gone and child.main_progenitor in parents)
+        progenitors: Optional[List[str]] = None
+        if resident is not None and resident.main_progenitor is not None:
+            kin = [residents.by_seed.get(resident.main_progenitor)]
+            main = kin[0]
+            if main is not None and main.couple is not None:
+                kin.append(residents.by_seed.get(main.couple.other(main.life).seed))
+            progenitors = [residents.person_of(one, self.date_time).name
+                           for one in kin if one is not None and not one.gone]
+        return status, name, children, progenitors
+
+    def talk_family(self) -> str:
+        """Who the person lives with here, and the children of theirs who live here. The residents keep no past
+        couples, so only the present is told."""
+        # Short names to make the rest more legible
+        soc: float = self.interlocutor.sociability100
+        sym: float = self.interlocutor.sympathy100
+        emp: float = self.interlocutor.empathy100
+        # Sociability sets the length; sympathy the brush-off (under 20) and the confidence about a partner who left
+        # (80 and up); empathy the tone of the last remark: harsh about family when low, warm when high.
+        if sym < 20:
+            return "My family is none of your business."
+        status, name, children, progenitors = self._family()
+        lines: List[str] = []
+        if progenitors is not None:  # one who lives with their progenitors says so, not that they are on their own
+            if not progenitors:
+                lines.append("My parents are not here.")
+            elif len(progenitors) == 1:
+                lines.append(f"I live with my parent, {progenitors[0]}.")
+            else:
+                lines.append(f"I live with my parents, {progenitors[0]} and {progenitors[1]}.")
+        if status == 'none':
+            partner_line = "I am on my own."
+        elif status == 'here':
+            partner_line = f"I live with {name}."
+        else:
+            partner_line = "My partner is not here anymore."
+            if sym >= 80:
+                partner_line += " <Whispers> It still hurts, if you want to know."
+        if progenitors is None or status != 'none':
+            lines.append(partner_line)
+        if children == 0:
+            children_line = "No children here."
+        elif children == 1:
+            children_line = "I have one child here."
+        else:
+            children_line = f"I have {children} children here."
+        head: str = " ".join(lines)
+        if soc < 20:
+            return lines[0]
+        if soc < 80:
+            return f"{head} {children_line}"
+        if emp < 20:
+            return f"{head} {children_line} Family is a burden, and I will say no more about it."
+        if emp < 80:
+            return f"{head} {children_line}"
+        return f"{head} {children_line} I love them, and I care about them every day."
 
     def talk_farmer(self) -> str:
         if self.interlocutor.role is FARMER:
