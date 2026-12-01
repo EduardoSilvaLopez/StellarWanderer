@@ -1,100 +1,100 @@
-Amina
-Asha
-Aziza
-Bahati
-Chiku
-Dalila
-Eshe
-Faraja
-Fatuma
-Furaha
-Halima
-Hadiya
-Imani
-Jamila
-Johari
-Kesi
-Khadija
-Latifa
-Mariamu
-Mwanaisha
-Mwajuma
-Mwanaidi
-Neema
-Nuru
-Pendo
-Rehema
-Salma
-Saida
-Shani
-Subira
-Tatu
-Tumaini
-Upendo
-Waridi
-Zawadi
-Zuhura
-Zainabu
-Zuri
-Ashura
-Busara
-Hawa
-Hidaya
-Husna
-Malaika
-Mwanahawa
-Mwanamisi
-Mwanajuma
-Mwamini
-Nasra
-Nyokabi
-Wanjiru
-Achieng
-Atieno
-Njeri
-Wambui
-Wangari
-Akinyi
-Nafula
-Nekesa
-Makena
-Kawira
-Kanini
-Mumbua
-Mwende
-Nduta
-Wairimu
-Wanjiku
-Rukia
-Sabra
-Sauda
-Sharifa
-Siti
-Sofia
-Tausi
-Wema
-Zakia
-Zena
-Zubeda
-Anyango
-Adhiambo
-Akoth
-Awino
-Pili
-Mwanahamisi
-Aisha
-Fahari
-Kibibi
-Rahma
-Riziki
-Safiya
-Sikudhani
-Tunu
-Zaituni
-Zamda
-Chausiku
-Mwanaheri
-Nasimiyu
-Wanza
-Kerubo
-Moraa
+Amina, Am
+Asha, Ash
+Aziza, Az
+Bahati, Bah
+Chiku, Chik
+Dalila, Dal
+Eshe, Esh
+Faraja, Far
+Fatuma, Fat
+Furaha, Fur
+Halima, Hal
+Hadiya, Had
+Imani, Im
+Jamila, Jam
+Johari, Joh
+Kesi, Kes
+Khadija, Khad
+Latifa, Lat
+Mariamu, Mar
+Mwanaisha, Mwan
+Mwajuma, Mwaj
+Mwanaidi, Mwan
+Neema, Neem
+Nuru, Nur
+Pendo, Pen
+Rehema, Reh
+Salma, Sal
+Saida, Said
+Shani, Shan
+Subira, Sub
+Tatu, Tat
+Tumaini, Tum
+Upendo, Up
+Waridi, War
+Zawadi, Zaw
+Zuhura, Zuh
+Zainabu, Zain
+Zuri, Zur
+Ashura, Ash
+Busara, Bus
+Hawa, Haw
+Hidaya, Hid
+Husna, Hus
+Malaika, Mal
+Mwanahawa, Mwan
+Mwanamisi, Mwan
+Mwanajuma, Mwan
+Mwamini, Mwam
+Nasra, Nas
+Nyokabi, Nyok
+Wanjiru, Wan
+Achieng, Ach
+Atieno, At
+Njeri, Njer
+Wambui, Wam
+Wangari, Wan
+Akinyi, Ak
+Nafula, Naf
+Nekesa, Nek
+Makena, Mak
+Kawira, Kaw
+Kanini, Kan
+Mumbua, Mum
+Mwende, Mwen
+Nduta, Ndut
+Wairimu, Wair
+Wanjiku, Wan
+Rukia, Ruk
+Sabra, Sab
+Sauda, Saud
+Sharifa, Shar
+Siti, Sit
+Sofia, Sof
+Tausi, Taus
+Wema, Wem
+Zakia, Zak
+Zena, Zen
+Zubeda, Zub
+Anyango, An
+Adhiambo, Ad
+Akoth, Ak
+Awino, Aw
+Pili, Pil
+Mwanahamisi, Mwan
+Aisha, Aish
+Fahari, Fah
+Kibibi, Kib
+Rahma, Rah
+Riziki, Riz
+Safiya, Saf
+Sikudhani, Sik
+Tunu, Tun
+Zaituni, Zait
+Zamda, Zam
+Chausiku, Chaus
+Mwanaheri, Mwan
+Nasimiyu, Nas
+Wanza, Wan
+Kerubo, Ker
+Moraa, Mor

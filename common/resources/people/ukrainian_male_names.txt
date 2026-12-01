@@ -1,98 +1,98 @@
-Oleksandr
-Andriy
-Bohdan
-Dmytro
-Ivan
-Mykola
-Mykhailo
-Oleh
-Petro
-Serhiy
-Taras
-Vasyl
-Volodymyr
-Yuriy
-Yaroslav
-Viktor
-Vitaliy
-Ihor
-Oleksiy
-Pavlo
-Roman
-Stepan
-Maksym
-Artem
-Denys
-Yevhen
-Anatoliy
-Borys
-Hryhoriy
-Fedir
-Kostiantyn
-Leonid
-Myroslav
-Nazar
-Ostap
-Ruslan
-Sviatoslav
-Yakiv
-Zakhar
-Danylo
-Kyrylo
-Matviy
-Tymofiy
-Vadym
-Valentyn
-Vsevolod
-Yosyp
-Arsen
-Hennadiy
-Heorhiy
-Illia
-Lev
-Lukian
-Marko
-Mstyslav
-Orest
-Rostyslav
-Semen
-Severyn
-Teodor
-Tykhon
-Ustym
-Vladyslav
-Zenon
-Adam
-Antin
-Demyan
-Emil
-Feliks
-Hnat
-Klym
-Kuzma
-Lavro
-Makar
-Myron
-Nestor
-Omelian
-Panas
-Prokip
-Radym
-Savva
-Stanislav
-Trokhym
-Zinoviy
-Bronislav
-Dobromyr
-Liubomyr
-Yulian
-Vasylko
-Ivanko
-Yaromyr
-Svyatoslav
-Ilarion
-Iakiv
-Ihnat
-Mykyta
-Platon
-Stakh
+Oleksandr, Ol
+Andriy, And
+Bohdan, Boh
+Dmytro, Dmyt
+Ivan, Iv
+Mykola, Myk
+Mykhailo, Myk
+Oleh, Ol
+Petro, Pet
+Serhiy, Ser
+Taras, Tar
+Vasyl, Vas
+Volodymyr, Vol
+Yuriy, Yur
+Yaroslav, Yar
+Viktor, Vik
+Vitaliy, Vit
+Ihor, Ih
+Oleksiy, Ol
+Pavlo, Pav
+Roman, Rom
+Stepan, Step
+Maksym, Mak
+Artem, Ar
+Denys, Den
+Yevhen, Yev
+Anatoliy, An
+Borys, Bor
+Hryhoriy, Hryh
+Fedir, Fed
+Kostiantyn, Kos
+Leonid, Leon
+Myroslav, Myr
+Nazar, Naz
+Ostap, Os
+Ruslan, Rus
+Sviatoslav, Sviat
+Yakiv, Yak
+Zakhar, Zak
+Danylo, Dan
+Kyrylo, Kyr
+Matviy, Mat
+Tymofiy, Tym
+Vadym, Vad
+Valentyn, Val
+Vsevolod, Vsev
+Yosyp, Yos
+Arsen, Ar
+Hennadiy, Hen
+Heorhiy, Heor
+Illia, Il
+Lev, Lev
+Lukian, Luk
+Marko, Mar
+Mstyslav, Mstys
+Orest, Or
+Rostyslav, Ros
+Semen, Sem
+Severyn, Sev
+Teodor, Teod
+Tykhon, Tyk
+Ustym, Us
+Vladyslav, Vlad
+Zenon, Zen
+Adam, Ad
+Antin, An
+Demyan, Dem
+Emil, Em
+Feliks, Fel
+Hnat, Hnat
+Klym, Klym
+Kuzma, Kuz
+Lavro, Lav
+Makar, Mak
+Myron, Myr
+Nestor, Nes
+Omelian, Om
+Panas, Pan
+Prokip, Prok
+Radym, Rad
+Savva, Sav
+Stanislav, Stan
+Trokhym, Trok
+Zinoviy, Zin
+Bronislav, Bron
+Dobromyr, Dob
+Liubomyr, Liub
+Yulian, Yul
+Vasylko, Vas
+Ivanko, Iv
+Yaromyr, Yar
+Svyatoslav, Svyat
+Ilarion, Il
+Iakiv, Iak
+Ihnat, Ih
+Mykyta, Myk
+Platon, Plat
+Stakh, Stakh

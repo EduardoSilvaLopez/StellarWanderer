@@ -1,6 +1,7 @@
 """The people of an outpost that can be chatted with now, as a list of cards (the Chat of the settlement screen, see
-settlement_screen.py). Who is listed is Outpost.available_staff: not on vacation, not working and not resting, and
-not the holder of an office (Settlement.offices_at_size), who is met in Offices. An office that lists its people
+settlement_screen.py). Who is listed is Settlement.chat_people, made when the settlement is prepared and kept while the
+staff and the hour do not change: not on vacation, not working and not resting, and not the holder of an office
+(Settlement.offices_at_size), who is met in Offices. An office that lists its people
 (Settlement.people_in_office, the Komisariat) gives its own list, the same in function.
 
 Each card has the portrait on the left, then the name and the role, the last time the pilot met the person, and the
@@ -14,7 +15,7 @@ which searches all the fields). A person filtered out keeps the selection: only 
 the box is focused, the typed text goes into it and the keys do not reach the options (see search_event)."""
 
 from __future__ import annotations
-from typing import TYPE_CHECKING, Callable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 import pygame
 
 from presentation import audio
@@ -39,18 +40,14 @@ PORTRAIT_FILL = (16, 52, 56)  # the box of a person whose portrait cannot be loa
 COMMENT_LINES = 3  # the most lines of a comment a card shows; a longer one ends with an ellipsis
 EMPTY_TEXT = 'Nobody is available.'
 SEARCH_GAP = 8  # between the search box and the first card
+CARD_CACHE_LIMIT = 400  # the cards kept; the cache starts again when it is full
 # The description fields a card shows, by label (see Person.description_fields): the search looks only at these.
 SEARCH_LABELS = ('Role', 'Last time met')
 
 
 def chat_staff(settlement: Settlement) -> List[Person]:
-    """Who the Chat lists: Settlement.available_staff, but the offices' holders, and the residents without a job on
-    duty (see Settlement.residents_on_duty)."""
-    import game_environment as gem  # local: the game's environment, not needed by the rest of this module
-    now = gem.current_environment.date_time
-    staff = [person for person in settlement.available_staff(now)
-             if person.role not in settlement.offices_at_size(settlement.size)]
-    return staff + settlement.residents_on_duty(now)
+    """Who the Chat lists, as the settlement has them now (see Settlement.chat_people)."""
+    return settlement.chat_people()
 
 
 def role_label(person: Person) -> str:
@@ -73,6 +70,8 @@ class StaffList:
         self.text_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)  # the cards, below the search box; set by place
         self.scroll_bar: ScrollBar = ScrollBar(pygame.Rect(0, 0, ScrollBar.MIN_WIDTH, 0), ACCENT)
         self.scroll: int = 0
+        # The cards made, kept while what they show does not change: the list is drawn every frame.
+        self._card_cache: Dict[Tuple[Any, ...], pygame.Surface] = {}
         self.content_height: int = 0
         self._cards: List[Tuple[pygame.Rect, Person]] = []  # where each card was last drawn, and its person
 
@@ -152,6 +151,16 @@ class StaffList:
         return lines
 
     def _card(self, person: Person, width: int, selected: bool, focused: bool) -> pygame.Surface:
+        """The card of `person` (see _draw_card), kept while the person, what it says and its look are the same."""
+        key = (id(person), width, selected, focused, person.get_full_name(), role_label(person),
+               person.last_time_met_text(), person.comment, person.missing_portrait, id(person.icon))
+        if key not in self._card_cache:
+            if len(self._card_cache) >= CARD_CACHE_LIMIT:
+                self._card_cache.clear()
+            self._card_cache[key] = self._draw_card(person, width, selected, focused)
+        return self._card_cache[key]
+
+    def _draw_card(self, person: Person, width: int, selected: bool, focused: bool) -> pygame.Surface:
         """The card of `person`, `width` wide: the portrait (or, without one, the portrait prefixes searched), then the
         name, the role, the last time met and the comment.
         A selected card is outlined in the accent colour; a focused one (the keyboard's) has an inner ring."""

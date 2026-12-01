@@ -1,100 +1,100 @@
-Abril
-Alba
-Amparo
-Ana
-Andrea
-Antonia
-Aurora
-Bárbara
-Beatriz
-Blanca
-Camila
-Carla
-Carmen
-Carolina
-Catalina
-Cecilia
-Celia
-Clara
-Consuelo
-Cristina
-Diana
-Dolores
-Elena
-Elisa
-Emilia
-Esperanza
-Estela
-Eugenia
-Eva
-Felisa
-Fernanda
-Francisca
-Gabriela
-Gema
-Gloria
-Graciela
-Guadalupe
-Hortensia
-Inés
-Irene
-Iris
-Isabel
-Javiera
-Jimena
-Josefina
-Juana
-Julia
-Laura
-Leonor
-Lorena
-Lourdes
-Lucía
-Luisa
-Luz
-Macarena
-Magdalena
-Manuela
-Marcela
-María
-Mariana
-Marina
-Marta
-Mercedes
-Micaela
-Mireia
-Mónica
-Natalia
-Nerea
-Nieves
-Noelia
-Ofelia
-Olga
-Paloma
-Patricia
-Paula
-Pilar
-Rafaela
-Raquel
-Rebeca
-Renata
-Reyna
-Rocío
-Rosa
-Rosario
-Sara
-Silvia
-Sofía
-Soledad
-Susana
-Tamara
-Teresa
-Valentina
-Valeria
-Vanesa
-Verónica
-Victoria
-Violeta
-Ximena
-Yolanda
-Zoe
+Abril, Ab
+Alba, Al
+Amparo, Am
+Ana, An
+Andrea, And
+Antonia, An
+Aurora, Aur
+Barbara, Bar
+Beatriz, Beat
+Blanca, Blan
+Camila, Cam
+Carla, Car
+Carmen, Car
+Carolina, Car
+Catalina, Cat
+Cecilia, Cec
+Celia, Cel
+Clara, Clar
+Consuelo, Con
+Cristina, Cris
+Diana, Dian
+Dolores, Dol
+Elena, El
+Elisa, El
+Emilia, Em
+Esperanza, Es
+Estela, Es
+Eugenia, Eug
+Eva, Ev
+Felisa, Fel
+Fernanda, Fer
+Francisca, Fran
+Gabriela, Gab
+Gema, Gem
+Gloria, Glor
+Graciela, Grac
+Guadalupe, Guad
+Hortensia, Hor
+Ines, In
+Irene, Ir
+Iris, Ir
+Isabel, Is
+Javiera, Jav
+Jimena, Jim
+Josefina, Jos
+Juana, Juan
+Julia, Jul
+Laura, Laur
+Leonor, Leon
+Lorena, Lor
+Lourdes, Lour
+Lucia, Luc
+Luisa, Luis
+Luz, Luz
+Macarena, Mac
+Magdalena, Mag
+Manuela, Man
+Marcela, Mar
+Maria, Mar
+Mariana, Mar
+Marina, Mar
+Marta, Mar
+Mercedes, Mer
+Micaela, Mic
+Mireia, Mir
+Monica, Mon
+Natalia, Nat
+Nerea, Ner
+Nieves, Niev
+Noelia, Noel
+Ofelia, Of
+Olga, Ol
+Paloma, Pal
+Patricia, Pat
+Paula, Paul
+Pilar, Pil
+Rafaela, Raf
+Raquel, Raqu
+Rebeca, Reb
+Renata, Ren
+Reyna, Reyn
+Rocio, Roc
+Rosa, Ros
+Rosario, Ros
+Sara, Sar
+Silvia, Sil
+Sofia, Sof
+Soledad, Sol
+Susana, Sus
+Tamara, Tam
+Teresa, Ter
+Valentina, Val
+Valeria, Val
+Vanesa, Van
+Veronica, Ver
+Victoria, Vic
+Violeta, Viol
+Ximena, Xim
+Yolanda, Yol
+Zoe, Zoe

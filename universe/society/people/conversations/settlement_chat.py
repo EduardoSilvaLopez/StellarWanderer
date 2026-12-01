@@ -23,9 +23,9 @@ from universe.society.people.conversation import Conversation
 from universe.society.people.person import Ethnicity, Person
 from universe.structure import seeds
 from universe.society.people.role import (
-    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
+    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_COMMANDER, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
     GUNNER, JANITOR, CHIEF_KOMISAR, MAJOR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE,
-    CHILD, STUDENT, UNEMPLOYED,
+    CHILD, STUDENT, UNEMPLOYED, Role,
 )
 from universe.society.people.player import Player
 from universe.society.politics import political_entity
@@ -58,6 +58,8 @@ RAT_REPUTATION = 500.0  # what the pilot gains for denouncing the smugglers
 GIVE_AWAY_REPUTATION_SHARE = 0.8  # of a mine's reputational cost, what the pilot gains for each mine given away
 OWNER_FLAG = "owner of the ship"  # a flag of the pilot (Player.flags) once the ship is bought from the Ringmaster
 NOOBIE_UNTIL = datetime(year=700, month=4, day=1)  # from then on the pilot is no longer new: nobody calls them noobie
+# The chiefs of a settlement: who hears the traitor's story, takes the mines and sells the ship (the traitor's path).
+SETTLEMENT_CHIEFS: Tuple[Role, ...] = (RINGMASTER, MAJOR, CHIEF_COMMANDER)
 
 def pretty_date(dt: datetime) -> str:
     ordinal: str = ''
@@ -620,15 +622,15 @@ class SettlementChat(Conversation):
         )
 
     def _chief_title(self) -> str:
-        """What the chief of the settlement is called in the texts: the Major of a portal base from its grand size on,
-        the Ringmaster before."""
-        return "Major" if getattr(self.place, 'is_grand', False) else "Ringmaster"
+        """What the chief of the settlement is called in the texts: the Commander of a portal base from its grand size
+        on, the Ringmaster before."""
+        return "Commander" if getattr(self.place, 'is_grand', False) else "Ringmaster"
 
     def talk_credits(self) -> str:
         text: str = "The currency, the money of UniDiv. They use a symbol like a 'c' with a slash."
         if self.interlocutor.role in (CHIEF_KOMISAR, COORDINATOR):
             text += f"\n\nIt is contraband. Report to the {self._chief_title()} if someone offers you any."
-        elif self.interlocutor.role in (RINGMASTER, MAJOR) \
+        elif self.interlocutor.role in SETTLEMENT_CHIEFS \
                 and self.traitor_sold_codes_here() and not self.traitor_ratted_here():
             # Traits do not matter here: the role and what the pilot did in this system decide. Only an authority hears
             # the pilot who sold the mine codes of the system (see rat_offered), and only until the pilot has ratted.
@@ -892,7 +894,7 @@ class SettlementChat(Conversation):
             "Dared talk openly." in lines for lines in self.interlocutor.interactions.values()
             )
         # The contact of the traitor's path is never an authority: they are the ones the path goes to.
-        is_authority: bool = self.interlocutor.role in (COORDINATOR, CHIEF_KOMISAR, RINGMASTER, MAJOR)
+        is_authority: bool = self.interlocutor.role in (COORDINATOR, CHIEF_KOMISAR) + SETTLEMENT_CHIEFS
         if not already_sold and not already_talked_openly and not is_authority \
                 and self.interlocutor.loyalty100 < 20 and self.interlocutor.sympathy100 >= 80 \
                 and how_happy_with_role == 0:
@@ -930,14 +932,21 @@ class SettlementChat(Conversation):
             # Stable families are common; the other children are raised by the Community, in a collective house.
             pieces.append("I grew up in a family." if person.rising is Person.Rising.FAMILY
                           else "I grew up in a collective house.")
-        status, name, children, progenitors = self._family()  # the present family, as talk_family tells it
-        if progenitors:
-            who = f"my parents, {' and '.join(progenitors)}" if len(progenitors) > 1 else f"my parent, {progenitors[0]}"
+        status, partner, children, progenitors = self._family()  # the present family, as talk_family tells it
+        # Said with the full name where the pilot may not know them: the first name, then the full one, the Main
+        # Progenitor last when there are two ("John and Mary, Mary Doe").
+        if progenitors and len(progenitors) > 1:
+            main, other = progenitors[0], progenitors[1]
+            who = f"my parents, {other.name} and {main.name}, {main.name} {main.surname}"
             pieces.append(f"My family is with me: I live with {who}.")
+        elif progenitors:
+            parent = progenitors[0]
+            pieces.append(f"My family is with me: I live with my parent, {parent.name}, "
+                          f"{parent.name} {parent.surname}.")
         elif progenitors == []:
             pieces.append("My family is not all here: my parents are elsewhere.")
-        if status == 'here':
-            pieces.append(f"My family is with me: {name} lives with me.")
+        if partner is not None:
+            pieces.append(f"My family is with me: {partner.name}, {partner.name} {partner.surname} lives with me.")
         elif status == 'away':
             pieces.append("My family is not all here, my partner is elsewhere.")
         if children == 1:
@@ -2191,34 +2200,34 @@ class SettlementChat(Conversation):
             "Design and handle all kinds of machinery, above all heavy industry."
         )
 
-    def _family(self) -> Tuple[str, Optional[str], int, Optional[List[str]]]:
+    def _family(self) -> Tuple[str, Optional[Person], int, Optional[List[Person]]]:
         """The family the person has here, from the residents' record: whether they have a partner ('none', 'here' or
-        'away'), the partner's first name when they are here, the children of theirs who live here, and, for one who
-        lives with their progenitors (a child, a student), the first names of those who are here (None: not one of
+        'away'), the partner when they are here, the children of theirs who live here, and, for one who lives with
+        their progenitors (a child, a student), those of them who are here, the Main Progenitor first (None: not one of
         them, the list empty: none here)."""
         residents = self.place.staffing.residents
         resident = residents.by_seed.get(self.interlocutor.seed)
         partner_seed: Optional[int] = resident.couple.other(resident.life).seed \
             if resident is not None and resident.couple is not None else None
         status: str = 'none'
-        name: Optional[str] = None
+        partner: Optional[Person] = None
         if partner_seed is not None:
-            partner = residents.by_seed.get(partner_seed)
-            if partner is not None and not partner.gone:
-                status, name = 'here', residents.person_of(partner, self.date_time).name
+            partner_resident = residents.by_seed.get(partner_seed)
+            if partner_resident is not None and not partner_resident.gone:
+                status, partner = 'here', residents.person_of(partner_resident, self.date_time)
             else:
                 status = 'away'
         parents = {self.interlocutor.seed} | ({partner_seed} if partner_seed is not None else set())
         children = sum(1 for child in residents.by_seed.values() if not child.gone and child.main_progenitor in parents)
-        progenitors: Optional[List[str]] = None
+        progenitors: Optional[List[Person]] = None
         if resident is not None and resident.main_progenitor is not None:
             kin = [residents.by_seed.get(resident.main_progenitor)]
             main = kin[0]
             if main is not None and main.couple is not None:
                 kin.append(residents.by_seed.get(main.couple.other(main.life).seed))
-            progenitors = [residents.person_of(one, self.date_time).name
+            progenitors = [residents.person_of(one, self.date_time)
                            for one in kin if one is not None and not one.gone]
-        return status, name, children, progenitors
+        return status, partner, children, progenitors
 
     def talk_family(self) -> str:
         """Who the person lives with here, and the children of theirs who live here. The residents keep no past
@@ -2231,19 +2240,19 @@ class SettlementChat(Conversation):
         # (80 and up); empathy the tone of the last remark: harsh about family when low, warm when high.
         if sym < 20:
             return "My family is none of your business."
-        status, name, children, progenitors = self._family()
+        status, partner, children, progenitors = self._family()
         lines: List[str] = []
         if progenitors is not None:  # one who lives with their progenitors says so, not that they are on their own
             if not progenitors:
                 lines.append("My parents are not here.")
             elif len(progenitors) == 1:
-                lines.append(f"I live with my parent, {progenitors[0]}.")
+                lines.append(f"I live with my parent, {progenitors[0].name}.")
             else:
-                lines.append(f"I live with my parents, {progenitors[0]} and {progenitors[1]}.")
+                lines.append(f"I live with my parents, {progenitors[0].name} and {progenitors[1].name}.")
         if status == 'none':
             partner_line = "I am on my own."
-        elif status == 'here':
-            partner_line = f"I live with {name}."
+        elif partner is not None:
+            partner_line = f"I live with {partner.name}."
         else:
             partner_line = "My partner is not here anymore."
             if sym >= 80:
@@ -2628,21 +2637,88 @@ class SettlementChat(Conversation):
     def talk_researcher(self) -> str:
         if self.interlocutor.role is RESEARCHER:
             return self.talk_of_own_role(
-                ("Science. Mostly boring.", "Rocks. Samples. Numbers.", "Measure it. Write it down."),
                 (
-                    "I test what the miners bring. Samples, measures, numbers. Useful is what counts here.",
-                    "Rocks, samples and measures for the machines. Theory is nice, but we build what works.",
-                    "From pure scientific theory to engineering research. But more of the latter.",
+                    "Trying to be practical.",
+                    "Astrocartography. We look around.",
+                    "Mineralogy. I like minerals. They don't talk <looks at you>.",
+                    "I love bugs <stares at you>. Crawling ones.",
+                    "Botanic. Plants don't talk.",
+                    "Historian. Languages. Ironic, I guess.",
                 ),
                 (
-                    "From pure scientific theory to engineering research, but more of the latter, because the Community"
-                    " wants results that serve people. Did you find many rocks out there? I think iridium is the most"
-                    " important right now. Without the platinum-group metals there is no energy and no shields. Just"
-                    " cold rock.",
-                    "We test the rocks the ships bring, and the ones the miners dig. Some hide things nobody expected."
-                    " I like those days best. Tell me what you found, I want to see the readings.",
-                    "Thousands of readings for one useful result. Most of it goes in a drawer. The few that matter go"
-                    " straight to the engineers. That's a good week.",
+                    "I test what the miners bring. Samples, measures, numbers. Useful is what counts here.",
+                    "Scans are very useful. We must know what is out there, and it is every time something different.",
+                    "From pure scientific theory to engineering research. But but it must have some use.",
+                    "Astrocartography. You see those 'scan this, scoop that' missions in the board? That's us.",
+                    "I am a biologist. Keep plants, insects and noninses healthy, develop new ones.",
+                    "We try to understand every planet. And in a sense, every planet is a universe. You cannot imagine"
+                    " how different every single one is from any other - moons included.",
+                    "Sociology is a humbling science. Our society is not perfect, and must always doubt our"
+                    " assumptions.",
+                    "Defensive memetics. We have a LOT of work with those soap operas!",
+                    "My field is Hithely. Pure mathematics meets games theory meets psychology meets morality. All"
+                    " to guide that 'human in the loop'.",
+                    "I am an historian. My field is the New Militarism, from its rise in 390 to the Exterminating War"
+                    " in 501. I do not handle the War itself, there's enough people for that.",
+                    "It's history for me. The times of the glorious and horrible Exterminating War, but also the much"
+                    " more inspiring Rush. I talk like a Throner, yes? <laugh>",
+                ),
+                (
+                    "Biology, in my case. We try to keep the noninses healthy, develop new species, also plants in"
+                    " collaboration with the farmers. Speak with the farmers. They can tell you a lot of things.",
+                    "Astrocartography. People outside the field tend to think every rocky planet is more or less the"
+                    " same, maybe saving the ice ones. In reality, every planet has its own singular story, depending"
+                    " on so many factors that you will never, ever, find two planets which are really 'the same'.",
+                    "Mineralogy. If you started as a miner, you know what I am talking about. Those missions about"
+                    " strange rocks, yes? Trying to find the best places. We need those platinium-group minerals"
+                    " but also REEs, nickel-iron alloys, gallium, magnesium, silicon, aluminium, organics and more.",
+                    "Geology. You rarely see them from the surface, but once you start digging, there are fantastic"
+                    " things under the surface. And the places we dig our cities in, even the outposts, are never"
+                    " random.",
+                    "Materials. We do have some engineers here, our job is very connected with theirs, but for the"
+                    " fundamentals, they come to us. To be honest, also when we must apply the discoveries from UniDiv",
+                    "It is a high call to try to understand how to bring us all together in a better way. The dangers"
+                    " and the disadvantages of our very way of living. It is humbling. We learn to respect other"
+                    " societies. But it is a necessary job, also to protect us from external influence. Only we are"
+                    " aligned with us.",
+                    "Memetics is a wide field, it's not all about 'the three this' and 'the five that' <laugh>. And"
+                    " we can only go so far... people need their identity, their creativity, they must be able to"
+                    " question anything. It is ironic that the socities which let corporations inject propaganda or"
+                    " which relentlessy tout the glory of theirs in primary school, dare to accuse us of brainwashing.",
+                    "For us, the human mind is bigger than the stars. A simple human brain has more complexity than a"
+                    " whole stellar system. And we understand some things... we do this, it reacts that way. But what"
+                    " is really inside? Get get glimpses sometimes. We are far away from understanding a single mind.",
+                    "Reconstructing history PosDis is sometimes hard, but not impossible. Not only the Alpha"
+                    " adventurers or the civil war, even the Charismatic Revolution has some documents. But... PreDis?"
+                    " That's really hard. Digital archives got corrupted, lots of knowledge is lost. Was there really"
+                    " a Democratic Popular Republic which was no democracy, not popular and not a republic? Who was"
+                    " Stalin Hitler? Maybe we will never know.",
+                    "I am an historian. My field is PreDis, the history on Earth and the Alpha and the two colonies."
+                    " It is a huge fields, thousands of years of history of a full planet much larger than the Moon."
+                    " You would not believe how much we lost with the Disaster.",
+                    "I am an historian. My field is the Disasster to the Charismatic Revolution. Dark times and few"
+                    " records. They had a Rush of their own, in the first generations. For a while they could use"
+                    " PreDis technology. The first generations were very different from each other, and the"
+                    " Proto-Surnemalism was very different from what happened later.",
+                    "I am an historian. Second century. From Carela... Carelia is the city, she was Carela... to the"
+                    " rise of Elitism, Saganism... that's the early Militarism... to the Concessions, Sánchez"
+                    " Shilníkov and the rest.",
+                    "I am an historian. Third century, basically, the golden age of Militarism, the expansion around"
+                    " the moon, the first semi-transparent domes... that kind of stuff. In a way, those years the"
+                    " whole mankind was strangely similar to our Community. Chen-Ning was the end, of course. 290.",
+                    "I am an historian. Third century, basically, the golden age of Militarism, the expansion around"
+                    " the moon, the first semi-transparent domes... that kind of stuff. In a way, those years the"
+                    " whole mankind was strangely similar to our Community. Chen-Ning was the end, of course. 290.",
+                    "I am an historian. Fourth century, well, from Chen-Ning, to the Surnemalism you and me would"
+                    " recognize, and the emergence of Federalism. Yes, that Federalism, 'Cultural Parallax' is from"
+                    " that time, you though it was older, yes?",
+                    "It's histroy for me. I specialise in the war, the Exterminating Mother's War of course, and"
+                    " the Rush. But you must study the brutal conflicts between Federalists and Militarists in the"
+                    " years prior to understand how this affected us. We were in the brink of a war by ourselves"
+                    " when she appeared.",
+                    "I am an historian of our Community. Starting with Catherine Fan... by the way, it's Catherine,"
+                    " not really 'Kaiselin'... to the Diversification and then, well, current affairs. From an"
+                    " historical perspective. I try to remain neutral.",
                 ),
             )
         return (
@@ -2656,44 +2732,83 @@ class SettlementChat(Conversation):
         if self.interlocutor.role is RINGMASTER:
             very_short, short, long = (
                 (
-                    ("Bigwhigs. Careful.", "Watch your mouth around them."),
-                    ("They are the bigwhigs, the supreme bosses of the system. Fiercely loyal.",
-                     "They take the decisions here. Kinglets in their turf."),
-                    ("They are the ones taking the decisions here. Kinglets in their turf. Fiercely loyal, and to"
-                     " nothing else.",
-                     "The bigwhigs run this system and answer only to the Ministry of Expansion, and they like it that"
-                     " way. Be careful what you say near them, pilot.",
-                     "They say the system belongs to the Ministry. In practice it belongs to the few of us who decide,"
-                     " and we don't explain ourselves to anybody here."),
+                    (
+                        "I run this.",
+                        "I'm the boss."
+                    ),
+                    (
+                        "I run the system. Someone up there decided this one needs one like me <grins>.",
+                        "Yes. Strange, yes? But so it is in Those-Who-Share. You never know."
+                    ),
+                    (
+                        "We are the little kings here <laugh>. No, seriously. Ringmaster is a hell of a thing."
+                        " I still cannot believe they chose *me* for it. But how could I say no?",
+                        "We are a crazy bunch, I can tell you. When the system gets big enough, we go. Until then,"
+                        " we manage it. No, not the portal base - the whole system.",
+                        "The Ministry of Expansion decided to accept me as Ringmaster. Their mistake <laugh>."
+                        " No... seriously, of all possible jobs, this one is actually very cool."
+                     ),
                 ),
                 (
-                    ("Main coordinator. Answer to the Ministry.", "The expansion of this system. Hard."),
-                    ("The main coordinator of the expansion here. Depend directly on the Ministry.",
-                     "I coordinate this system for the Ministry of Expansion. A Commander takes over later."),
-                    ("Coordinate this system until cities are established, and then a Commander takes over. We depend"
-                     " directly on the Ministry of Expansion. Chosen very, very carefully. That's all I'll say.",
-                     "The main coordinator of the expansion effort in this system. Heavy, sometimes. But the Ministry"
-                     " trusts me, and I try to deserve it.",
-                     "Expansion means ships, settlers and a lot of paperwork. I push the schedule, and the Ministry"
-                     " checks"
-                     " I haven't pushed too far."),
+                    (
+                        "I answer to the Ministry. Not to you.",
+                        "I answer for this system.",
+                        "Managing until we grow enough.",
+                    ),
+                    (
+                        f"I am responsible of the whole system, {self.interlocutor.address(self.player, True)}.",
+                        "I am a specialist of the Ministry of Expansion. I handle this whole system until it can"
+                        " stand alone.",
+                        "The train stops here, yes? I am responsible of the whole stellar system. But only for"
+                        " a while.",
+                        "After this one? I have risked my life long enough. After this one, it is retirement for me.",
+                        "After this one... go to the next. If I still can. The void calls me.",
+                    ),
+                    (
+                        "We came with the portal, that's why the name is 'Ringmaster'. We crossed the vacuum with it,"
+                        " we cared about it until it arrived here. If the ring breaks mid-travel, we are dead, there"
+                        " is no other way to put it. Once here, we try to make sure this stops being so.",
+                        "We come with the ring, and do not leave until the system can basically provide for itself."
+                        " Then come the majors, and the portal base become a Defence base. A Commander then relieves"
+                        " me.",
+                        "Somebody had to watch over the portal ring as it travelled. The lives of people, too: no"
+                        " portal can travel with all the supplies you need to build and keep the portal base."
+                        " We see it grow, from zero. It is beautiful.",
+                        "I am the  coordinator of the expansion effort in this system. It is heavy, sometimes. But the "
+                        " Ministry trusts me, and I try to deserve it.",
+                        "We are solitary nerds put in charge of thousands of lives. Do not ask me how it works, but"
+                        " it does."
+                     ),
                 ),
                 (
-                    ("Responsible of all this. Heavy burden.", "This system is mine to develop."),
-                    ("An important post. Main responsible of the system in development.",
-                     "Responsible for the whole system in development. Chosen very carefully, and I know it."),
-                    ("A very important post. Main responsible of the whole stellar system in development. A Commander"
-                     " takes over later and turns it all to protection, but during the settlement phase I am the"
-                     " highest"
-                     " authority here, and I answer only to the Ministry of Expansion. It is a very heavy burden for"
-                     " the"
-                     " Community.",
-                     "I carry the expansion of this system on my shoulders. Every settlement, every new town, every"
-                     " ship"
-                     " that arrives comes through me. Heavy, yes. But somebody has to carry it, and we are proud to do"
-                     " it.",
-                     "Every stone of this system will be set by people who decide carefully. I may be the one who"
-                     " decides, but I never decide alone. The Community is watching, and so am I."),
+                    (
+                        "I came with this <point around>.",
+                        "We are the edge of our Community, burning with hope.",
+                        f"Yes, me. What do you need, {self.interlocutor.address(self.player, True)} ?",
+                    ),
+                    (
+                        "We crossed the interstellar void with the portal ring at our backs. Then we seed the system"
+                        " with humanity and purpose. It is beautiful.",
+                        "I am responsible for the whole system now. It's a high burden, now more than ever. But my job"
+                        " is almost done. Majors will be elected, a Commander will come, and it will be again a small"
+                        " crew for me, a new ring and the void again.",
+                        "Ministry of Expansion. Yes, there is not a lot of us. No false humility here... crossing the"
+                        " space between the stars is no easy task.",
+                    ),
+                    (
+                        "A very important post. Main responsible of the whole stellar system in development. A"
+                        " Commander takes over later and turns it all to protection, but during the settlement phase I"
+                        " am the highest authority here, and I answer only to the Ministry of Expansion.",
+                        "I carry the expansion of this system on my shoulders. Every settlement, every new haven, every"
+                        " ship that arrives comes through me. Heavy, yes. But somebody has to carry it, and I am"
+                        " proud of my role.",
+                        "Every settlement of this system will be carefully decided. And I do not decide alone, but the"
+                        " train stops here. This is my last task. After that, retierement, this time. I could not do"
+                        " this all over again, it is enough."
+                        "Few people understand what you feel when the rings separate, and you and your team of builders"
+                        " wave the Network goodbye to cross the space between the stars. The first chamber slowly"
+                        " growing while we accelerate... the embryo of the portal base you see now around you."
+                     ),
                 ),
             )[0 if loy < 20 else 1 if loy < 80 else 2]
             return self.talk_of_own_role(very_short, short, long)
@@ -2738,20 +2853,36 @@ class SettlementChat(Conversation):
     def talk_smith(self) -> str:
         if self.interlocutor.role is SMITH:
             return self.talk_of_own_role(
-                ("Ore in. Metal out.", "Hot metal. Heavy work.", "Tough work. Tough people."),
                 (
+                    "Ore in. Metal out.",
+                    "Ore in. Pieces out.",
+                    "Hot metal. Heavy work.",
+                    "Tough work. Tough people.",
+                    "Hithel or not - you sweat.",
+                ),
+                (
+                    "For me, the clanking sound of heavy metal is like music.",
                     "Take the ore the miners bring and turn it into standard materials. Tough work.",
                     "I melt and shape what the miners bring. Standard parts, nothing fancy.",
                     "Ore comes in, usable material goes out. Standard sizes, so everything fits everywhere.",
                 ),
                 (
-                    "To take the ore the miners bring, and the other materials, and make them usable and standardised."
-                    " It needs tough people, unlike the desk types.\n\nWe make things for the whole Community, not"
-                    " for a"
-                    " boss. Standard sizes, so nobody gets a worse part because they are less important. That's fair,"
-                    " yes?",
-                    "Heat, metal and the hammer. It's hard. Hands get burnt, backs get broken, and nobody sees it. But"
-                    " the Community needs what we make, so we keep going. I'm proud of that.",
+                    "To take ores from miner pilots, from our own mines, from scavengers. We are chemists, we are"
+                    " conjurers. Fournaces with the temperature of the corona. Whan comes out is mostly parts."
+                    " the things a 3D printer cannot build.",
+                    "The nanotechnological revolution is here. No longer blind tapping, now we understand the"
+                    " structures and we are using them. Get ready for new materials - soon. It's a good time to be"
+                    " alive.",
+                    "We needed centuries to learn to make transparent domes. Now we do the math in seconds. We get"
+                    " the theory from UniDiv all right. But we are the ones who build it.",
+                    "It's not only melting mind you? It's cutting, smoothing, freezig, shocking, sometimes even"
+                    " growing things. And this is mass production.",
+                    "Alloys are chaotic. That's what we said, for decades, maybe more. This is changing now, I tell"
+                    " we are in the brink of a revolution.",
+                    "They say quantity has a quality of its own. When you see one million parts produced in one day,"
+                    " you understand that.",
+                    "Do us a favor... if you visit us, folllow the instructions. And no, you can NOT bring children"
+                    " there, this is no hydroponic garden and we have no small suits.",
                     "Every bar I make goes into something else: a ship, a pump, a frame. It's a long chain. I like"
                     " being at the start of it.",
                 ),
@@ -2894,7 +3025,7 @@ class SettlementChat(Conversation):
     def talk_give_away_the_mine_codes(self) -> str:
         """The pilot gives the control of all their mines in this system to the Community. Only the Coordinator and the
         chief are responsible for that; anybody else, the Komisar included, sends the pilot to them."""
-        if self.interlocutor.role not in (COORDINATOR, RINGMASTER, MAJOR):
+        if self.interlocutor.role not in (COORDINATOR,) + SETTLEMENT_CHIEFS:
             return "Talk to the authorities for that."
         count: int = sum(world.count_own_mines() for world in self.place.stellar_system.get_all_worlds()
                          if isinstance(world, RockyWorld))
@@ -3198,7 +3329,7 @@ class SettlementChat(Conversation):
 
     def traitor_credits_for_the_ship(self) -> str:
         """The chief is the only one who sells the ship. Only while the pilot has sold the codes and not ratted."""
-        if (self.interlocutor.role not in (RINGMASTER, MAJOR) or not self.traitor_sold_codes_here()
+        if (self.interlocutor.role not in SETTLEMENT_CHIEFS or not self.traitor_sold_codes_here()
                 or self.traitor_ratted_here()):
             return "You heard about that? Yes, some filthy traitors do this." if self.interlocutor.loyalty100 >= 20 \
                 else "Shhh... dangerous talk. Shut up."

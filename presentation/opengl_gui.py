@@ -118,6 +118,7 @@ class OpenGLGui:
             layer = self.full_screen_source(pygame.display.get_window_size())
             if top_layer is not None:
                 layer.blit(top_layer, (0, 0))
+            frame_watch.mark('full screen top layer')
             self.draw_full_screen(layer)
             return
         # The real window size, not screen.get_size(): for an OpenGL window pygame can keep returning
@@ -236,7 +237,9 @@ class OpenGLGui:
         GL.glClearColor(SPACE_COLOR[0] / 255, SPACE_COLOR[1] / 255, SPACE_COLOR[2] / 255, 1.0)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT)
         GL.glDisable(GL.GL_DEPTH_TEST)
+        frame_watch.mark('full screen clear')
         self._draw_texture(layer, self.dialog_texture)
+        frame_watch.mark('full screen texture')
 
     def _outposts(self, environment: GameEnvironment, ship: Ship) -> List[Outpost]:
         """Outposts of the fixed world (of a planet or a moon) within draw distance of the ship.

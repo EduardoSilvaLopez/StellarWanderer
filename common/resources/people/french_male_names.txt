@@ -1,100 +1,100 @@
-Jean
-Pierre
-Michel
-André
-Philippe
-Alain
-Jacques
-Bernard
-Christophe
-Nicolas
-Laurent
-Julien
-Sébastien
-Thomas
-Antoine
-Mathieu
-Guillaume
-Olivier
-François
-Éric
-Stéphane
-Frédéric
-Patrick
-Thierry
-Pascal
-Didier
-Gérard
-Daniel
-Claude
-Yves
-Henri
-Louis
-Paul
-Hugo
-Lucas
-Gabriel
-Arthur
-Jules
-Léo
-Raphaël
-Nathan
-Théo
-Maxime
-Alexandre
-Baptiste
-Clément
-Romain
-Quentin
-Florian
-Adrien
-Benoît
-Cédric
-Damien
-Fabien
-Grégoire
-Jérôme
-Lionel
-Marc
-Martin
-Noël
-Rémi
-Sylvain
-Tristan
-Victor
-Xavier
-Yann
-Gilles
-Hervé
-Jean-Luc
-Jean-Pierre
-Jean-Marc
-Jean-Claude
-Lucien
-Marcel
-René
-Roger
-Serge
-Gaston
-Émile
-Étienne
-Fernand
-Gaspard
-Hippolyte
-Joseph
-Léon
-Mathis
-Noé
-Octave
-Raoul
-Sacha
-Timothée
-Valentin
-Vincent
-Bastien
-Aurélien
-Gautier
-Loïc
-Marius
-Augustin
-Félix
+Jean, Jean
+Pierre, Pierre
+Michel, Mich
+Andre, Andre
+Philippe, Phil
+Alain, Al
+Jacques, Jac
+Bernard, Ber
+Christophe, Chris
+Nicolas, Nic
+Laurent, Laur
+Julien, Jul
+Sebastien, Seb
+Thomas, Thom
+Antoine, An
+Mathieu, Math
+Guillaume, Guil
+Olivier, Ol
+Francois, Fran
+Eric, Er
+Stephane, Steph
+Frederic, Fred
+Patrick, Pat
+Thierry, Thier
+Pascal, Pas
+Didier, Did
+Gerard, Ger
+Daniel, Dan
+Claude, Claude
+Yves, Yves
+Henri, Hen
+Louis, Louis
+Paul, Paul
+Hugo, Hug
+Lucas, Luc
+Gabriel, Gab
+Arthur, Ar
+Jules, Jul
+Leo, Leo
+Raphael, Raph
+Nathan, Nath
+Theo, Theo
+Maxime, Max
+Alexandre, Al
+Baptiste, Bap
+Clement, Clem
+Romain, Rom
+Quentin, Quen
+Florian, Flor
+Adrien, Ad
+Benoit, Ben
+Cedric, Ced
+Damien, Dam
+Fabien, Fab
+Gregoire, Greg
+Jerome, Jer
+Lionel, Lion
+Marc, Marc
+Martin, Mar
+Noel, Noel
+Remi, Rem
+Sylvain, Syl
+Tristan, Tris
+Victor, Vic
+Xavier, Xav
+Yann, Yann
+Gilles, Gil
+Herve, Herve
+Jean-Luc, Jean
+Jean-Pierre, Jean
+Jean-Marc, Jean
+Jean-Claude, Jean
+Lucien, Luc
+Marcel, Mar
+Rene, Rene
+Roger, Rog
+Serge, Serge
+Gaston, Gas
+Emile, Em
+Etienne, Et
+Fernand, Fer
+Gaspard, Gas
+Hippolyte, Hip
+Joseph, Jos
+Leon, Leon
+Mathis, Math
+Noe, Noe
+Octave, Oc
+Raoul, Raoul
+Sacha, Sach
+Timothee, Tim
+Valentin, Val
+Vincent, Vin
+Bastien, Bas
+Aurelien, Aur
+Gautier, Gaut
+Loic, Loic
+Marius, Mar
+Augustin, Aug
+Felix, Fel

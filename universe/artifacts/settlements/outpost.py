@@ -118,7 +118,7 @@ class Outpost(Settlement):
         entity = self.planet.parent_orbit.parent_stellar_system.political_entity
         assert entity is not None, "Outposts exist only in systems with a political entity"
         odds = focus_weights(self.planet, entity)  # what the world and its founders lean toward, not a certainty
-        self.focus = random.Random(seeds.derive(self.seed, 'focus')).choices(
+        self._focus = random.Random(seeds.derive(self.seed, 'focus')).choices(
             list(odds), weights=list(odds.values()))[0]
         self.name: str = entity.generate_outpost_name(self.my_random)  # drawn even when the entity named it by hand
         named = self.planet.parent_orbit.parent_stellar_system.parent_galaxy.oldest_places.names_of(entity)

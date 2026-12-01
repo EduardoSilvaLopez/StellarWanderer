@@ -1,100 +1,100 @@
-Haruto
-Hiroshi
-Kenji
-Takashi
-Yuto
-Sota
-Ren
-Daiki
-Kaito
-Riku
-Hayato
-Kenta
-Shota
-Takumi
-Tsubasa
-Yusuke
-Kazuki
-Ryota
-Naoki
-Akira
-Daisuke
-Hideo
-Ichiro
-Jiro
-Kazuo
-Makoto
-Masato
-Minoru
-Noboru
-Osamu
-Satoshi
-Shin
-Shinji
-Shiro
-Tadashi
-Takeshi
-Taro
-Tetsuya
-Toshio
-Yoshio
-Yuji
-Akihiro
-Atsushi
-Eiji
-Fumio
-Goro
-Hajime
-Haruki
-Hikaru
-Hiroki
-Isamu
-Jun
-Katsuo
-Keita
-Kenichi
-Koji
-Kosuke
-Manabu
-Masaru
-Michio
-Mitsuo
-Ryo
-Ryuji
-Seiji
-Shigeru
-Shun
-Sho
-Susumu
-Tatsuya
-Teruo
-Tomohiro
-Toru
-Yasuo
-Yoichi
-Yoshiro
-Yuichi
-Yukio
-Asahi
-Minato
-Itsuki
-Sora
-Haruma
-Yamato
-Ryusei
-Kota
-Shinichi
-Kenshin
-Masahiro
-Nobuyuki
-Takahiro
-Yoshiki
-Kazuya
-Hisashi
-Norio
-Hideki
-Kiyoshi
-Mamoru
-Tomoya
-Yuya
-Hiroyuki
+Haruto, Har
+Hiroshi, Hir
+Kenji, Ken
+Takashi, Tak
+Yuto, Yut
+Sota, Sot
+Ren, Ren
+Daiki, Daik
+Kaito, Kait
+Riku, Rik
+Hayato, Hay
+Kenta, Ken
+Shota, Shot
+Takumi, Tak
+Tsubasa, Tsub
+Yusuke, Yus
+Kazuki, Kaz
+Ryota, Ryot
+Naoki, Naok
+Akira, Ak
+Daisuke, Dais
+Hideo, Hid
+Ichiro, Ich
+Jiro, Jir
+Kazuo, Kaz
+Makoto, Mak
+Masato, Mas
+Minoru, Min
+Noboru, Nob
+Osamu, Os
+Satoshi, Sat
+Shin, Shin
+Shinji, Shin
+Shiro, Shir
+Tadashi, Tad
+Takeshi, Tak
+Taro, Tar
+Tetsuya, Tet
+Toshio, Tosh
+Yoshio, Yosh
+Yuji, Yuj
+Akihiro, Ak
+Atsushi, At
+Eiji, Eij
+Fumio, Fum
+Goro, Gor
+Hajime, Haj
+Haruki, Har
+Hikaru, Hik
+Hiroki, Hir
+Isamu, Is
+Jun, Jun
+Katsuo, Kat
+Keita, Keit
+Kenichi, Ken
+Koji, Koj
+Kosuke, Kos
+Manabu, Man
+Masaru, Mas
+Michio, Mich
+Mitsuo, Mit
+Ryo, Ryo
+Ryuji, Ryuj
+Seiji, Seij
+Shigeru, Shig
+Shun, Shun
+Sho, Sho
+Susumu, Sus
+Tatsuya, Tat
+Teruo, Ter
+Tomohiro, Tom
+Toru, Tor
+Yasuo, Yas
+Yoichi, Yoich
+Yoshiro, Yosh
+Yuichi, Yuich
+Yukio, Yuk
+Asahi, As
+Minato, Min
+Itsuki, It
+Sora, Sor
+Haruma, Har
+Yamato, Yam
+Ryusei, Ryus
+Kota, Kot
+Shinichi, Shin
+Kenshin, Ken
+Masahiro, Mas
+Nobuyuki, Nob
+Takahiro, Tak
+Yoshiki, Yosh
+Kazuya, Kaz
+Hisashi, His
+Norio, Nor
+Hideki, Hid
+Kiyoshi, Kiy
+Mamoru, Mam
+Tomoya, Tom
+Yuya, Yuy
+Hiroyuki, Hir

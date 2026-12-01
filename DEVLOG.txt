@@ -79,18 +79,33 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Portal base 4 - present and name ("Charlie-Solicitude" but only sometimes)
   * Portal base 4 - structure.
   * talk_: protection (CAPTAIN, SECURITY)
-
-> STARTED: Extra time: 209h00' + 16:30 - 19:45 + 11:15 - 12:30
-
-  * talk_: RESEARCHER
-  * Portal base 5 - present and name ("Charsol")
-  * Portal base 5 - structure.
-
   * talk_life adds lines about family.
   * New tidings from the familiar changes of any kind.
   * Rings map in Chat area: present the names, correct the "inner structure".
-  * Extra: Fellows.
-  * Extra: Friends and enemies.
+
+### 2026-11-29 (6/13)
+
+### 2026-11-30 (7/13)
+  * talk_: RESEARCHER
+  * Portal base 5 - external structure and name ("Charsol") of the base and the rings.
+  * Portal base from 4 on are "Defence". Commander, not major.
+  * Portal base 5 - chat map and structure, jobs created during growth.
+
+### 2026-12-01 (7/13)
+
+
+
+
+> STARTED: Extra time: 209h00' + 11:30 - 11:45 + 13:15 - 15:30 + 20:15 - 21:15
+
+  * Testing portal base 5.
+  * talk_: SMITH
+  * talk_: STEVEDORE
+  * talk_: LIEUTENANT
+  * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
+
+
+
 
 > BACKLOG
 
@@ -110,13 +125,10 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Havens: Enter.
   * Open: contacts work somewhere... they should really.
   * City: Present.
+  * Extra: Fellows.
   * City: Enter.
   * Metropolis: Structure.
   * Metropolis: Present.
-  * Extra: Check and enhance the talk_ in settlement_chat
-    * RINGMASTER
-    * SMITH
-    * STEVEDORE
   * Extra: Binding slowly.
   * Extra: Move more than one but less than max, by keeping the button pressed.
   * Extra: Missions:
@@ -187,3 +199,13 @@ Lazy generation of the past life, when asked about life or family.
 
 Lazy generation of friends, when asked about friends. Requires basic generation.
 - Friendships, which can be ex- or different ones.
+
+Terms for portal bases:
+* Habitat ring ("ring"): the spinning ring people live in. Spinning it creates the artificial gravity.
+* Hub: the cylinder on the axis where the spokes meet. This is what you called the cylinder.
+* Spokes ("lifts"): the beams from the hub to the ring. The lifts (elevators) run inside them.
+* Connecting module ("chamber"): the non-spinning tube that joined the two middle rings.
+* Co-rotating, in phase: turning at the same speed, at the same angle. The result is that the spokes are aligned.
+* Spacing: the distance between the centre planes of the two rings. The gap is the empty space between them.
+* Fore and aft: the front, facing the star, and the back.
+

@@ -1,98 +1,98 @@
-Gurpreet
-Harpreet
-Jaspreet
-Manpreet
-Simran
-Navneet
-Rupinder
-Sukhjeet
-Kiranjit
-Harleen
-Jasleen
-Gurleen
-Amanpreet
-Rajwinder
-Paramjit
-Jasvir
-Kulwinder
-Parminder
-Sarabjit
-Manjit
-Baljit
-Daljit
-Surinder
-Harjinder
-Inderjit
-Ravneet
-Navjot
-Mandeep
-Kuldeep
-Prabhleen
-Simranjit
-Tejinder
-Rajinder
-Harbans
-Gurdip
-Gurmeet
-Gursharan
-Jaswinder
-Amandeep
-Amrit
-Bhupinder
-Charanjit
-Davinder
-Gurinder
-Harvinder
-Jasbir
-Kamaljit
-Kanwal
-Kirandeep
-Kirat
-Lakhvir
-Mehar
-Navpreet
-Nimrat
-Nirmal
-Pavneet
-Ramandeep
-Ranjit
-Rupneet
-Sarbjeet
-Satwant
-Sukhmani
-Sukhpreet
-Surjit
-Taranjit
-Tavleen
-Varinder
-Gagandeep
-Gurkiran
-Harsimran
-Ishmeet
-Japneet
-Jasmeet
-Jasneet
-Komalpreet
-Manleen
-Navkiran
-Prabhjot
-Preet
-Rajvir
-Ravleen
-Sargun
-Seerat
-Sukhleen
-Tanveer
-Arshdeep
-Balbir
-Gurjeet
-Harjeet
-Inderpreet
-Jaskirat
-Mohinder
-Rajdeep
-Kulwant
-Satinder
-Ranbir
-Harmeet
-Gurvinder
+Gurpreet, Gurp
+Harpreet, Harp
+Jaspreet, Jasp
+Manpreet, Manp
+Simran, Sim
+Navneet, Nav
+Rupinder, Rup
+Sukhjeet, Sukh
+Kiranjit, Kir
+Harleen, Har
+Jasleen, Jas
+Gurleen, Gur
+Amanpreet, Am
+Rajwinder, Raj
+Paramjit, Par
+Jasvir, Jas
+Kulwinder, Kul
+Parminder, Par
+Sarabjit, Sar
+Manjit, Man
+Baljit, Bal
+Daljit, Dal
+Surinder, Sur
+Harjinder, Har
+Inderjit, In
+Ravneet, Rav
+Navjot, Nav
+Mandeep, Man
+Kuldeep, Kul
+Prabhleen, Prabh
+Simranjit, Sim
+Tejinder, Tej
+Rajinder, Raj
+Harbans, Har
+Gurdip, Gur
+Gurmeet, Gur
+Gursharan, Gur
+Jaswinder, Jas
+Amandeep, Am
+Amrit, Am
+Bhupinder, Bhup
+Charanjit, Char
+Davinder, Dav
+Gurinder, Gur
+Harvinder, Har
+Jasbir, Jas
+Kamaljit, Kam
+Kanwal, Kan
+Kirandeep, Kir
+Kirat, Kir
+Lakhvir, Lakh
+Mehar, Meh
+Navpreet, Navp
+Nimrat, Nim
+Nirmal, Nir
+Pavneet, Pav
+Ramandeep, Ram
+Ranjit, Ran
+Rupneet, Rup
+Sarbjeet, Sarb
+Satwant, Sat
+Sukhmani, Sukh
+Sukhpreet, Sukhp
+Surjit, Sur
+Taranjit, Tar
+Tavleen, Tav
+Varinder, Var
+Gagandeep, Gag
+Gurkiran, Gur
+Harsimran, Har
+Ishmeet, Ish
+Japneet, Jap
+Jasmeet, Jas
+Jasneet, Jas
+Komalpreet, Kom
+Manleen, Man
+Navkiran, Nav
+Prabhjot, Prabh
+Preet, Preet
+Rajvir, Raj
+Ravleen, Rav
+Sargun, Sar
+Seerat, Seer
+Sukhleen, Sukh
+Tanveer, Tan
+Arshdeep, Arsh
+Balbir, Bal
+Gurjeet, Gur
+Harjeet, Har
+Inderpreet, In
+Jaskirat, Jas
+Mohinder, Moh
+Rajdeep, Raj
+Kulwant, Kul
+Satinder, Sat
+Ranbir, Ran
+Harmeet, Har
+Gurvinder, Gur

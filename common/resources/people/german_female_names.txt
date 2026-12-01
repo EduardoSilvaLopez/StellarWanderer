@@ -1,97 +1,97 @@
-Anna
-Lena
-Lea
-Hannah
-Emma
-Mia
-Sophie
-Marie
-Lina
-Laura
-Julia
-Sarah
-Katharina
-Johanna
-Clara
-Charlotte
-Greta
-Ida
-Frieda
-Mathilda
-Paula
-Luisa
-Emilia
-Leonie
-Lisa
-Jana
-Nina
-Anja
-Sabine
-Petra
-Claudia
-Susanne
-Andrea
-Monika
-Ursula
-Renate
-Brigitte
-Ingrid
-Helga
-Gisela
-Karin
-Heike
-Silke
-Anke
-Birgit
-Kerstin
-Martina
-Stefanie
-Nicole
-Sandra
-Katrin
-Christine
-Elke
-Gabriele
-Barbara
-Hildegard
-Gertrud
-Erika
-Elfriede
-Irmgard
-Liselotte
-Margarete
-Waltraud
-Annette
-Bettina
-Doris
-Dagmar
-Franziska
-Friederike
-Gudrun
-Heidi
-Inge
-Jutta
-Kristin
-Lotte
-Maren
-Nadine
-Ramona
-Regina
-Sigrid
-Tanja
-Ulrike
-Verena
-Wiebke
-Antje
-Carolin
-Theresa
-Magdalena
-Elisabeth
-Henriette
-Hedwig
-Ottilie
-Rosemarie
-Annika
-Svenja
-Insa
-Merle
+Anna, An
+Lena, Len
+Lea, Lea
+Hannah, Han
+Emma, Em
+Mia, Mia
+Sophie, Soph
+Marie, Mar
+Lina, Lin
+Laura, Laur
+Julia, Jul
+Sarah, Sar
+Katharina, Kath
+Johanna, Joh
+Clara, Clar
+Charlotte, Char
+Greta, Gret
+Ida, Id
+Frieda, Fried
+Mathilda, Math
+Paula, Paul
+Luisa, Luis
+Emilia, Em
+Leonie, Leon
+Lisa, Lis
+Jana, Jan
+Nina, Nin
+Anja, An
+Sabine, Sab
+Petra, Pet
+Claudia, Claud
+Susanne, Sus
+Andrea, And
+Monika, Mon
+Ursula, Ur
+Renate, Ren
+Brigitte, Brig
+Ingrid, Ing
+Helga, Hel
+Gisela, Gis
+Karin, Kar
+Heike, Heik
+Silke, Sil
+Anke, An
+Birgit, Bir
+Kerstin, Kers
+Martina, Mar
+Stefanie, Stef
+Nicole, Nic
+Sandra, Sand
+Katrin, Kat
+Christine, Chris
+Elke, El
+Gabriele, Gab
+Barbara, Bar
+Hildegard, Hil
+Gertrud, Gert
+Erika, Er
+Elfriede, Elf
+Irmgard, Irm
+Liselotte, Lis
+Margarete, Mar
+Waltraud, Walt
+Annette, An
+Bettina, Bet
+Doris, Dor
+Dagmar, Dag
+Franziska, Fran
+Friederike, Fried
+Gudrun, Gud
+Heidi, Heid
+Inge, In
+Jutta, Jut
+Kristin, Kris
+Lotte, Lot
+Maren, Mar
+Nadine, Nad
+Ramona, Ram
+Regina, Reg
+Sigrid, Sig
+Tanja, Tan
+Ulrike, Ul
+Verena, Ver
+Wiebke, Wieb
+Antje, Ant
+Carolin, Car
+Theresa, Ther
+Magdalena, Mag
+Elisabeth, El
+Henriette, Hen
+Hedwig, Hed
+Ottilie, Ot
+Rosemarie, Ros
+Annika, An
+Svenja, Sven
+Insa, In
+Merle, Mer

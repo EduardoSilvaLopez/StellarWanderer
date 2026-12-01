@@ -19,12 +19,24 @@ death; one who is arrested leaves, their household stays.
 
 A retirement or an arrest is told as a tiding of its settlement only (the source at the end of this module).
 
+Each 1 January, the people working here gain their reputation for the year (Person.yearly_reputation_gain), so the
+reputation of a person is their hire's plus what the raises have added since: the replay keeps it in the cache.
+
+From `Settlement.DRAWN_TEAMS_FROM_SIZE` the jobs also grow with time, not only with the size: on the 1st of a month the
+settlement opens the new teams it says (Settlement.drawn_teams_on), and on reaching some sizes as many as bring it to a
+population at once (Settlement.POPULATION_ON_REACHING); one after the other, toward the settlement's ideal staff, where each role of TEAM_ROLES has the share of its weight there
+(Settlement.team_weight). The role is drawn by how many people each role lacks against that share, so the staff
+approaches the ideal by a different road in each settlement; the team is filled as any free job. The drawn teams stay
+through the enlargements.
+
 The rota is made from the people present: in each role the newest `teams` members are the substitutes and the rest are
 cut into teams in order of hire, so any change reshuffles teams and shifts. That is intended.
 """
 
 from __future__ import annotations
 import heapq
+import logging
+import random
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
 
@@ -32,7 +44,7 @@ import time
 
 from universe.society.people import staffing_cache
 from universe.society.people.residents import DEATH, LIFE, Resident, Residents
-from universe.society.people.role import ROLES_BY_NAME
+from universe.society.people.role import ROLES_BY_NAME, TEAM_ROLES
 from universe.society.politics import tidings
 from universe.structure import seeds
 
@@ -42,10 +54,15 @@ if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
     from universe.structure.stellar_system import StellarSystem
 
+logger = logging.getLogger(__name__)
+
 STAFFING_START = datetime(620, 1, 1)  # an older settlement starts with the staff of its size at this date
 
 _DEPARTURE = 1  # the kinds of event, in the order they are handled at the same instant (with residents.DEATH, LIFE)
 _ENLARGEMENT = 2
+_RAISE = 4  # each 1 January: the people working here gain their reputation for the year (see _raise_staff)
+_TEAMS = 5  # the 1st of each month: the new teams the settlement opens then (see _monthly_teams)
+TEAMS_GUARD = 2000  # more teams than this at once is a bug: the opening stops, with a warning
 
 
 class Staffing:
@@ -57,7 +74,12 @@ class Staffing:
         self._from_life: List[bool] = []  # for each of everyone: hired here as a resident (Person.from_life), or not
         self._started: bool = False  # whether advance was called: the first call may resume from the cache
         self._advancing: bool = False  # whether a replay is under way (see advance)
-        self.teams: Dict[Role, int] = {}  # the teams of each role now, from the settlement's size
+        self._reached: Optional[datetime] = None  # the date the replay has been carried to, None before the first
+        self._cached_at: Optional[datetime] = None  # the date of the snapshot in the cache that this replay knows of
+        self._worked: float = 0.0  # seconds of replay since the cache, to tell whether keeping it is worth it
+        self.teams: Dict[Role, int] = {}  # the teams of each role now: the size's, and the drawn ones
+        self.drawn: Dict[Role, int] = {}  # the teams opened for the Unemployed (see _draw_teams)
+        self._draws: int = 0  # the teams drawn so far: the key of the next draw
         self._present: Dict[Role, List[Person]] = {}
         self._gone: set[int] = set()  # indices of the people who have left
         self.retirements: List[tuple[datetime, Person]] = []  # when each retirement was replayed, in order
@@ -72,6 +94,8 @@ class Staffing:
             (max(date, STAFFING_START), _ENLARGEMENT, number)
             for number, date in enumerate(settlement.enlargement_dates)
         ]
+        self.events.append((datetime(STAFFING_START.year + 1, 1, 1), _RAISE, 0))
+        self.events.append((datetime(STAFFING_START.year + 1, 1, 1), _TEAMS, 0))
         heapq.heapify(self.events)
 
     @property
@@ -96,15 +120,34 @@ class Staffing:
 
     def _advance(self, until: datetime) -> bool:
         """Replays everything that happens up to `until`, resuming the first time from the cache if it has this
-        replay up to a date before it, and keeping it there if it took long. Returns whether the staff changed."""
+        replay up to a date before it. The replay is kept at the 1 January of `until`'s year, if getting there took
+        long. Returns whether the staff changed."""
         changed = False
         if not self._started:
             self._started = True
             data: Optional[dict] = staffing_cache.load(self.settlement, until)
             if data is not None:
                 self._restore(data)
+                self._reached = self._cached_at = data['until']
                 changed = True
         started_at: float = time.perf_counter()
+        checkpoint: datetime = datetime(until.year, 1, 1)
+        if self._reached is None or self._reached <= checkpoint:  # else the replay is past it already
+            changed = self._replay(checkpoint) or changed
+            self._worked += time.perf_counter() - started_at
+            newer: bool = self._cached_at is None or self._cached_at < checkpoint
+            if self._worked > staffing_cache.WORTH_SECONDS and newer:
+                staffing_cache.store(self.settlement, self._snapshot(checkpoint))
+                self._cached_at, self._worked = checkpoint, 0.0
+            started_at = time.perf_counter()
+        changed = self._replay(until) or changed
+        self._worked += time.perf_counter() - started_at
+        self._reached = until
+        return changed
+
+    def _replay(self, until: datetime) -> bool:
+        """Carries out the events up to `until`. Returns whether the staff changed."""
+        changed = False
         while self.events and self.events[0][0] <= until:
             when = self.events[0][0]
             while self.events and self.events[0][0] == when:
@@ -113,64 +156,151 @@ class Staffing:
                     self.residents.handle(order, when)
                 elif kind == _DEPARTURE:
                     self._leave(order, when)
+                elif kind == _RAISE:
+                    self._raise_staff(when)
+                elif kind == _TEAMS:
+                    self._monthly_teams(when)
                 else:
-                    self.teams = self.settlement.teams_at_size(order + 1)
+                    self.teams = dict(self.settlement.teams_at_size(order + 1))
+                    for role, count in self.drawn.items():
+                        self.teams[role] = self.teams.get(role, 0) + count
+                    for role in self.settlement.roles_leaving_at_size(order + 1):
+                        self._send_away(role)
                     families_from: Optional[int] = self.settlement.FAMILIES_FROM_SIZE
                     if not self.families and families_from is not None and order + 1 >= families_from:
                         self._families_move_in(when)
-            self._fill(when)
-            while self.families and self.residents.after_fill(when):
-                self._fill(when)
+                    population: Optional[int] = self.settlement.POPULATION_ON_REACHING.get(order + 1)
+                    if population is not None and self.families:
+                        self._grow_to(population, when)
+            self._settle(when)
             changed = True
         if changed:
             self._arranged.clear()
-        if time.perf_counter() - started_at > staffing_cache.WORTH_SECONDS:
-            staffing_cache.store(self.settlement, until, self._snapshot(until))
         return changed
 
+    def _raise_staff(self, when: datetime) -> None:
+        """The reputation of the people working here grows each 1 January (see Person.yearly_reputation_gain), and the
+        next raise is booked."""
+        for people in self._present.values():
+            for person in people:
+                person.reputation += person.yearly_reputation_gain()
+        heapq.heappush(self.events, (when.replace(year=when.year + 1), _RAISE, 0))
+        if self.families:
+            self.residents.yearly(when)
+
+    def _settle(self, when: datetime) -> None:
+        """Every free job given, and what follows for those left without one (see Residents.after_fill)."""
+        self._fill(when)
+        while self.families and self.residents.after_fill(when):
+            self._fill(when)
+
+    def _monthly_teams(self, when: datetime) -> None:
+        """The teams the settlement opens on the 1st of this month (Settlement.drawn_teams_on), and the next month
+        booked."""
+        heapq.heappush(self.events, (when.replace(year=when.year + when.month // 12, month=when.month % 12 + 1),
+                                     _TEAMS, 0))
+        if not self.families:
+            return
+        size: int = self.settlement.size_at(when)
+        for _ in range(self.settlement.drawn_teams_on(size, when)):
+            if not self._open_team(when, size):
+                return
+
+    def _grow_to(self, population: int, when: datetime) -> None:
+        """Teams opened one after the other until about `population` people live here (see
+        Settlement.POPULATION_ON_REACHING)."""
+        size: int = self.settlement.size_at(when)
+        for _ in range(TEAMS_GUARD):
+            if self._population(when) >= population or not self._open_team(when, size):
+                return
+        logger.warning(f"{self.settlement.address()}: {TEAMS_GUARD} new teams on {when.date()} and still "
+                       f"{self._population(when)} people, under {population}")
+
+    def _population(self, when: datetime) -> int:
+        return sum(1 for resident in self.residents.by_seed.values()
+                   if not resident.gone and resident.life.dob <= when)
+
+    def _open_team(self, when: datetime, size: int) -> bool:
+        """A new team toward the ideal staff (see the module), filled at once. False if no role lacks people."""
+        weights: List[float] = [self.settlement.team_weight(role, size) for role in TEAM_ROLES]
+        posts: int = sum(count * role.team_size for role, count in self.teams.items())
+        lacking: List[float] = [max(0.0, weight / sum(weights) * posts - self.teams.get(role, 0) * role.team_size)
+                                for role, weight in zip(TEAM_ROLES, weights)]
+        if sum(lacking) <= 0.0:
+            return False
+        draw = random.Random(seeds.derive(self.settlement.seed, 'team', self._draws))
+        self._draws += 1
+        role: Role = draw.choices(TEAM_ROLES, weights=lacking)[0]
+        self.drawn[role] = self.drawn.get(role, 0) + 1
+        self.teams[role] = self.teams.get(role, 0) + 1
+        self._settle(when)
+        return True
+
     def _snapshot(self, until: datetime) -> dict:
-        """The state of the replay at `until` as plain data: the people by their seeds and hire indices."""
+        """The state of the replay at `until` as plain data: the people by their seeds and hire indices, and their
+        reputation, which the raises have changed since they were made."""
         index_of: Dict[int, int] = {id(person): index for index, person in enumerate(self.everyone)}
         return {
             'until': until,
             'teams': [(role.name, count) for role, count in self.teams.items()],
-            'everyone': [(person.seed, person.role.name, person.hired_at, from_life)
+            'drawn': [(role.name, count) for role, count in self.drawn.items()],
+            'draws': self._draws,
+            'everyone': [(person.seed, person.role.name, person.hired_at, from_life, person.reputation)
                          for person, from_life in zip(self.everyone, self._from_life)],
             'present': [(role.name, [index_of[id(person)] for person in people])
                         for role, people in self._present.items()],
             'gone': sorted(self._gone),
             'retirements': [(when, index_of[id(person)]) for when, person in self.retirements],
             'arrests': [(when, index_of[id(person)]) for when, person in self.arrests],
-            'events': list(self.events),
+            'events': [self._event_without_arrest(event, until) for event in self.events],
             'families': self.families,
             'newcomers': self._newcomers,
             'residents': self.residents.snapshot(),
         }
 
+    def _event_without_arrest(self, event: tuple[datetime, int, int], until: datetime) -> tuple[datetime, int, int]:
+        """The event as the snapshot keeps it: the departure of someone the pilot had arrested after `until` is the
+        person's retirement, as the cache is of the settlement and not of the pilot (see _restore)."""
+        from universe.society.people.person import IMPRISONED  # local: the people load the world
+        when, kind, order = event
+        if kind == _DEPARTURE and when > until:
+            person: Person = self.everyone[order]
+            if any(change == (when, IMPRISONED) for change in person.status_changes):
+                return person.retirement_at, kind, order
+        return event
+
     def _restore(self, data: dict) -> None:
         """The state of `_snapshot`: the Persons made again in order of hire, as the replay made them."""
-        from universe.society.people.person import Person  # local: the people load the world
+        from universe.society.people.person import IMPRISONED, Person  # local: the people load the world
         hires: Dict[int, int] = self.residents.restore(data['residents'])
         hired_at_index: Dict[int, int] = {index: seed for seed, index in hires.items()}
         self.everyone, self._from_life = [], []
-        for index, (seed, role_name, hired_at, from_life) in enumerate(data['everyone']):
+        for index, (seed, role_name, hired_at, from_life, reputation) in enumerate(data['everyone']):
             role: Role = ROLES_BY_NAME[role_name]
             if from_life:
                 person = Person.from_life(self.residents.by_seed[seed].life, self.settlement, role, hired_at,
                                           self.residents.name_giver, born_here=seed in self.residents.born_here)
             else:
                 person = Person(seed, self.settlement, role, hired_at)
+            person.reputation = reputation
             self.everyone.append(person)
             self._from_life.append(from_life)
             if hired_at_index.get(index) == seed:
                 self.residents.hired(self.residents.by_seed[seed], person, index)
         self.teams = {ROLES_BY_NAME[name]: count for name, count in data['teams']}
+        self.drawn = {ROLES_BY_NAME[name]: count for name, count in data['drawn']}
+        self._draws = data['draws']
         self._present = {ROLES_BY_NAME[name]: [self.everyone[index] for index in indices]
                          for name, indices in data['present']}
         self._gone = set(data['gone'])
         self.retirements = [(when, self.everyone[index]) for when, index in data['retirements']]
         self.arrests = [(when, self.everyone[index]) for when, index in data['arrests']]
         self.events = list(data['events'])
+        for index, person in enumerate(self.everyone):  # the arrests after the snapshot are of this game
+            if index not in self._gone:
+                self.events.extend((when, _DEPARTURE, index) for when, kind in person.status_changes
+                                   if kind == IMPRISONED and when > data['until'])
+        heapq.heapify(self.events)
         self.families = data['families']
         self._newcomers = data['newcomers']
 
@@ -190,6 +320,11 @@ class Staffing:
                 resident: Optional[Resident] = self.residents.by_seed.get(person.seed)
                 if resident is not None and not resident.gone:
                     self.residents.remove(resident, when)
+
+    def _send_away(self, role: Role) -> None:
+        """Those of a role the settlement no longer has leave it, neither retired nor arrested, so nothing is told of it."""
+        for person in self._present.pop(role, []):
+            self._gone.add(self.everyone.index(person))
 
     def free_job(self, resident: Resident) -> bool:
         """A resident is no longer here: their job, if they still have one, is free. Returns whether it was."""
@@ -326,7 +461,7 @@ _CHRONICLED: dict[str, tidings.Happening] = {
     'birth': tidings.Happening.BIRTH, 'death': tidings.Happening.DEATH, 'widowed': tidings.Happening.WIDOWED,
     'job': tidings.Happening.NEW_JOB,
     'return': tidings.Happening.RETURN, 'university': tidings.Happening.LEFT_TO_STUDY,
-    'unemployed': tidings.Happening.LEFT_JOBLESS,
+    'unemployed': tidings.Happening.LEFT_JOBLESS, 'quit': tidings.Happening.QUIT_JOB,
 }
 
 

@@ -1,98 +1,98 @@
-Yui
-Aoi
-Hina
-Sakura
-Yuna
-Mei
-Rin
-Mio
-Koharu
-Hana
-Akari
-Emi
-Haruka
-Hikari
-Kana
-Kaori
-Keiko
-Kumiko
-Mai
-Mami
-Mariko
-Mayumi
-Megumi
-Michiko
-Midori
-Miho
-Miki
-Misaki
-Naomi
-Natsuki
-Noriko
-Reiko
-Rie
-Saki
-Sachiko
-Sayuri
-Shiori
-Tomoko
-Yoko
-Yoshiko
-Yuka
-Yukiko
-Yumi
-Yuriko
-Asuka
-Ayaka
-Ayumi
-Chie
-Chiyo
-Eri
-Fumiko
-Hanako
-Haruna
-Hiromi
-Hitomi
-Izumi
-Junko
-Kazue
-Kiyoko
-Kyoko
-Machiko
-Makiko
-Masako
-Minako
-Miyu
-Momoko
-Nanami
-Nao
-Natsumi
-Nozomi
-Ran
-Rika
-Sanae
-Satomi
-Setsuko
-Shizuka
-Sumire
-Takako
-Tamaki
-Umeko
-Wakana
-Yasuko
-Yuko
-Ai
-Airi
-Akane
-Chihiro
-Erika
-Kaede
-Kanon
-Kotone
-Mitsuki
-Nana
-Riko
-Sana
-Tsumugi
-Yuzuki
-Mayu
+Yui, Yui
+Aoi, Aoi
+Hina, Hin
+Sakura, Sak
+Yuna, Yun
+Mei, Mei
+Rin, Rin
+Mio, Mio
+Koharu, Koh
+Hana, Han
+Akari, Ak
+Emi, Em
+Haruka, Har
+Hikari, Hik
+Kana, Kan
+Kaori, Kaor
+Keiko, Keik
+Kumiko, Kum
+Mai, Mai
+Mami, Mam
+Mariko, Mar
+Mayumi, May
+Megumi, Meg
+Michiko, Mich
+Midori, Mid
+Miho, Mih
+Miki, Mik
+Misaki, Mis
+Naomi, Naom
+Natsuki, Nat
+Noriko, Nor
+Reiko, Reik
+Rie, Rie
+Saki, Sak
+Sachiko, Sach
+Sayuri, Say
+Shiori, Shior
+Tomoko, Tom
+Yoko, Yok
+Yoshiko, Yosh
+Yuka, Yuk
+Yukiko, Yuk
+Yumi, Yum
+Yuriko, Yur
+Asuka, As
+Ayaka, Ay
+Ayumi, Ay
+Chie, Chie
+Chiyo, Chiy
+Eri, Er
+Fumiko, Fum
+Hanako, Han
+Haruna, Har
+Hiromi, Hir
+Hitomi, Hit
+Izumi, Iz
+Junko, Jun
+Kazue, Kaz
+Kiyoko, Kiy
+Kyoko, Kyok
+Machiko, Mach
+Makiko, Mak
+Masako, Mas
+Minako, Min
+Miyu, Miy
+Momoko, Mom
+Nanami, Nan
+Nao, Nao
+Natsumi, Nat
+Nozomi, Noz
+Ran, Ran
+Rika, Rik
+Sanae, San
+Satomi, Sat
+Setsuko, Set
+Shizuka, Shiz
+Sumire, Sum
+Takako, Tak
+Tamaki, Tam
+Umeko, Um
+Wakana, Wak
+Yasuko, Yas
+Yuko, Yuk
+Ai, Ai
+Airi, Air
+Akane, Ak
+Chihiro, Chih
+Erika, Er
+Kaede, Kaed
+Kanon, Kan
+Kotone, Kot
+Mitsuki, Mit
+Nana, Nan
+Riko, Rik
+Sana, San
+Tsumugi, Tsum
+Yuzuki, Yuz
+Mayu, May

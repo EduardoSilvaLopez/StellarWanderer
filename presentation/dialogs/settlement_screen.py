@@ -210,7 +210,8 @@ class SettlementScreenDialog(Dialog):
     left, the log (ChatView) in the middle. A click on a tag starts a SettlementChat with the selected person in the
     same log; a log belongs to one person, so selecting another starts an empty one. Tags can be pinned (_toggle_pin)
     and deleted by right-click (_delete_tag). Typing goes to a search box while it is focused. At a settlement with rings (Settlement.chat_rings), Chat first shows
-    their map: the pilot chooses a ring, and the people listed are those whose workplace is that ring (_chat_people).
+    their map: the pilot chooses a ring, or a section of one (Settlement.chat_by_section), and the people listed are
+    those the settlement places there (Settlement.chat_place_of, see _chat_people).
 
     Offices: Chat with the settlement's offices (Settlement.offices_at_size) in place of the people, as a radio
     group with the first one selected on entering. The holder on duty of the office selected is the one chatted with: their
@@ -270,7 +271,10 @@ class SettlementScreenDialog(Dialog):
         self._missions: Optional[OutpostMissions] = None  # the list of the Missions option, made when it is selected
         self._chat: Optional[StaffList] = None  # the people of the Chat option, made when it is selected
         self._ring_map: Optional[RingMap] = None  # the rings Chat asks to choose from first, when the settlement has any
-        self._ring: Optional[str] = None  # the ring chosen on that map: the people listed work in it
+        self._ring: Optional[str] = None  # the ring or section chosen on that map: the people listed are there
+        # The people of the ring chosen, made from the list they were picked from (see _chat_people), kept with it.
+        self._ring_people: List[Person] = []
+        self._ring_people_of: Optional[Tuple[List[Person], str]] = None
         self._chat_tags: Optional[ChatTags] = None  # the conversation tags, on the left of Chat
         self._chat_view: Optional[ChatView] = None  # the chat log, in the middle of Chat
         self._chat_log: Optional[ChatLog] = None  # the chat with the person selected (see _sync_chat_log)
@@ -614,16 +618,21 @@ class SettlementScreenDialog(Dialog):
 
     def _chat_people(self) -> List[Person]:
         """The people the Chat lists: everyone it lists (see chat_staff), or, where the settlement has rings, those
-        working in the ring chosen (see Person.workplace_address)."""
+        in the ring or section chosen (see Settlement.chat_place_of)."""
         people = chat_staff(self.settlement)
         if self._ring_map is None:
             return people
         if self._ring is None:
             return []
-        return [person for person in people if self.settlement.ring_of(person) == self._ring]
+        made_from = self._ring_people_of
+        if made_from is None or made_from[0] is not people or made_from[1] != self._ring:
+            ring = self._ring
+            self._ring_people = [person for person in people if self.settlement.chat_place_of(person) == ring]
+            self._ring_people_of = (people, ring)
+        return self._ring_people
 
     def _choose_ring(self, ring: str) -> None:
-        """Chooses a ring on the map: the map goes, and the Chat lists the people working in that ring."""
+        """Chooses a ring or a section on the map: the map goes, and the Chat lists the people there."""
         audio.play('ui_click')
         self._ring = ring
 
@@ -640,7 +649,7 @@ class SettlementScreenDialog(Dialog):
         return True
 
     def _ring_event(self, event: pygame.event.Event) -> bool:
-        """The map's events: a click on a wheel chooses its ring. True if the event was used."""
+        """The map's events: a click on a ring, or on a section, chooses it. True if the event was used."""
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self._ring_map is not None:
             ring = self._ring_map.choose_at(event.pos)
             if ring is not None:
@@ -655,7 +664,8 @@ class SettlementScreenDialog(Dialog):
         margin = _margin(height)
         area = pygame.Rect(right.left + margin, right.top + margin, right.width - 2 * margin, right.height - 2 * margin)
         focus = self._focus[1] if self._focus_visible and self._focus[0] == 'ring' else None
-        self._ring_map.draw(surface, area, focus)
+        mouse = pygame.mouse.get_pos() if pygame.mouse.get_focused() else None
+        self._ring_map.draw(surface, area, focus, mouse)
 
     def _listed_people(self) -> Optional[StaffList]:
         """The list of people beside the chat: Chat's, or the one of the office selected when it lists them. None when
@@ -1185,7 +1195,7 @@ class SettlementScreenDialog(Dialog):
         self._chat = StaffList(self.settlement, self._chat_people) if BUTTON_LABELS[self.selected] == 'Chat' else None
         rings = self.settlement.chat_rings()
         self._ring = None
-        self._ring_map = RingMap(rings, self.settlement.chat_plan_seed()) \
+        self._ring_map = RingMap(rings, self.settlement.chat_plan_seed(), self.settlement.chat_by_section()) \
             if rings and BUTTON_LABELS[self.selected] == 'Chat' else None
         self._chat_tags = ChatTags(self._start_tag, self._delete_tag, self._toggle_pin)
         self._chat_view = ChatView(self._choose_reply, self._start_tag)
@@ -1475,7 +1485,7 @@ class SettlementScreenDialog(Dialog):
                 else:
                     targets += [('fill', supply.key), ('cargo', supply.key, -1)]
         if self._awaiting_ring() and self._ring_map is not None:
-            targets += [('ring', ring) for ring in self._ring_map.letters]
+            targets += [('ring', place) for place in self._ring_map.places]
         elif self._shows_chat() or self._shows_offices():
             self._sync_chat_log()
             targets += [('tag', tag) for tag in self._chat_tags_now()]

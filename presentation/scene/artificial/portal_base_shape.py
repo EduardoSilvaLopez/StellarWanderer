@@ -96,17 +96,19 @@ AMBIENT_REAR = 0.16  # on a face that looks away from it
 AMBIENT_INTERIOR = 0.32  # in the docking place, which is dark, with a few lamps
 AMBIENT_DOOR = 0.2  # on the doors and the ramp, which are darker than the walls
 
-MARKS_SIZE = (1024, 1536)  # the marks sheet; its rectangles (x, y, w, h) match tools/generate_portal_base_texture.py
+MARKS_SIZE = (1024, 2304)  # the marks sheet; its rectangles (x, y, w, h) match tools/generate_portal_base_texture.py
 # The sector numbers of each ring, by its letter: A1 to A4 for the small ring, B1 to B6 and C1 to C6 for the middle
-# ones;
-# from the fourth size the middle rings are A (six numbers) and B, and the large ring is C (eight numbers).
+# ones; from the fourth size the middle rings are A (six numbers) and B, and the large ring is C (eight numbers); from
+# the fifth the two large rings are A and E (eight numbers each).
 PLATES = {
     'A': [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256), (0, 1280, 256, 256),
-          (256, 1280, 256, 256)],
+          (256, 1280, 256, 256), (0, 1536, 256, 256), (256, 1536, 256, 256)],
     'B': [(0, 512, 256, 256), (256, 512, 256, 256), (512, 512, 256, 256), (768, 512, 256, 256), (0, 768, 256, 256),
           (256, 768, 256, 256)],
     'C': [(512, 768, 256, 256), (768, 768, 256, 256), (0, 1024, 256, 256), (256, 1024, 256, 256),
           (512, 1024, 256, 256), (768, 1024, 256, 256), (512, 1280, 256, 256), (768, 1280, 256, 256)],
+    'E': [(512, 1536, 256, 256), (768, 1536, 256, 256), (0, 1792, 256, 256), (256, 1792, 256, 256),
+          (512, 1792, 256, 256), (768, 1792, 256, 256), (0, 2048, 256, 256), (256, 2048, 256, 256)],
 }
 STRIPES = (0, 272, 768, 64)
 HUB_PANELS = {'hatch': (0, 344, 384, 160), 'vent': (384, 344, 384, 160)}  # on the sheet: grey panels for the hubs' ends
@@ -206,6 +208,7 @@ class BaseModel:
     hub: Mesh = EMPTY_MESH  # the ends of the hubs (the cylinders that the lifts meet at): a texture of their own
     medium_hub: Mesh = EMPTY_MESH
     large_hub: Mesh = EMPTY_MESH
+    bridges: Mesh = EMPTY_MESH  # the fifth size's, between its two large rings, which they turn with
     plumes_on: str = 'small'  # the ring that carries the thrusters: 'small', 'medium' or 'large'
 
     def reach(self, plume_length: float) -> float:
@@ -521,25 +524,34 @@ def _hub_panels(builder: Builder, radius: float, z: float, normal_z: float,
                       for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], uvs, (0.0, 0.0, normal_z))
 
 
+def build_hub(into: RingMeshes, radius: float, start: float, end: float, shuffle: random.Random,
+              attached: tuple[tuple[float, float] | None, tuple[float, float] | None] = (None, None)) -> None:
+    """A hub from z = `start` to `end`: the cylinder that the lifts meet at, with grey panels on its two ends."""
+    wall(into.hull, radius, start, end, True, HULL_TILE)
+    disc(into.hub, start, radius, -1.0, HUB_TILE)
+    disc(into.hub, end, radius, 1.0, HUB_TILE)
+    _hub_panels(into.marks, radius, start - 0.2, -1.0, attached[0], shuffle)
+    _hub_panels(into.marks, radius, end + 0.2, 1.0, attached[1], shuffle)
+
+
 def build_ring(into: RingMeshes, spec: RingSpec, centre_z: float, letter: str, shuffle: random.Random,
                engines: list[tuple[float, float]],
-               attached: tuple[tuple[float, float] | None, tuple[float, float] | None] = (None, None)) -> None:
+               attached: tuple[tuple[float, float] | None, tuple[float, float] | None] = (None, None),
+               with_hub: bool = True) -> None:
     """A middle or large ring (its hub, its lifts, its numbers: the sector plates of this letter), centred at
     z = `centre_z`. `engines` are the (angle, housing radius) of the engines on its front side, which the windows
     leave room for; the engines themselves are not here. `attached` are the half sizes of what is attached to the
-    front and to the back end of the hub (a chamber or a shaft), which the grey panels there keep away from."""
+    front and to the back end of the hub (a chamber or a shaft), which the grey panels there keep away from. Without
+    its hub, the lifts meet one that the caller builds (the fifth size's, which two rings share)."""
     half_width = spec.width / 2.0
     inner = spec.radius - spec.thickness
     front, back = centre_z - half_width, centre_z + half_width
     wall(into.walls, spec.radius, front, back, True, HULL_TILE)
     wall(into.walls, inner, front, back, False, HULL_TILE)
     _ceiling_panes(into.panes, inner, centre_z, spec)
-    hub_start, hub_end = centre_z - spec.hub_length / 2.0, centre_z + spec.hub_length / 2.0
-    wall(into.hull, spec.hub_radius, hub_start, hub_end, True, HULL_TILE)
-    disc(into.hub, hub_start, spec.hub_radius, -1.0, HUB_TILE)
-    disc(into.hub, hub_end, spec.hub_radius, 1.0, HUB_TILE)
-    _hub_panels(into.marks, spec.hub_radius, hub_start - 0.2, -1.0, attached[0], shuffle)
-    _hub_panels(into.marks, spec.hub_radius, hub_end + 0.2, 1.0, attached[1], shuffle)
+    if with_hub:
+        build_hub(into, spec.hub_radius, centre_z - spec.hub_length / 2.0, centre_z + spec.hub_length / 2.0,
+                  shuffle, attached)
     _level_sides(into.sides, into.side_plating, front, back, inner, spec.radius, engines, shuffle)
     lift_half = spec.lift_size / 2.0
     for step in range(spec.lifts):

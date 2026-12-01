@@ -1,99 +1,99 @@
-Fatima
-Aisha
-Mariam
-Layla
-Noor
-Huda
-Rania
-Salma
-Yasmin
-Zainab
-Amira
-Hana
-Dalia
-Lina
-Rana
-Reem
-Sara
-Samira
-Nadia
-Jamila
-Karima
-Latifa
-Malak
-Maha
-Mona
-Nawal
-Rasha
-Rima
-Sahar
-Sawsan
-Suha
-Wafaa
-Widad
-Yara
-Zahra
-Abeer
-Afaf
-Alia
-Amal
-Asma
-Basma
-Dina
-Duha
-Farah
-Ghada
-Hala
-Hanan
-Haifa
-Ibtisam
-Inas
-Jumana
-Khadija
-Lubna
-Lamia
-Majida
-Manal
-Marwa
-Maysa
-Nada
-Najwa
-Nisreen
-Ola
-Rabab
-Raghad
-Randa
-Rawan
-Ruba
-Safa
-Salwa
-Samar
-Shaima
-Siham
-Souad
-Tahani
-Thuraya
-Wijdan
-Yusra
-Zeina
-Zubaida
-Aya
-Bushra
-Dunya
-Fadwa
-Hayat
-Iman
-Joud
-Lama
-Maram
-Nahla
-Noura
-Rahaf
-Rehab
-Sana
-Tala
-Wiam
-Hiba
-Ghalia
-Lujain
-Shahd
+Fatima, Fat
+Aisha, Aish
+Mariam, Mar
+Layla, Layl
+Noor, Noor
+Huda, Hud
+Rania, Ran
+Salma, Sal
+Yasmin, Yas
+Zainab, Zain
+Amira, Am
+Hana, Han
+Dalia, Dal
+Lina, Lin
+Rana, Ran
+Reem, Reem
+Sara, Sar
+Samira, Sam
+Nadia, Nad
+Jamila, Jam
+Karima, Kar
+Latifa, Lat
+Malak, Mal
+Maha, Mah
+Mona, Mon
+Nawal, Naw
+Rasha, Rash
+Rima, Rim
+Sahar, Sah
+Sawsan, Saw
+Suha, Suh
+Wafaa, Waf
+Widad, Wid
+Yara, Yar
+Zahra, Zah
+Abeer, Ab
+Afaf, Af
+Alia, Al
+Amal, Am
+Asma, As
+Basma, Bas
+Dina, Din
+Duha, Duh
+Farah, Far
+Ghada, Ghad
+Hala, Hal
+Hanan, Han
+Haifa, Haif
+Ibtisam, Ib
+Inas, In
+Jumana, Jum
+Khadija, Khad
+Lubna, Lub
+Lamia, Lam
+Majida, Maj
+Manal, Man
+Marwa, Mar
+Maysa, Mays
+Nada, Nad
+Najwa, Naj
+Nisreen, Nis
+Ola, Ol
+Rabab, Rab
+Raghad, Ragh
+Randa, Ran
+Rawan, Raw
+Ruba, Rub
+Safa, Saf
+Salwa, Sal
+Samar, Sam
+Shaima, Shaim
+Siham, Sih
+Souad, Souad
+Tahani, Tah
+Thuraya, Thur
+Wijdan, Wij
+Yusra, Yus
+Zeina, Zein
+Zubaida, Zub
+Aya, Ay
+Bushra, Bush
+Dunya, Dun
+Fadwa, Fad
+Hayat, Hay
+Iman, Im
+Joud, Joud
+Lama, Lam
+Maram, Mar
+Nahla, Nah
+Noura, Nour
+Rahaf, Rah
+Rehab, Reh
+Sana, San
+Tala, Tal
+Wiam, Wiam
+Hiba, Hib
+Ghalia, Ghal
+Lujain, Luj
+Shahd, Shahd

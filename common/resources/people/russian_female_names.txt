@@ -1,97 +1,97 @@
-Anastasia
-Anna
-Darya
-Maria
-Yelena
-Yekaterina
-Olga
-Natalia
-Irina
-Svetlana
-Tatiana
-Yulia
-Ksenia
-Polina
-Sofia
-Alina
-Viktoria
-Valentina
-Galina
-Lyudmila
-Nadezhda
-Vera
-Lyubov
-Larisa
-Marina
-Alla
-Antonina
-Valeria
-Vasilisa
-Varvara
-Yevgenia
-Zoya
-Zinaida
-Inna
-Kira
-Lidia
-Margarita
-Milana
-Nina
-Raisa
-Regina
-Rimma
-Taisia
-Ulyana
-Yana
-Yaroslava
-Zlata
-Alyona
-Angelina
-Arina
-Diana
-Elvira
-Eva
-Inessa
-Kristina
-Lada
-Lilia
-Lyubava
-Maya
-Miroslava
-Nonna
-Praskovya
-Serafima
-Snezhana
-Tamara
-Ustinya
-Veronika
-Vlada
-Yevdokia
-Zhanna
-Aksinya
-Agata
-Agnia
-Alevtina
-Aleksandra
-Anfisa
-Dina
-Faina
-Glafira
-Ilona
-Kapitolina
-Klavdia
-Marfa
-Nelli
-Olesya
-Pelageya
-Sabina
-Stanislava
-Vladislava
-Alisa
-Lukerya
-Nika
-Yesenia
-Evelina
-Zarina
-Emilia
-Avdotya
+Anastasia, An
+Anna, An
+Darya, Dar
+Maria, Mar
+Yelena, Yel
+Yekaterina, Yek
+Olga, Ol
+Natalia, Nat
+Irina, Ir
+Svetlana, Svet
+Tatiana, Tat
+Yulia, Yul
+Ksenia, Ksen
+Polina, Pol
+Sofia, Sof
+Alina, Al
+Viktoria, Vik
+Valentina, Val
+Galina, Gal
+Lyudmila, Lyud
+Nadezhda, Nad
+Vera, Ver
+Lyubov, Lyub
+Larisa, Lar
+Marina, Mar
+Alla, Al
+Antonina, An
+Valeria, Val
+Vasilisa, Vas
+Varvara, Var
+Yevgenia, Yev
+Zoya, Zoy
+Zinaida, Zin
+Inna, In
+Kira, Kir
+Lidia, Lid
+Margarita, Mar
+Milana, Mil
+Nina, Nin
+Raisa, Rais
+Regina, Reg
+Rimma, Rim
+Taisia, Tais
+Ulyana, Ul
+Yana, Yan
+Yaroslava, Yar
+Zlata, Zlat
+Alyona, Al
+Angelina, An
+Arina, Ar
+Diana, Dian
+Elvira, El
+Eva, Ev
+Inessa, In
+Kristina, Kris
+Lada, Lad
+Lilia, Lil
+Lyubava, Lyub
+Maya, May
+Miroslava, Mir
+Nonna, Non
+Praskovya, Pras
+Serafima, Ser
+Snezhana, Snez
+Tamara, Tam
+Ustinya, Us
+Veronika, Ver
+Vlada, Vlad
+Yevdokia, Yev
+Zhanna, Zhan
+Aksinya, Ak
+Agata, Ag
+Agnia, Ag
+Alevtina, Al
+Aleksandra, Al
+Anfisa, An
+Dina, Din
+Faina, Fain
+Glafira, Glaf
+Ilona, Il
+Kapitolina, Kap
+Klavdia, Klav
+Marfa, Mar
+Nelli, Nel
+Olesya, Ol
+Pelageya, Pel
+Sabina, Sab
+Stanislava, Stan
+Vladislava, Vlad
+Alisa, Al
+Lukerya, Luk
+Nika, Nik
+Yesenia, Yes
+Evelina, Ev
+Zarina, Zar
+Emilia, Em
+Avdotya, Av

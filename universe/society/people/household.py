@@ -4,8 +4,8 @@ couple with whom, for how long, the children they have and who raises them.
 Pure rules over plain data: no Person is made (a person is known by their Core until shown) and nothing is saved. Each
 event draws once, from its own seed, the dates of what follows, so that a change in one life shifts no other. The
 staffing replay (staffing.py) puts the households on its clock; `past` replays the life of somebody who comes from
-outside. tools/population_model.py runs the same rules on a whole population: it calibrated the numbers below (2% of
-growth a year, two thirds raised in a Family). The design is in temp/ideas/families_plan.md.
+outside. tools/population_model runs the same rules on a whole population, to see what the numbers below make of a
+people (it set the share raised in a Family to two thirds). The design is in temp/ideas/families_plan.md.
 """
 
 from __future__ import annotations
@@ -22,10 +22,10 @@ from universe.society.people.role import RETIREMENT_AGE_MIN, STUDENT_AGE_MAX
 from universe.structure import seeds
 
 FERTILE = (STUDENT_AGE_MAX, 50)  # years: the ages at which both progenitors can have a child
-BIRTH_RATE = 0.36  # births a couple-year at the most fertile ages (calibrated: 2% growth)
-PREGNANCY = 0.75  # years: the least time between two births of a couple
+BIRTH_RATE = 0.27  # births a couple-year at the most fertile ages
+PREGNANCY = 1.0  # years: the least time between two births of a couple
 SINGLE_WAIT = 5.0  # mean years a single waits before the next couple, at average sexuality and sociability
-NEVER_LOOKS_BELOW = 5  # sexuality under which a person never looks for a partner
+NEVER_LOOKS_BELOW = 20  # sexuality under which a person never looks for a partner
 RECOVERY = 2.0  # years without looking after a couple ends
 COUPLE_MEAN = 15.0  # mean years a couple lasts, at typical compatibility
 TYPICAL_COMPATIBILITY = 0.44  # the mean compatibility of the couples when they form (measured by the tool)

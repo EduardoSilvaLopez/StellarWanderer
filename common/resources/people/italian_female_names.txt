@@ -1,100 +1,100 @@
-Giulia
-Sofia
-Aurora
-Alice
-Ginevra
-Emma
-Giorgia
-Beatrice
-Greta
-Martina
-Chiara
-Francesca
-Sara
-Anna
-Elena
-Laura
-Valentina
-Alessia
-Federica
-Silvia
-Paola
-Roberta
-Monica
-Cristina
-Daniela
-Barbara
-Elisa
-Simona
-Claudia
-Stefania
-Antonella
-Patrizia
-Lucia
-Maria
-Rosa
-Giuseppina
-Angela
-Teresa
-Carla
-Franca
-Rita
-Luisa
-Marta
-Ilaria
-Irene
-Noemi
-Camilla
-Viola
-Arianna
-Bianca
-Carlotta
-Cecilia
-Eleonora
-Fabiana
-Gabriella
-Gemma
-Ida
-Isabella
-Letizia
-Lidia
-Loredana
-Lorenza
-Manuela
-Marina
-Matilde
-Michela
-Nadia
-Ornella
-Raffaella
-Rebecca
-Sabrina
-Serena
-Tiziana
-Veronica
-Vittoria
-Agnese
-Adriana
-Assunta
-Benedetta
-Carmela
-Concetta
-Donatella
-Elisabetta
-Fiorella
-Gina
-Grazia
-Immacolata
-Livia
-Mirella
-Nicoletta
-Ottavia
-Pia
-Rachele
-Sonia
-Tina
-Annalisa
-Caterina
-Graziella
-Margherita
-Debora
+Giulia, Giul
+Sofia, Sof
+Aurora, Aur
+Alice, Al
+Ginevra, Gin
+Emma, Em
+Giorgia, Gior
+Beatrice, Beat
+Greta, Gret
+Martina, Mar
+Chiara, Chiar
+Francesca, Fran
+Sara, Sar
+Anna, An
+Elena, El
+Laura, Laur
+Valentina, Val
+Alessia, Al
+Federica, Fed
+Silvia, Sil
+Paola, Paol
+Roberta, Rob
+Monica, Mon
+Cristina, Cris
+Daniela, Dan
+Barbara, Bar
+Elisa, El
+Simona, Sim
+Claudia, Claud
+Stefania, Stef
+Antonella, An
+Patrizia, Pat
+Lucia, Luc
+Maria, Mar
+Rosa, Ros
+Giuseppina, Gius
+Angela, An
+Teresa, Ter
+Carla, Car
+Franca, Fran
+Rita, Rit
+Luisa, Luis
+Marta, Mar
+Ilaria, Il
+Irene, Ir
+Noemi, Noem
+Camilla, Cam
+Viola, Viol
+Arianna, Ar
+Bianca, Bian
+Carlotta, Car
+Cecilia, Cec
+Eleonora, El
+Fabiana, Fab
+Gabriella, Gab
+Gemma, Gem
+Ida, Id
+Isabella, Is
+Letizia, Let
+Lidia, Lid
+Loredana, Lor
+Lorenza, Lor
+Manuela, Man
+Marina, Mar
+Matilde, Mat
+Michela, Mich
+Nadia, Nad
+Ornella, Or
+Raffaella, Raf
+Rebecca, Reb
+Sabrina, Sab
+Serena, Ser
+Tiziana, Tiz
+Veronica, Ver
+Vittoria, Vit
+Agnese, Ag
+Adriana, Ad
+Assunta, As
+Benedetta, Ben
+Carmela, Car
+Concetta, Con
+Donatella, Don
+Elisabetta, El
+Fiorella, Fior
+Gina, Gin
+Grazia, Graz
+Immacolata, Im
+Livia, Liv
+Mirella, Mir
+Nicoletta, Nic
+Ottavia, Ot
+Pia, Pia
+Rachele, Rach
+Sonia, Son
+Tina, Tin
+Annalisa, An
+Caterina, Cat
+Graziella, Graz
+Margherita, Mar
+Debora, Deb

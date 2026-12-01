@@ -8,7 +8,9 @@ the closed chamber that does not spin, then the medium hub, its six spokes and t
 the whole base in place (the small ring has none then). From the third size (`PortalBase.THIRD_RING_FROM_SIZE`) a
 third ring follows, equal to the second, after a chamber and a hub equal to the ones before it; it has no thrusters of
 its own (its exhaust would hit the ring in front of it). The medium dimensions are fixed, whatever the small ring's
-radius; the shape module draws them from here."""
+radius; the shape module draws them from here. From the fifth size the two large rings, with all that turns with them,
+are one solid cylinder that ships keep out of; only the docking shaft in front of them keeps its shape, as ships dock
+in it."""
 
 from __future__ import annotations
 import math
@@ -87,6 +89,14 @@ DOCK_PYLON_CUT = 7.0  # a regular octagon
 DOCK_PYLON_HALF_LENGTH = 270.0  # from the shaft's axis to either end
 DOCK_PYLON_DOORS = 3  # in each row, at regular distances from the shaft's side to the end
 DOCK_DOOR_RADIUS = 1.0  # the circular pressure door: 2 m wide
+# The fifth size: the docking shaft, then two large rings on one long hub, turning together.
+TWIN_GAP = 3.0  # the empty space between the two rings, in ring widths
+# The bridges between the two rings, one at each lift: arches, as the spin's gravity pulls them outward, so their
+# middle is nearer the axis than their ends, which meet the rings halfway between their ceiling and their outer wall.
+BRIDGE_SIZE = 10.0  # m, square, about as thick as the lifts
+BRIDGE_RISE = 40.0  # m, how much nearer the axis the middle of a bridge is than its ends
+# What ships keep out of round the two rings: their outer wall and the engines' fairings on it.
+TWIN_CYLINDER_RADIUS = LARGE_RING_RADIUS - LARGE_ENGINE_BASE_DEPTH + max(out for _, out in LARGE_ENGINE_PROFILE)
 
 
 def chamber_start(radius: float, ring: int = 0) -> float:
@@ -109,6 +119,13 @@ def large_centre_z(radius: float) -> float:
     """The z of the mid-plane of the large ring of the fourth size: the docking shaft and half the large hub after the
     start of the shaft."""
     return dock_shaft_start(radius) + DOCK_SHAFT_DEPTH + LARGE_HUB_LENGTH / 2.0
+
+
+def twin_centre_z(radius: float, ring: int) -> float:
+    """The z of the mid-plane of the large ring number `ring` of the fifth size (0 the front one, A, 1 the back one, E).
+    A is the large ring of the fourth size, where it was, behind the docking shaft; E stands `TWIN_GAP` ring widths of
+    empty space behind it."""
+    return large_centre_z(radius) + ring * (TWIN_GAP + 1.0) * LARGE_RING_WIDTH
 
 
 def medium_extent(radius: float, rings: int = 2) -> float:
@@ -306,6 +323,27 @@ class GrandPortalBaseSolid(Solid):
         nozzle = _extruded(math.hypot(along - LARGE_ENGINE_NOZZLE_AT[0], out - LARGE_ENGINE_NOZZLE_AT[1])
                            - LARGE_NOZZLE_RADIUS * 1.25, z, (ahead + exit_z) / 2.0, (ahead - exit_z) / 2.0)
         return min(fairing, nozzle)
+
+
+def twin_extent(radius: float) -> float:
+    """m from the centre of the small ring's place to the farthest point of the base of the fifth size."""
+    return math.hypot(TWIN_CYLINDER_RADIUS, twin_centre_z(radius, 1) + LARGE_RING_WIDTH / 2.0)
+
+
+class TwinPortalBaseSolid(GrandPortalBaseSolid):
+    """The solid parts of the portal base of the fifth size (see presentation/scene/artificial/portal_base_grand.py
+    for the shape): the docking shaft and its pylon as at the fourth size, where they were, and behind them one cylinder
+    for the two large rings and all between them (the hub, the lifts, the bridges and the engines' fairings), from the
+    exits of the engines' nozzles to the back of the second ring."""
+
+    def reach(self, half_sizes: Vec) -> float:
+        return 1.05 * twin_extent(self.radius) + hull_radius(half_sizes)
+
+    def distance(self, x: float, y: float, z: float) -> float:
+        front = (large_centre_z(self.radius) - LARGE_RING_WIDTH / 2.0 - LARGE_ENGINE_AHEAD - LARGE_NOZZLE_LENGTH)
+        back = twin_centre_z(self.radius, 1) + LARGE_RING_WIDTH / 2.0
+        rings = _extruded(math.hypot(x, y) - TWIN_CYLINDER_RADIUS, z, (front + back) / 2.0, (back - front) / 2.0)
+        return min(rings, self._shaft(x, y, z))
 
 
 def _extruded(section: float, z: float, centre: float, half: float) -> float:

@@ -1,99 +1,99 @@
-Aleksandr
-Aleksei
-Andrei
-Anton
-Artyom
-Boris
-Daniil
-Denis
-Dmitri
-Yegor
-Fyodor
-Gennadi
-Georgi
-Grigori
-Igor
-Ilya
-Ivan
-Kirill
-Konstantin
-Leonid
-Maksim
-Matvei
-Mikhail
-Nikita
-Nikolai
-Oleg
-Pavel
-Pyotr
-Roman
-Ruslan
-Semyon
-Sergei
-Stanislav
-Stepan
-Timofei
-Vadim
-Valentin
-Valeri
-Vasili
-Viktor
-Vitali
-Vladimir
-Vladislav
-Vyacheslav
-Yakov
-Yaroslav
-Yevgeni
-Yuri
-Zakhar
-Arkadi
-Anatoli
-Arseni
-Eduard
-Yefim
-Gleb
-Innokenti
-Kuzma
-Lev
-Makar
-Mark
-Miron
-Nazar
-Platon
-Prokhor
-Rodion
-Savva
-Svyatoslav
-Tikhon
-Trofim
-Ustin
-Veniamin
-Vsevolod
-Zinovi
-Afanasi
-Feliks
-German
-Gordei
-Ignat
-Ilarion
-Kliment
-Lavrenti
-Luka
-Nestor
-Osip
-Rostislav
-Timur
-Yemelyan
-Artemi
-Bogdan
-Demyan
-Filipp
-Gavriil
-Iosif
-Lukyan
-Maksimilian
-Nikifor
-Prokopi
-Sevastyan
-Vlas
+Aleksandr, Al
+Aleksei, Al
+Andrei, And
+Anton, An
+Artyom, Art
+Boris, Bor
+Daniil, Dan
+Denis, Den
+Dmitri, Dmit
+Yegor, Yeg
+Fyodor, Fyod
+Gennadi, Gen
+Georgi, Geor
+Grigori, Grig
+Igor, Ig
+Ilya, Il
+Ivan, Iv
+Kirill, Kir
+Konstantin, Kons
+Leonid, Leon
+Maksim, Mak
+Matvei, Mat
+Mikhail, Mik
+Nikita, Nik
+Nikolai, Nik
+Oleg, Ol
+Pavel, Pav
+Pyotr, Pyotr
+Roman, Rom
+Ruslan, Rus
+Semyon, Sem
+Sergei, Ser
+Stanislav, Stan
+Stepan, Step
+Timofei, Tim
+Vadim, Vad
+Valentin, Val
+Valeri, Val
+Vasili, Vas
+Viktor, Vik
+Vitali, Vit
+Vladimir, Vlad
+Vladislav, Vlad
+Vyacheslav, Vyach
+Yakov, Yak
+Yaroslav, Yar
+Yevgeni, Yev
+Yuri, Yur
+Zakhar, Zak
+Arkadi, Ar
+Anatoli, An
+Arseni, Ar
+Eduard, Ed
+Yefim, Yef
+Gleb, Gleb
+Innokenti, In
+Kuzma, Kuz
+Lev, Lev
+Makar, Mak
+Mark, Mark
+Miron, Mir
+Nazar, Naz
+Platon, Plat
+Prokhor, Prok
+Rodion, Rod
+Savva, Sav
+Svyatoslav, Svyat
+Tikhon, Tik
+Trofim, Trof
+Ustin, Us
+Veniamin, Ven
+Vsevolod, Vsev
+Zinovi, Zin
+Afanasi, Af
+Feliks, Fel
+German, Ger
+Gordei, Gor
+Ignat, Ig
+Ilarion, Il
+Kliment, Klim
+Lavrenti, Lav
+Luka, Luk
+Nestor, Nes
+Osip, Os
+Rostislav, Ros
+Timur, Tim
+Yemelyan, Yem
+Artemi, Ar
+Bogdan, Bog
+Demyan, Dem
+Filipp, Fil
+Gavriil, Gav
+Iosif, Ios
+Lukyan, Luk
+Maksimilian, Mak
+Nikifor, Nik
+Prokopi, Prok
+Sevastyan, Sev
+Vlas, Vlas

@@ -164,11 +164,14 @@ def draw_settlement_view(settlement_screen: SettlementScreenDialog, fonts: FontC
     gui
     draws it (OpenGLGui.full_screen_source), and the dialogs over it."""
     layer = settlement_screen.compose_overlay(size)
+    frame_watch.mark('settlement screen')
     player = player_module.current_player
     Clock.draw(layer, fonts, gem.current_environment.date_time, player.time_scale, *size,
                topleft=settlement_screen.clock_topleft(size), dangerous=player.is_time_scale_dangerous())
+    frame_watch.mark('settlement clock')
     bar_height = settlement_screen.notification_height(size)
     notification_bar.draw(layer, fonts, size[0], size[1] - bar_height, bar_height, player.ship)
+    frame_watch.mark('settlement notification bar')
     return layer
 
 
@@ -416,7 +419,7 @@ def main() -> None:
                 result, screen = run_modal_dialog(ContactsDialog(identity), screen, gui, fonts, clock)
                 if result[0] != 'back':
                     break
-            if result[0] == 'exit':
+            if result[0] == 'exit' or identity is None:
                 break
             player.apply_identity(identity)
             player.contacts = result[1]

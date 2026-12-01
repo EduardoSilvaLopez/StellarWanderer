@@ -70,7 +70,7 @@ BUILDER = Role(
     'person',
     'Builder',
     age_raise=-4,
-    reputation_bonus=0,
+    reputation_bonus=5,
     personality_bonus=(0, 0, 0),  #loy, emp, soc
     ideal_for=(40, 45, 50),
     shifts=3,
@@ -82,7 +82,7 @@ BUREAUCRAT = Role(
     'bureaucrat',
     'Bureaucrat',
     degree_required = True,
-    reputation_bonus=10,
+    reputation_bonus=50,
     personality_bonus=(0, -10, 10),  #loy, emp, soc
     ideal_for=(50, 45, 55),
     shifts=3,
@@ -94,7 +94,7 @@ COM_OFFICER = Role(
     'person',
     'Communication Officer',
     age_raise=-4,
-    reputation_bonus=5,
+    reputation_bonus=10,
     personality_bonus=(5, 5, 5),  #loy, emp, soc
     ideal_for=(60, 50, 60),
     shifts=3,
@@ -105,7 +105,7 @@ DOCKMASTER = Role(
     'outpost_dockmaster',
     'Dockmaster',
     degree_required = True,
-    reputation_bonus=10,
+    reputation_bonus=50,
     personality_bonus=(-5, -5, -5),  #loy, emp, soc
     ideal_for=(65, 45, 50),
     shifts=3,
@@ -116,7 +116,7 @@ ENGINEER = Role(
     'engineer',
     'Engineer',
     degree_required = True,
-    reputation_bonus=5,
+    reputation_bonus=20,
     personality_bonus=(0, 0, 0),  #loy, emp, soc
     ideal_for=(50, 50, 50),
     shifts=3,
@@ -140,6 +140,7 @@ GUNNER = Role(
     'gunner',
     'Gunner',
     degree_required = True,
+    reputation_bonus=20,
     personality_bonus=(10, -10, -10),  #loy, emp, soc
     ideal_for=(70, 30, 30),
     shifts=3,
@@ -150,6 +151,7 @@ JANITOR = Role(
     'janitor',
     'Janitor',
     age_raise=-4,
+    reputation_bonus=0,
     personality_bonus=(0, -5, -5),  #loy, emp, soc
     ideal_for=(30, 20, 30),
     shifts=3,
@@ -161,7 +163,7 @@ KOMISAR = Role(
     'komisar',
     'Komisar',
     degree_required = True,
-    reputation_bonus=50.0,
+    reputation_bonus=100,
     personality_bonus=(40, 10, 20),  #loy, emp, soc
     ideal_for=(80, 50, 80),
     shifts=3,
@@ -169,12 +171,23 @@ KOMISAR = Role(
     portrait="hydroponic",
     frequency=0.1,
     )
+LIEUTENANT = Role(
+    'lieutenant',
+    'Lieutenant',
+    age_raise=0,
+    reputation_bonus=10,
+    personality_bonus=(7, 0, 2),  #loy, emp, soc
+    ideal_for=(62, 45, 52),
+    shifts=3,
+    vacation=0.33,
+    frequency=0.5,
+    )
 RESEARCHER = Role(
     'researcher',
     'Researcher',
     degree_required = True,
     age_raise=10,
-    reputation_bonus=100,
+    reputation_bonus=50,
     personality_bonus=(5, -10, -10),  #loy, emp, soc
     ideal_for=(50, 45, 40),
     shifts=3,
@@ -197,7 +210,7 @@ SMITH = Role(
     'smith',
     'Smith',
     age_raise=-4,
-    reputation_bonus=-5,
+    reputation_bonus=5,
     personality_bonus=(-5, -5, -10),  #loy, emp, soc
     ideal_for=(40, 40, 20),
     shifts=3,
@@ -209,7 +222,7 @@ STEVEDORE = Role(
     'stevedore',
     'Stevedore',
     age_raise=-4,
-    reputation_bonus=-0.8,
+    reputation_bonus=0,
     personality_bonus=(-5, -10, 0),  #loy, emp, soc
     ideal_for=(30, 30, 30),
     shifts=3,
@@ -221,7 +234,7 @@ TEACHER = Role(
     'teacher',
     'Teacher',
     degree_required = True,
-    reputation_bonus=5,
+    reputation_bonus=20,
     personality_bonus=(0, 10, 5),  #loy, emp, soc
     ideal_for=(60, 50, 60),
     shifts=2,
@@ -232,11 +245,22 @@ TEACHER = Role(
     )
 
 # Leaders are always available but work when they please.
+CHIEF_COMMANDER = Role(
+    'chief_commander',
+    'Commander',
+    age_raise=20,
+    reputation_bonus=200,
+    personality_bonus=(15, 0, 7),  #loy, emp, soc
+    ideal_for=(70, 40, 65),
+    shifts=1,
+    vacation=0.0,
+    frequency=0.05,
+    )
 CHIEF_CAPTAIN = Role(
     'chief_captain',
     'Captain',
     age_raise=10,
-    reputation_bonus=50,
+    reputation_bonus=100,
     personality_bonus=(10, 0, 5),  #loy, emp, soc
     ideal_for=(65, 45, 60),
     shifts=1,
@@ -248,7 +272,7 @@ CHIEF_KOMISAR = Role(
         'Chief Komisar',
     degree_required = True,
     age_raise=5,
-    reputation_bonus=60.0,
+    reputation_bonus=60,
     personality_bonus=(35, 5, 15),  #loy, emp, soc
     ideal_for=(85, 45, 75),
     shifts=1,
@@ -260,7 +284,7 @@ COORDINATOR = Role(
     'outpost_coordinator',
     'Coordinator',
     age_raise=10,
-    reputation_bonus=200.0,
+    reputation_bonus=200,
     personality_bonus=(10, 0, 5),  #loy, emp, soc
     ideal_for=(70, 50, 60),
     shifts=1,
@@ -271,7 +295,7 @@ MAJOR = Role(
     'major',
     'Major',
     age_raise=15,
-    reputation_bonus=500.0,
+    reputation_bonus=500,
     personality_bonus=(10, 5, 10),  #loy, emp, soc
     ideal_for=(80, 50, 65),
     shifts=1,
@@ -282,7 +306,7 @@ RINGMASTER = Role(
     'ringmaster',
     'Ringmaster',
     age_raise=10,
-    reputation_bonus=2000.0,
+    reputation_bonus=2000,
     personality_bonus=(20, 10, 20),  #loy, emp, soc
     ideal_for=(90, 40, 65),
     shifts=1,
@@ -304,6 +328,7 @@ CHILD = Role(
     vacation=0.0,
     portrait="street",
     )
+
 STUDENT = Role(
     'student',
     'Student',
@@ -329,6 +354,17 @@ ROLES_BY_NAME: dict[str, Role] = {role.name: role for role in list(globals().val
 
 # The roles an adult may have, drawn by their frequencies.
 WORKING_ROLES: tuple[Role, ...] = (
-    BUILDER, BUREAUCRAT, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR, KOMISAR, RESEARCHER, SECURITY,
-    SMITH, STEVEDORE, TEACHER, COORDINATOR, CHIEF_KOMISAR, CHIEF_CAPTAIN, RINGMASTER, MAJOR,
+    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_COMMANDER, CHIEF_KOMISAR, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER,
+    FARMER, GUNNER, JANITOR, KOMISAR, LIEUTENANT, MAJOR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE, TEACHER,
 )
+# The roles a settlement may open a new team of when its people lack jobs (see staffing.py): never its chiefs.
+TEAM_ROLES: tuple[Role, ...] = tuple(
+    role for role in WORKING_ROLES if role not in (
+        CHIEF_CAPTAIN,
+        CHIEF_COMMANDER,
+        CHIEF_KOMISAR,
+        COORDINATOR,
+        MAJOR,
+        RINGMASTER
+        )
+    )

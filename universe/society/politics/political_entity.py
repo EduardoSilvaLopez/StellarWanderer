@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import random
 import pygame
@@ -25,7 +25,7 @@ class PoliticalEntity:
             oldest_systems: List[(str)],
             oldest_worlds: List[(str)],
             oldest_settlements: List[tuple],
-            portal_base_names: List[(str)],
+            portal_base_names: List[Tuple[str, str]],
             hobbies_sociable: List[(str)],
             hobbies_asocial: List[(str)],
             ) -> None:
@@ -44,7 +44,7 @@ class PoliticalEntity:
         self.oldest_systems = oldest_systems
         self.oldest_worlds = oldest_worlds
         self.oldest_settlements = oldest_settlements
-        self.portal_base_names = portal_base_names
+        self.portal_base_names = portal_base_names  # each with its first part, for the short name (see PortalBase.name)
         self.hobbies_sociable: List[str] = hobbies_sociable  # what the people do for fun (see Person._generate_hobby)
         self.hobbies_asocial: List[str] = hobbies_asocial  # the same, for people with sociability below 20
 
@@ -126,7 +126,7 @@ UNITED_DIVERSITY: PoliticalEntity = PoliticalEntity(
             ('Carela ', Ethnicity.WHITE),
         ]
         , portal_base_names= [
-            "Prime",
+            ("Prime", "Prime"),
         ]
         , hobbies_sociable= [
             "TBD",
@@ -246,22 +246,22 @@ THOSE_WHO_SHARE: PoliticalEntity = PoliticalEntity(
             'Expectation',
         ]
         , oldest_worlds= [
-            'Ài',
-            'Shèqū',
-            'Tón-lǐ-xīn',
-            "Xǐ'ài",
-            'Tuánjié',
-            'Guānhái',
-            'Bānzhù',
+            'Ai',
+            'Shequ',
+            'Ton-li-xin',
+            "Xi'ai",
+            'Tuanjie',
+            'Guanhai',
+            'Banzhu',
         ]
         , oldest_settlements=[
-            ('Jiùjīnshān', Ethnicity.BLACK),
-            ('Niǔyuē', Ethnicity.BLACK),
-            ('Bālí', Ethnicity.WHITE),
-            ('Bólín', Ethnicity.WHITE),
-            ('Mòxīgē', Ethnicity.LATIN),
-            ('Shèngbǎoluó', Ethnicity.LATIN),
-            ('Mǎdélǐ', Ethnicity.LATIN),
+            ('Jiujinshan', Ethnicity.BLACK),
+            ('Niuyue', Ethnicity.BLACK),
+            ('Bali', Ethnicity.WHITE),
+            ('Bolin', Ethnicity.WHITE),
+            ('Moxige', Ethnicity.LATIN),
+            ('Shengbaoluo', Ethnicity.LATIN),
+            ('Madeli', Ethnicity.LATIN),
             ('Togyo', Ethnicity.ASIAN),
             ('Sel', Ethnicity.ASIAN),
             ('Shangha', Ethnicity.ASIAN),
@@ -269,42 +269,42 @@ THOSE_WHO_SHARE: PoliticalEntity = PoliticalEntity(
             ('Chenzhen', Ethnicity.ASIAN),
             ('Singapa', Ethnicity.ASIAN),
             ('Guanzhou', Ethnicity.ASIAN),
-            ('Xīn-xīàng', Ethnicity.ASIAN),
-            ('Pínděng', Ethnicity.ASIAN),
-            ('Tuánjié', Ethnicity.ASIAN),
-            ('Lanfang-dexī', Ethnicity.ASIAN),
-            ('Wei-de-xīwàng', Ethnicity.ASIAN),
-            ('Kǎisèlín', Ethnicity.ASIAN),
-            ('Àidéhuá-duō', Ethnicity.ASIAN),
-            ('Dàshān', Ethnicity.ASIAN),
-            ('Huǒshānkǒu', Ethnicity.ASIAN),
+            ('Xin-xiang', Ethnicity.ASIAN),
+            ('Pindeng', Ethnicity.ASIAN),
+            ('Tuanjie', Ethnicity.ASIAN),
+            ('Lanfang-dexi', Ethnicity.ASIAN),
+            ('Wei-de-xiwang', Ethnicity.ASIAN),
+            ('Kaiselin', Ethnicity.ASIAN),
+            ('Aidehua-duo', Ethnicity.ASIAN),
+            ('Dashan', Ethnicity.ASIAN),
+            ('Huoshankou', Ethnicity.ASIAN),
         ]
         , portal_base_names= [
-            "Affection",
-            "Altruism",
-            "Benignity",
-            "Benignacy",
-            "Compassion",
-            "Consideration",
-            "Cordiality",
-            "Decency",
-            "Empathy",
-            "Forgiveness",
-            "Goodwill",
-            "Hospitality",
-            "Humanism",
-            "Humility",
-            "Kindness",
-            "Patience",
-            "Philanthropy",
-            "Softness",
-            "Solicitude",
-            "Sympathy",
-            "Sweetness",
-            "Tenderness",
-            "Tolerance",
-            "Understanding",
-            "Unselfishness",
+            ("Affection", "Afec"),
+            ("Altruism", "Altur"),
+            ("Benignity", "Ben"),
+            ("Benignacy", "Ben"),
+            ("Compassion", "Com"),
+            ("Consideration", "Con"),
+            ("Cordiality", "Cor"),
+            ("Decency", "Dece"),
+            ("Empathy", "Empa"),
+            ("Forgiveness", "For"),
+            ("Goodwill", "Good"),
+            ("Hospitality", "Hos"),
+            ("Humanism", "Huma"),
+            ("Humility", "Humi"),
+            ("Kindness", "Kin"),
+            ("Patience", "Pat"),
+            ("Philanthropy", "Phil"),
+            ("Softness", "Sof"),
+            ("Solicitude", "Sol"),
+            ("Sympathy", "Sym"),
+            ("Sweetness", "Sweet"),
+            ("Tenderness", "Ten"),
+            ("Tolerance", "Tol"),
+            ("Understanding", "Under"),
+            ("Unselfishness", "Unsel"),
         ]
         , hobbies_sociable= [
             "I like to walk in the hydroponic gardens.",
@@ -443,7 +443,7 @@ THE_SHINING_THRONE: PoliticalEntity = PoliticalEntity(
             ('Glorious Seat', Ethnicity.BLACK),
         ]
         , portal_base_names= [
-            "TBD",
+            ("TBD", "TBD"),
         ]
         , hobbies_sociable= [
             "TBD",

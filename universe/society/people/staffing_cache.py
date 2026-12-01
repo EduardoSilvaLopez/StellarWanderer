@@ -1,102 +1,98 @@
-"""A cache on disk of the staffing replays (staffing.py, residents.py), so that a settlement that grew for decades is
-not replayed from its founding every time it is made: the state of its replay at a few dates, as plain data (seeds,
-dates, role names, indices), never Person or Settlement objects, which are made again from it.
+"""A cache on disk of the staffing replay (staffing.py, residents.py), so that a settlement that grew for decades is not
+replayed from its founding every time it is made: the state of its replay at one 1 January, as plain data (seeds, dates,
+role names, indices), never Person or Settlement objects, which are made again from it.
 
-In data/Cache/<galaxy seed>/staffing/, one binary file a settlement, deletable at any time like the history's cache
-(expansion_history.py). A file is valid only for the same generation, the same history of the settlement and the same
-changes the pilot made to people (an arrest changes the replay from its date): the generation is a fingerprint of the
-compiled modules that make the people and the settlements, and of the name lists, so any change to them makes every
-file obsolete with nothing to remember.
+In data/Cache/<galaxy seed>/staffing/, one binary file a settlement, with one snapshot: the latest 1 January the replay
+has stored, so a return after years replays only what came after it. The file is of the settlement, not of a pilot, but
+what the pilot changed in its people up to the snapshot's date (an arrest) is inside it: it is used only by a game whose
+own changes up to that date are the same, and another game's snapshot is never overwritten by it.
+
+The file is trusted whatever the code is: when the generation changes, the cache is deleted by hand (data/Cache), and a
+shipped version never changes its generation. Only a change in the layout of the file bumps CACHE_VERSION.
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
-import marshal
 import os
 import pickle
-import sys
 import zlib
 from datetime import datetime
-from functools import cache
 from typing import TYPE_CHECKING, Optional
 
-from common.paths import data_path, resource_path
+from common.paths import data_path
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
 
 logger = logging.getLogger(__name__)
 
-CACHE_VERSION = 1  # bumped whenever the layout of a file changes
+CACHE_VERSION = 8  # bumped whenever the layout of a file changes
 WORTH_SECONDS = 0.1  # a replay that took longer than this is kept
-KEPT = 4  # dates kept for each settlement: the latest ones
-# The modules whose code decides who lives in a settlement and when.
-GENERATION_MODULES = (
-    'universe.society.people.person', 'universe.society.people.role', 'universe.society.people.household',
-    'universe.society.people.residents', 'universe.society.people.staffing', 'universe.structure.seeds',
-    'universe.artifacts.settlements.settlement', 'universe.artifacts.settlements.portal_base',
-    'universe.artifacts.settlements.outpost',
-)
 
 
-@cache
-def _fingerprint() -> str:
-    """The generation of people and settlements of this program: its code and its name lists."""
-    digest = hashlib.sha256(str(CACHE_VERSION).encode())
-    for name in GENERATION_MODULES:
-        spec = sys.modules[name].__spec__
-        assert spec is not None and spec.loader is not None, "The generation modules are loaded from code"
-        digest.update(marshal.dumps(spec.loader.get_code(name)))  # type: ignore[attr-defined]
-    folder: str = resource_path('people')
-    for file_name in sorted(os.listdir(folder)):
-        with open(os.path.join(folder, file_name), 'rb') as file:
-            digest.update(file.read())
-    return digest.hexdigest()
-
-
-def _stamp(settlement: Settlement) -> tuple:
-    """What a file must match to be used: the generation, the settlement's history and the pilot's changes to people."""
+def _changes_hash(seeds: list, until: datetime) -> str:
+    """The pilot's changes up to `until` to the people with these seeds, in this game: what a snapshot of that date
+    depends on besides the seed."""
     import game_environment as gem  # local: the environment loads the galaxy, which loads the settlements
-    changes = sorted((seed, tuple(map(tuple, record['status_changes'])))
-                     for seed, record in gem.current_environment.persons.items() if record.get('status_changes'))
-    return (_fingerprint(), tuple(settlement.enlargement_dates),
-            hashlib.sha256(repr(changes).encode()).hexdigest())
+    changes: list = []
+    for seed in sorted(seeds):
+        record = gem.current_environment.persons.get(seed)
+        dated = tuple((when, kind) for when, kind in record.get('status_changes', ()) if
+                      datetime.fromisoformat(when) <= until) if record else ()
+        if dated:
+            changes.append((seed, dated))
+    return hashlib.sha256(repr(changes).encode()).hexdigest()
 
 
 def _path(settlement: Settlement) -> str:
-    import game_environment as gem  # local: see _stamp
+    import game_environment as gem  # local: see _changes_hash
     return data_path('Cache', str(gem.current_environment.galaxy.seed), 'staffing', f'{settlement.seed}.bin')
 
 
-def _read(settlement: Settlement) -> dict:
-    """The snapshots of the settlement's file by their date, if it is valid; else none."""
+def _read(settlement: Settlement) -> Optional[dict]:
+    """The file's entry if it is of this layout and this settlement's history, whatever pilot made it; else None."""
     try:
         with open(_path(settlement), 'rb') as file:
-            stamp, snapshots = pickle.loads(zlib.decompress(file.read()))
+            entry = pickle.loads(zlib.decompress(file.read()))
     except (OSError, ValueError, EOFError, pickle.UnpicklingError, zlib.error):
-        return {}
-    return snapshots if stamp == _stamp(settlement) else {}
+        return None
+    if entry.get('version') != CACHE_VERSION or entry['enlargements'] != tuple(settlement.enlargement_dates):
+        return None
+    return entry
+
+
+def _seeds(snapshot: dict) -> list:
+    return [row[0] for row in snapshot['everyone']]
+
+
+def _is_mine(entry: dict) -> bool:
+    """Whether the entry was made by a game with the same changes as this one up to its date."""
+    snapshot: dict = entry['snapshot']
+    return entry['changes'] == _changes_hash(_seeds(snapshot), snapshot['until'])
 
 
 def load(settlement: Settlement, until: datetime) -> Optional[dict]:
-    """The latest snapshot of the settlement's replay that is not after `until`, None if there is none."""
-    snapshots: dict = _read(settlement)
-    dates = [date for date in snapshots if date <= until]
-    return snapshots[max(dates)] if dates else None
+    """The snapshot of the settlement's replay if it is not after `until` and is of this game, else None."""
+    entry: Optional[dict] = _read(settlement)
+    if entry is None or entry['snapshot']['until'] > until or not _is_mine(entry):
+        return None
+    return entry['snapshot']
 
 
-def store(settlement: Settlement, until: datetime, snapshot: dict) -> None:
-    """Keeps the snapshot of the replay at `until`, with the latest others of the file."""
-    snapshots: dict = _read(settlement)
-    snapshots[until] = snapshot
-    kept = {date: snapshots[date] for date in sorted(snapshots)[-KEPT:]}
+def store(settlement: Settlement, snapshot: dict) -> None:
+    """Keeps the snapshot as the only one of the settlement, unless the file holds one of another game's history."""
+    entry: Optional[dict] = _read(settlement)
+    if entry is not None and not _is_mine(entry):
+        return
     path: str = _path(settlement)
+    content: dict = {'version': CACHE_VERSION, 'enlargements': tuple(settlement.enlargement_dates),
+                     'changes': _changes_hash(_seeds(snapshot), snapshot['until']), 'snapshot': snapshot}
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path + '.tmp', 'wb') as file:
-            file.write(zlib.compress(pickle.dumps((_stamp(settlement), kept), pickle.HIGHEST_PROTOCOL)))
+            file.write(zlib.compress(pickle.dumps(content, pickle.HIGHEST_PROTOCOL)))
         os.replace(path + '.tmp', path)
     except OSError as error:
         logger.info(f"The staffing of settlement {settlement.seed} could not be cached: {error}")

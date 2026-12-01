@@ -39,14 +39,34 @@ IMPRISONED = 'imprisoned'  # a kind of status change
 
 
 @cache
-def _read_names(file_name: str) -> Tuple[str, ...]:
-    """The non-empty lines of common/resources/people/<file_name>, read once. A missing file gives no names."""
+def _read_lines(file_name: str) -> Tuple[Tuple[str, ...], ...]:
+    """The non-empty lines of common/resources/people/<file_name>, split at the commas, read once. A missing file gives
+    no lines."""
     try:
         with open(os.path.join(PEOPLE_DIR, file_name), encoding='utf-8') as file:
-            return tuple(line.strip() for line in file if line.strip())
+            return tuple(tuple(field.strip() for field in line.split(',')) for line in file if line.strip())
     except OSError as e:
         print(f"Warning: Could not read person names from {file_name}: {e}")
         return ()
+
+
+@cache
+def _read_names(file_name: str) -> Tuple[str, ...]:
+    return tuple(fields[0] for fields in _read_lines(file_name))
+
+
+@cache
+def _first_parts() -> dict[str, str]:
+    """The first part of each first name (its first syllable, or near it), as the name lists give it after the name:
+    the start of the short names made from a first name and another word ("Charsol")."""
+    return {fields[0]: fields[1] for file_name in os.listdir(PEOPLE_DIR)
+            if file_name.endswith('_names.txt') and not file_name.endswith('_surnames.txt')
+            for fields in _read_lines(file_name) if len(fields) > 1}
+
+
+def first_part(name: str) -> str:
+    """The first part of a first name of the lists ("Char" for "Charlie"); the whole name if it has none."""
+    return _first_parts().get(name, name)
 
 
 def _pick_name(my_random: random.Random, file_name: str) -> str:
@@ -146,7 +166,7 @@ LANGUAGE_WEIGHTS: dict[str, float] = {
     'chinese': 1, 'english': 1, 'spanish': 1, 'arab': 2, 'indian': 2, 'sikh': 1, 'japanese': 1, 'indonesian': 1,
     'swahili': 1, 'german': 2, 'french': 2, 'italian': 1, 'russian': 1, 'ukrainian': 1,
 }
-BORN_IN_SETTLEMENT_SHARE = 0.8  # of the people: born in one of the biggest settlements, not in a small city or a town
+BORN_IN_SETTLEMENT_SHARE = 0.8  # of the people: born in one of the biggest settlements, not in a small city or a haven
 ETHNICITY_BIRTH_WEIGHT = 5  # how much likelier a settlement of their own ethnicity is, if it has one
 DIPLOMA_AGE = 15  # in years after birth: the date of the biggest settlements a diploma is looked for in
 RISING_FAMILY_SHARE = 2 / 3  # of the people: raised in a family, the others by the Community
@@ -178,10 +198,37 @@ def _surname_in_form(surname: str, language: str, from_gender: str, to_gender: s
     return target[source.index(surname)]
 
 
+HAPPY_MAX_DIST = 25.0  # the role distance under which a person is really happy with the role...
+CONTENT_MAX_DIST = 50.0  # ...and under which content; from it, not happy (see Person.how_happy_with_role)
+
+
 def role_distance(ideal: tuple, role: Role) -> float:
     """How far a person's ideal (loyalty, empathy, sociability) is from what `role` is ideal for: the smaller, the
     happier they are with it (see Person.how_happy_with_role)."""
     return math.dist(ideal, role.ideal_for)
+
+
+FIT_SPREAD = 30.0  # the scale, in distance, of how much a better fit gains (see reputation_factor)
+FIT_SAMPLE = 50_000  # the people a role's average is taken over, drawn with a fixed seed
+
+
+@cache
+def _fit_average(role: Role) -> tuple[float, float]:
+    """The mean distance from `role` of a population drawn as the ideals are (see _roll_core), and the mean of the
+    unnormalised factor over it."""
+    rng = random.Random(0)
+    distances = [role_distance(tuple(rng.random() * 100 + rng.gauss(0, 10) for _ in range(3)), role)
+                 for _ in range(FIT_SAMPLE)]
+    mean = sum(distances) / FIT_SAMPLE
+    return mean, sum(math.exp(-(d - mean) / FIT_SPREAD) for d in distances) / FIT_SAMPLE
+
+
+def reputation_factor(ideal: tuple, role: Role) -> float:
+    """How much more or less than the average a person with this ideal gains from working in `role`: higher the closer
+    their ideal is to the role's. Its average over the population is 1 for each role, so the role's gain is what sets
+    the average."""
+    mean, average = _fit_average(role)
+    return math.exp(-(role_distance(ideal, role) - mean) / FIT_SPREAD) / average
 
 
 def physiognomy(physiology: float) -> str:
@@ -447,8 +494,8 @@ class Person:
                                  when: datetime) -> tuple[str, str]:
         """A place, as (world, place), among the biggest places of their entity in the year of `when` (see
         BiggestPlaces; the birthplace is the one of the year of birth): mostly a settlement, by its size and likelier if
-        its ethnicity is theirs; else a small city or a town on a big world, which is `fallback_world` if the entity has
-        none yet. The world is the place's own, so the two never disagree."""
+        its ethnicity is theirs; else a small city or a haven on a big world, which is `fallback_world` if the entity
+        has none yet. The world is the place's own, so the two never disagree."""
         biggest: Biggest = gem.current_environment.galaxy.biggest_places.at(self.entity, when)
         if biggest.settlements and my_random.random() < BORN_IN_SETTLEMENT_SHARE:
             place: Place = my_random.choices(biggest.settlements, weights=[
@@ -457,7 +504,7 @@ class Person:
             return place.world, f"{place.name}, {place.world}"
         world: str = my_random.choices(biggest.worlds, weights=[big.size for big in biggest.worlds])[0].name \
             if biggest.worlds else fallback_world
-        return world, ('a small city' if my_random.random() < 2 / 3 else 'a town') + ", " + world
+        return world, ('a small city' if my_random.random() < 2 / 3 else 'a haven') + ", " + world
 
     _born_in: Any = None  # the settlement of one born into a household there (see from_life), else None
 
@@ -482,9 +529,9 @@ class Person:
         self._planet_of_birth = value
 
     def diploma_place(self) -> str:
-        """Where they got their diploma: where they were born, unless that is a town (it has no college), and then one
+        """Where they got their diploma: where they were born, unless that is a haven (it has no college), and then one
         of the biggest settlements when they were about to study, by a seed of its own."""
-        if not self.place_of_birth.startswith('a town'):
+        if not self.place_of_birth.startswith('a haven'):
             return self.place_of_birth
         studying: datetime = self.dob + timedelta(seconds=DIPLOMA_AGE * SECONDS_PER_YEAR)
         settlements: tuple[Place, ...] = gem.current_environment.galaxy.biggest_places.at(self.entity, studying)\
@@ -649,11 +696,13 @@ class Person:
             result.append(('Residency', self.residency))
         return result
 
+    def yearly_reputation_gain(self) -> float:
+        """What this person gains of reputation each 1 January while they work: 5% of 20 plus the role's reputation
+        bonus, times how well they fit the role (see reputation_factor)."""
+        return 0.05 * (20 + self.role.reputation_bonus) * reputation_factor(self.ideal_role_dimensions, self.role)
+
     def how_happy_with_role(self) -> int:
         '''Returns 0, 1 or 2 for not happy, content, really happy.'''
-        HAPPY_MAX_DIST: float = 25
-        CONTENT_MAX_DIST: float = 50
-
         dist: float = role_distance(self.ideal_role_dimensions, self.role)
 
         return 2 if dist < HAPPY_MAX_DIST else 1 if dist < CONTENT_MAX_DIST else 0

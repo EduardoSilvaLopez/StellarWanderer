@@ -1,99 +1,99 @@
-Marie
-Sophie
-Camille
-Julie
-Claire
-Anne
-Isabelle
-Nathalie
-Sylvie
-Catherine
-Christine
-Céline
-Sandrine
-Valérie
-Véronique
-Stéphanie
-Aurélie
-Émilie
-Caroline
-Charlotte
-Chloé
-Manon
-Léa
-Emma
-Jade
-Louise
-Alice
-Inès
-Lina
-Juliette
-Margaux
-Pauline
-Lucie
-Mathilde
-Élodie
-Laure
-Hélène
-Brigitte
-Monique
-Françoise
-Jacqueline
-Martine
-Nicole
-Danielle
-Josiane
-Simone
-Yvette
-Odile
-Colette
-Geneviève
-Madeleine
-Marguerite
-Suzanne
-Thérèse
-Agathe
-Amélie
-Anaïs
-Apolline
-Bérénice
-Clémence
-Delphine
-Éloïse
-Fabienne
-Gaëlle
-Héloïse
-Joséphine
-Léonie
-Mélanie
-Noémie
-Océane
-Pascale
-Romane
-Solène
-Sabine
-Virginie
-Zoé
-Agnès
-Béatrice
-Corinne
-Dominique
-Estelle
-Florence
-Gisèle
-Laetitia
-Marion
-Muriel
-Nadège
-Patricia
-Rose
-Sarah
-Ségolène
-Viviane
-Yvonne
-Adèle
-Capucine
-Élise
-Lise
-Ophélie
-Maëlle
+Marie, Mar
+Sophie, Soph
+Camille, Cam
+Julie, Jul
+Claire, Claire
+Anne, Anne
+Isabelle, Is
+Nathalie, Nath
+Sylvie, Syl
+Catherine, Cath
+Christine, Chris
+Celine, Cel
+Sandrine, Sand
+Valerie, Val
+Veronique, Ver
+Stephanie, Steph
+Aurelie, Aur
+Emilie, Em
+Caroline, Car
+Charlotte, Char
+Chloe, Chloe
+Manon, Man
+Lea, Lea
+Emma, Em
+Jade, Jade
+Louise, Louise
+Alice, Al
+Ines, In
+Lina, Lin
+Juliette, Jul
+Margaux, Mar
+Pauline, Paul
+Lucie, Luc
+Mathilde, Math
+Elodie, El
+Laure, Laure
+Helene, Hel
+Brigitte, Brig
+Monique, Mon
+Francoise, Fran
+Jacqueline, Jac
+Martine, Mar
+Nicole, Nic
+Danielle, Dan
+Josiane, Jos
+Simone, Sim
+Yvette, Yvette
+Odile, Od
+Colette, Col
+Genevieve, Gen
+Madeleine, Mad
+Marguerite, Mar
+Suzanne, Suz
+Therese, Ther
+Agathe, Ag
+Amelie, Am
+Anais, An
+Apolline, Ap
+Berenice, Ber
+Clemence, Clem
+Delphine, Del
+Eloise, El
+Fabienne, Fab
+Gaelle, Gaelle
+Heloise, Hel
+Josephine, Jos
+Leonie, Leon
+Melanie, Mel
+Noemie, Noem
+Oceane, Oc
+Pascale, Pas
+Romane, Rom
+Solene, Sol
+Sabine, Sab
+Virginie, Vir
+Zoe, Zoe
+Agnes, Ag
+Beatrice, Beat
+Corinne, Cor
+Dominique, Dom
+Estelle, Es
+Florence, Flor
+Gisele, Gis
+Laetitia, Laet
+Marion, Mar
+Muriel, Mur
+Nadege, Nad
+Patricia, Pat
+Rose, Rose
+Sarah, Sar
+Segolene, Seg
+Viviane, Viv
+Yvonne, Yvonne
+Adele, Ad
+Capucine, Cap
+Elise, El
+Lise, Lise
+Ophelie, Oph
+Maelle, Maelle

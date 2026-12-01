@@ -33,8 +33,8 @@ from common.frame_watch import frame_watch
 from common.paths import resource_path
 from presentation.constants import CONSOLE_TOP, MIN_VISIBLE_PX, VIEW_VERTICAL_FOV_RADIANS
 from presentation.cockpit.instruments.common import view_geometry
-from .portal_base_grand import make_grand_model
-from .portal_base_shape import BaseModel, Mesh, make_model
+from .portal_base_grand import make_base_model
+from .portal_base_shape import BaseModel, Mesh
 
 if TYPE_CHECKING:
     from common.vector3 import Vector3
@@ -47,7 +47,8 @@ logger = logging.getLogger(__name__)
 
 TEXTURE_NAMES = ('hull', 'hull_glow', 'interior', 'interior_glow', 'marks', 'spoke', 'hangar', 'hangar_glow',
                  'wall', 'wall_glow', 'ceiling', 'ceiling_glow', 'levels', 'levels_glow', 'levels_large',
-                 'levels_large_glow', 'door', 'pylon', 'pylon_glow', 'pylon_end', 'hub', 'hub_glow')
+                 'levels_large_glow', 'door', 'pylon', 'pylon_glow', 'pylon_end', 'hub', 'hub_glow',
+                 'bridge', 'bridge_glow')
 
 # What a plume is made of, widest and faintest first: the width as a fraction of the nozzle's, the colour, the strength.
 PLUME_LAYERS = (
@@ -232,6 +233,7 @@ class PortalBaseGl:
         spinning_large(lambda: draw_mesh(model.large_sides, 'levels_large'))
         spinning_large(lambda: draw_mesh(model.large_side_plating, 'wall'))
         spinning_large(lambda: draw_mesh(model.large_spokes, 'spoke'))
+        spinning_large(lambda: draw_mesh(model.bridges, 'bridge'))
         # Only what lies on another surface is pulled toward the camera, to win the tie: the transparent sections over
         # the ceiling. A pull is not a few centimetres: its part that grows with the slant of the face, and the near
         # plane this view needs, make it many metres for a face seen from far, enough to show a face through what is in
@@ -278,6 +280,7 @@ class PortalBaseGl:
         spinning(lambda: draw_mesh(model.sides, 'levels_glow'))
         spinning_medium(lambda: draw_mesh(model.medium_sides, 'levels_glow'))
         spinning_large(lambda: draw_mesh(model.large_sides, 'levels_large_glow'))
+        spinning_large(lambda: draw_mesh(model.bridges, 'bridge_glow'))
         GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)  # the transparent sections were pulled (see above): their light too
         GL.glPolygonOffset(-2.0, -8.0)
         spinning_medium(lambda: draw_mesh(model.medium_panes, 'ceiling_glow'))
@@ -444,9 +447,7 @@ class PortalBaseGl:
         if model is None:  # kept for each look: the base of the other end of a Portal is seen through its window
             with frame_watch.timed('portal base model'):
                 tint = tuple(int(255 * (0.7 + 0.3 * channel / 255.0)) for channel in star_colour)
-                model = PortalBaseGl._models[key] = (make_grand_model(base.ring_radius, tint, base.seed)
-                                                     if base.stage == 4
-                                                     else make_model(base.ring_radius, tint, base.stage, base.seed))
+                model = PortalBaseGl._models[key] = make_base_model(base, tint)
         return model
 
     @staticmethod

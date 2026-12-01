@@ -17,7 +17,8 @@ from common.vector3 import Vector3
 import game_environment as gem
 from universe.structure import seeds
 from universe.artifacts.settlements.settlement_kind import SettlementKind
-from universe.society.people.role import COM_OFFICER, COORDINATOR, DOCKMASTER, SHIFT_HOURS, STEVEDORE, Role
+from universe.society.people.role import (COM_OFFICER, COORDINATOR, DOCKMASTER, GUNNER, LIEUTENANT, SECURITY,
+                                          SHIFT_HOURS, STEVEDORE, Role)
 from universe.society.people.staffing import Staffing
 
 if TYPE_CHECKING:
@@ -45,6 +46,14 @@ class SettlementFocus(Enum):
     def label(self) -> str:
         return self.name.replace('_', ' ').capitalize()
 
+
+# How many times its frequency a role weighs in the ideal staff of a settlement of a focus (see Settlement.team_weight):
+# a Defence settlement is a military base, about two fifths of it security in the end.
+FOCUS_TEAM_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
+    SettlementFocus.DEFENCE: {SECURITY: 50.0, LIEUTENANT: 50.0, GUNNER: 10.0},
+}
+
+
 class Settlement(Updatable):
     """What a settlement does for the pilot's ship, and who works there. Its place (`stellar_position`), its save
     key and the world it is saved with are the subclass's (see Outpost)."""
@@ -69,6 +78,12 @@ class Settlement(Updatable):
     TBD_FROM_SIZE: int
     # The size from which people live here with their families (see staffing.py); None: never, the staff only.
     FAMILIES_FROM_SIZE: Optional[int] = None
+    # The size from which it opens new teams over time, toward its ideal staff (see staffing.py, drawn_teams_on); None:
+    # never, its teams grow only by size.
+    DRAWN_TEAMS_FROM_SIZE: Optional[int] = None
+    DRAWN_TEAMS_A_YEAR: int = 5  # opened each 1 January, unless a kind says otherwise
+    # The people a size brings it up to on the day it reaches that size, by opening teams at once (see staffing.py).
+    POPULATION_ON_REACHING: Dict[int, int] = {}
     # The size from which it has a university: before it, its children who would study leave at 16 (residents.py).
     UNIVERSITY_FROM_SIZE: Optional[int] = None
     # The kind of settlement: what the missions' terms are looked up by (see settlement_kind.py).
@@ -81,9 +96,13 @@ class Settlement(Updatable):
         # still to come. Not saved: the history gives them again.
         self.enlargement_dates: List[datetime] = list(enlargement_dates)
         self.is_altered: bool = False
-        self.focus: SettlementFocus = SettlementFocus.RESOURCE_EXTRACTION  # default
+        self._focus: SettlementFocus = SettlementFocus.RESOURCE_EXTRACTION  # default: a kind sets its own
         self.staffing: Staffing = Staffing(self)  # who works here, hired and retired through the game's history
         self.on_duty: Dict[Role, List[Person]] = {}  # the members on duty of each role, one for each team
+        # The people the Chat lists, as they stand: kept until the staff or the hour changes (see chat_people).
+        self._chat_people: Optional[List[Person]] = None
+        self._chat_refresh_at: Optional[datetime] = None
+        self._covers: Dict[Tuple[str, int, datetime, int], bool] = {}  # the answers of _substitute_covers, kept
         self.last_visited: Optional[datetime] = None
         self.player_reputation_on_entering: Optional[float] = None
         # While the settlement works on the pilot's ship: when it will be ready and last checked. It gets saved / loaded
@@ -98,6 +117,15 @@ class Settlement(Updatable):
     def founded_at(self) -> datetime:
         """When it was founded: its first enlargement."""
         return self.enlargement_dates[0]
+
+    @property
+    def focus(self) -> SettlementFocus:
+        """What the settlement is mainly for, now (a kind whose focus changes with its size overrides it)."""
+        return self._focus
+
+    def focus_at_size(self, size: int) -> SettlementFocus:
+        """What the settlement is mainly for at `size`: the same at every size, unless a kind says otherwise."""
+        return self._focus
 
     @property
     def size(self) -> int:
@@ -206,6 +234,23 @@ class Settlement(Updatable):
         """The teams of each role working here when the settlement has grown to `size` (see `roles`)."""
         return self.roles
 
+    def drawn_teams_on(self, size: int, when: datetime) -> int:
+        """The new teams it opens on the 1st of the month of `when`, at `size` (see DRAWN_TEAMS_FROM_SIZE)."""
+        start: Optional[int] = self.DRAWN_TEAMS_FROM_SIZE
+        if start is None or size < start:
+            return 0
+        return self.DRAWN_TEAMS_A_YEAR if when.month == 1 else 0
+
+    def team_weight(self, role: Role, size: int) -> float:
+        """The weight of `role` in the ideal staff here at `size`, against the other roles (see DRAWN_TEAMS_FROM_SIZE):
+        its frequency, and what the focus at that size makes of it."""
+        return role.frequency * FOCUS_TEAM_WEIGHTS.get(self.focus_at_size(size), {}).get(role, 1.0)
+
+    def roles_leaving_at_size(self, size: int) -> Tuple[Role, ...]:
+        """The roles whose people leave the settlement, at once, when it has grown to `size` (none for most settlements;
+        see PortalBase.SIZE_REPLACES)."""
+        return ()
+
     def offices_at_size(self, size: int) -> Tuple[Role, ...]:
         """The roles with an office here when the settlement has grown to `size` (see `offices`)."""
         return self.offices
@@ -216,8 +261,16 @@ class Settlement(Updatable):
 
     def chat_rings(self) -> Tuple[Tuple[str, float], ...]:
         """The rings the Chat asks the pilot to choose from before listing anyone (none for most settlements), as
-        (letter, outer radius in m), and whose people it then lists (see ring_of)."""
+        (letter, outer radius in m), and whose people it then lists (see chat_place_of)."""
         return ()
+
+    def chat_by_section(self) -> bool:
+        """Whether the pilot chooses a section of a ring (A1, E3...) on the chat's map, rather than a whole ring."""
+        return False
+
+    def chat_place_of(self, person: Person) -> Optional[str]:
+        """Where the chat's map has a person: their ring, or their section where the map asks for one."""
+        return self.ring_of(person)
 
     def chat_plan_seed(self) -> Optional[int]:
         """The seed of the plans drawn inside the rings of the chat's map, or None to draw the rings as they are."""
@@ -250,8 +303,10 @@ class Settlement(Updatable):
         """Brings the staff up to `now` (the game date by default): hires and retirements since the last time. When the
         staff changed, the rota is made again."""
         now = now or gem.current_environment.date_time
-        if self.staffing.advance(now) and self.on_duty:
-            self._pick_all_on_duty(now)
+        if self.staffing.advance(now):
+            self._chat_people = None  # the staff changed: the Chat's list is made again
+            if self.on_duty:
+                self._pick_all_on_duty(now)
         return self
 
     @property
@@ -337,6 +392,14 @@ class Settlement(Updatable):
         return [(shift, start) for shift, start in shifts if now - start < timedelta(hours=SHIFT_HOURS)]
 
     def _substitute_covers(self, role: Role, shift: int, shift_start: datetime, team: int = 0) -> bool:
+        """Whether the substitute of `team` of `role` is on duty in the `shift` that starts at `shift_start` (see
+        _draw_substitute_covers). The answer never changes, so it is kept."""
+        key = (role.seed_kind, shift, shift_start, team)
+        if key not in self._covers:
+            self._covers[key] = self._draw_substitute_covers(role, shift, shift_start, team)
+        return self._covers[key]
+
+    def _draw_substitute_covers(self, role: Role, shift: int, shift_start: datetime, team: int = 0) -> bool:
         """Whether the substitute of `team` of `role` is on duty in the `shift` that starts at `shift_start`. It is a
         draw from the settlement's seed and that start, so a shift always has the same answer, whatever the visits. The
         substitute is one: when a shift that started earlier and is still on is covered, the member of this one is not
@@ -423,6 +486,23 @@ class Settlement(Updatable):
     def available_staff(self, now: datetime) -> List[Person]:
         """The staff listed for a chat at `now`, in the order of `staff`."""
         return [person for person in self.staff if self.is_available(person, now)]
+
+    def chat_people(self) -> List[Person]:
+        """The people the Chat lists: the staff listed, except the offices' holders, and the residents without a job on
+        duty. Made by `prepare` and kept until the staff changes or the hour does (see update), so the screen reads it
+        at no cost."""
+        if self._chat_people is None:
+            return self._refresh_chat_people()
+        return self._chat_people
+
+    def _refresh_chat_people(self, now: Optional[datetime] = None) -> List[Person]:
+        """Makes the Chat's list again for `now`, to hold until the next whole hour."""
+        now = now or gem.current_environment.date_time
+        offices = self.offices_at_size(self.size)
+        staff = [person for person in self.available_staff(now) if person.role not in offices]
+        self._chat_people = staff + self.residents_on_duty(now)
+        self._chat_refresh_at = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        return self._chat_people
     # endregion
 
     # region Visits
@@ -440,6 +520,7 @@ class Settlement(Updatable):
         self.generate_staff()
         self._pick_all_on_duty(gem.current_environment.date_time)
         self.next_update_at: datetime = self._next_change(gem.current_environment.date_time)
+        self._refresh_chat_people()
         if self not in update_queue:  # prepare runs each time ground near the settlement is made: one entry only
             update_queue.add(self)
 
@@ -554,11 +635,12 @@ class Settlement(Updatable):
     # region Updating
     def get_next_update(self) -> datetime:
         """The next shift change, or the end of handling or the next change of staff if it comes before."""
-        due = [self.next_update_at, self.handling_due_at, self.staffing.next_change_at]
+        due = [self.next_update_at, self.handling_due_at, self.staffing.next_change_at, self._chat_refresh_at]
         return min(when for when in due if when is not None)
 
     def update(self, game_date_time: datetime) -> None:
-        """What is due: the end of the handling, and the next employee on duty (the change of shift)."""
+        """What is due: the end of the handling, the next employee on duty (the change of shift), and the Chat's list
+        when the hour turns or the staff has changed."""
         if self.handling_due_at is not None and self.handling_due_at <= game_date_time:
             import universe.society.people.player as gpp  # local: the player loads the world, which loads this module
             self._finish_handling(gpp.current_player.ship, game_date_time)
@@ -566,5 +648,8 @@ class Settlement(Updatable):
         if self.next_update_at <= game_date_time:
             self._pick_all_on_duty(game_date_time)
             self.next_update_at = self._next_change(game_date_time)
+        due_chat = self._chat_refresh_at
+        if self._chat_people is None or due_chat is None or due_chat <= game_date_time:
+            self._refresh_chat_people(game_date_time)
         update_queue.add(self)
     # endregion

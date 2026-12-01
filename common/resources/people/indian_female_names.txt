@@ -1,99 +1,99 @@
-Aarti
-Aditi
-Aishwarya
-Anita
-Anjali
-Ananya
-Asha
-Bhavna
-Deepa
-Divya
-Gauri
-Geeta
-Isha
-Jaya
-Jyoti
-Kajal
-Kavita
-Kavya
-Komal
-Lakshmi
-Lata
-Madhuri
-Meena
-Meera
-Neha
-Nisha
-Pooja
-Priya
-Radha
-Rekha
-Ritu
-Rupa
-Sangeeta
-Sarita
-Seema
-Shalini
-Shanti
-Shilpa
-Shreya
-Shweta
-Sita
-Sneha
-Sonia
-Sunita
-Swati
-Tanvi
-Usha
-Vandana
-Vidya
-Yamini
-Aparna
-Archana
-Chitra
-Damini
-Diya
-Gayatri
-Hema
-Indira
-Ira
-Janaki
-Kamala
-Lalita
-Malini
-Mamta
-Manisha
-Nandini
-Nirmala
-Padma
-Pallavi
-Parvati
-Poonam
-Preeti
-Rachana
-Rani
-Revati
-Rohini
-Sadhana
-Saroj
-Savita
-Shobha
-Smita
-Sudha
-Sujata
-Suman
-Sushma
-Tara
-Uma
-Varsha
-Anusha
-Bhavya
-Charu
-Ishita
-Kriti
-Mansi
-Nikita
-Riya
-Sanya
-Trisha
-Kiran
+Aarti, Aar
+Aditi, Ad
+Aishwarya, Aish
+Anita, An
+Anjali, An
+Ananya, An
+Asha, Ash
+Bhavna, Bhav
+Deepa, Deep
+Divya, Div
+Gauri, Gaur
+Geeta, Geet
+Isha, Ish
+Jaya, Jay
+Jyoti, Jyot
+Kajal, Kaj
+Kavita, Kav
+Kavya, Kav
+Komal, Kom
+Lakshmi, Laksh
+Lata, Lat
+Madhuri, Mad
+Meena, Meen
+Meera, Meer
+Neha, Neh
+Nisha, Nish
+Pooja, Pooj
+Priya, Priy
+Radha, Rad
+Rekha, Rek
+Ritu, Rit
+Rupa, Rup
+Sangeeta, San
+Sarita, Sar
+Seema, Seem
+Shalini, Shal
+Shanti, Shan
+Shilpa, Shil
+Shreya, Shrey
+Shweta, Shwet
+Sita, Sit
+Sneha, Sneh
+Sonia, Son
+Sunita, Sun
+Swati, Swat
+Tanvi, Tan
+Usha, Ush
+Vandana, Van
+Vidya, Vid
+Yamini, Yam
+Aparna, Ap
+Archana, Ar
+Chitra, Chit
+Damini, Dam
+Diya, Diy
+Gayatri, Gay
+Hema, Hem
+Indira, In
+Ira, Ir
+Janaki, Jan
+Kamala, Kam
+Lalita, Lal
+Malini, Mal
+Mamta, Mam
+Manisha, Man
+Nandini, Nan
+Nirmala, Nir
+Padma, Pad
+Pallavi, Pal
+Parvati, Par
+Poonam, Poon
+Preeti, Preet
+Rachana, Rach
+Rani, Ran
+Revati, Rev
+Rohini, Roh
+Sadhana, Sad
+Saroj, Sar
+Savita, Sav
+Shobha, Shob
+Smita, Smit
+Sudha, Sud
+Sujata, Suj
+Suman, Sum
+Sushma, Sush
+Tara, Tar
+Uma, Um
+Varsha, Var
+Anusha, An
+Bhavya, Bhav
+Charu, Char
+Ishita, Ish
+Kriti, Krit
+Mansi, Man
+Nikita, Nik
+Riya, Riy
+Sanya, San
+Trisha, Trish
+Kiran, Kir

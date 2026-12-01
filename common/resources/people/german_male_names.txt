@@ -1,98 +1,98 @@
-Lukas
-Leon
-Maximilian
-Felix
-Paul
-Jonas
-Elias
-Noah
-Ben
-Finn
-Luca
-Moritz
-Jakob
-Niklas
-Tim
-Jan
-Julian
-Tobias
-Florian
-Sebastian
-Alexander
-Matthias
-Andreas
-Stefan
-Thomas
-Michael
-Markus
-Christian
-Daniel
-Martin
-Frank
-Jürgen
-Klaus
-Wolfgang
-Dieter
-Uwe
-Horst
-Günter
-Helmut
-Werner
-Karl
-Heinz
-Hans
-Peter
-Rainer
-Ralf
-Dirk
-Holger
-Jörg
-Torsten
-Kai
-Lars
-Sven
-Bernd
-Gerhard
-Manfred
-Volker
-Ulrich
-Joachim
-Georg
-Friedrich
-Wilhelm
-Hermann
-Otto
-Ernst
-Kurt
-Rolf
-Detlef
-Heiko
-Henrik
-Hendrik
-Philipp
-Benedikt
-Konstantin
-Fabian
-Dominik
-Patrick
-Marcel
-Johannes
-Lorenz
-Anton
-Emil
-Theo
-Oskar
-Linus
-Mats
-Till
-Malte
-Lennart
-Bastian
-Carsten
-Gunnar
-Achim
-Burkhard
-Eberhard
-Gottfried
-Siegfried
-Reinhard
+Lukas, Luk
+Leon, Leon
+Maximilian, Max
+Felix, Fel
+Paul, Paul
+Jonas, Jon
+Elias, El
+Noah, Noah
+Ben, Ben
+Finn, Finn
+Luca, Luc
+Moritz, Mor
+Jakob, Jak
+Niklas, Nik
+Tim, Tim
+Jan, Jan
+Julian, Jul
+Tobias, Tob
+Florian, Flor
+Sebastian, Seb
+Alexander, Al
+Matthias, Mat
+Andreas, And
+Stefan, Stef
+Thomas, Thom
+Michael, Mich
+Markus, Mar
+Christian, Chris
+Daniel, Dan
+Martin, Mar
+Frank, Frank
+Jurgen, Jur
+Klaus, Klaus
+Wolfgang, Wolf
+Dieter, Diet
+Uwe, Uw
+Horst, Horst
+Gunter, Gun
+Helmut, Hel
+Werner, Wer
+Karl, Karl
+Heinz, Heinz
+Hans, Hans
+Peter, Pet
+Rainer, Rain
+Ralf, Ralf
+Dirk, Dirk
+Holger, Hol
+Jorg, Jorg
+Torsten, Tors
+Kai, Kai
+Lars, Lars
+Sven, Sven
+Bernd, Bernd
+Gerhard, Ger
+Manfred, Manf
+Volker, Vol
+Ulrich, Ul
+Joachim, Joach
+Georg, Georg
+Friedrich, Fried
+Wilhelm, Wil
+Hermann, Her
+Otto, Ot
+Ernst, Ernst
+Kurt, Kurt
+Rolf, Rolf
+Detlef, Det
+Heiko, Heik
+Henrik, Hen
+Hendrik, Hend
+Philipp, Phil
+Benedikt, Ben
+Konstantin, Kons
+Fabian, Fab
+Dominik, Dom
+Patrick, Pat
+Marcel, Mar
+Johannes, Joh
+Lorenz, Lor
+Anton, An
+Emil, Em
+Theo, Theo
+Oskar, Os
+Linus, Lin
+Mats, Mats
+Till, Till
+Malte, Mal
+Lennart, Len
+Bastian, Bas
+Carsten, Cars
+Gunnar, Gun
+Achim, Ach
+Burkhard, Burk
+Eberhard, Eb
+Gottfried, Gottf
+Siegfried, Siegf
+Reinhard, Rein

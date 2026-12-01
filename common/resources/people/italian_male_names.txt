@@ -1,100 +1,100 @@
-Marco
-Luca
-Giuseppe
-Giovanni
-Antonio
-Francesco
-Alessandro
-Andrea
-Matteo
-Lorenzo
-Leonardo
-Riccardo
-Davide
-Simone
-Federico
-Gabriele
-Tommaso
-Edoardo
-Pietro
-Paolo
-Roberto
-Stefano
-Massimo
-Fabio
-Claudio
-Mauro
-Sergio
-Salvatore
-Vincenzo
-Carlo
-Mario
-Luigi
-Enrico
-Alberto
-Franco
-Bruno
-Giorgio
-Angelo
-Domenico
-Emanuele
-Filippo
-Nicola
-Raffaele
-Daniele
-Michele
-Alessio
-Cristian
-Dario
-Diego
-Emilio
-Ettore
-Fausto
-Gianluca
-Gianni
-Guido
-Ignazio
-Jacopo
-Lino
-Maurizio
-Nino
-Orlando
-Ottavio
-Renato
-Rocco
-Sandro
-Silvio
-Tiziano
-Umberto
-Valerio
-Vittorio
-Achille
-Aldo
-Arturo
-Benedetto
-Cesare
-Corrado
-Dante
-Elio
-Enzo
-Gaetano
-Gino
-Ivano
-Leone
-Luciano
-Marcello
-Natale
-Oreste
-Pasquale
-Piero
-Remo
-Rinaldo
-Romeo
-Saverio
-Tullio
-Ugo
-Vito
-Arnaldo
-Beppe
-Ciro
-Fiorenzo
+Marco, Mar
+Luca, Luc
+Giuseppe, Gius
+Giovanni, Giov
+Antonio, An
+Francesco, Fran
+Alessandro, Al
+Andrea, And
+Matteo, Mat
+Lorenzo, Lor
+Leonardo, Leon
+Riccardo, Ric
+Davide, Dav
+Simone, Sim
+Federico, Fed
+Gabriele, Gab
+Tommaso, Tom
+Edoardo, Ed
+Pietro, Piet
+Paolo, Paol
+Roberto, Rob
+Stefano, Stef
+Massimo, Mas
+Fabio, Fab
+Claudio, Claud
+Mauro, Maur
+Sergio, Ser
+Salvatore, Sal
+Vincenzo, Vin
+Carlo, Car
+Mario, Mar
+Luigi, Luig
+Enrico, En
+Alberto, Al
+Franco, Fran
+Bruno, Brun
+Giorgio, Gior
+Angelo, An
+Domenico, Dom
+Emanuele, Em
+Filippo, Fil
+Nicola, Nic
+Raffaele, Raf
+Daniele, Dan
+Michele, Mich
+Alessio, Al
+Cristian, Cris
+Dario, Dar
+Diego, Dieg
+Emilio, Em
+Ettore, Et
+Fausto, Faus
+Gianluca, Gian
+Gianni, Gian
+Guido, Guid
+Ignazio, Ig
+Jacopo, Jac
+Lino, Lin
+Maurizio, Maur
+Nino, Nin
+Orlando, Or
+Ottavio, Ot
+Renato, Ren
+Rocco, Roc
+Sandro, Sand
+Silvio, Sil
+Tiziano, Tiz
+Umberto, Um
+Valerio, Val
+Vittorio, Vit
+Achille, Ach
+Aldo, Al
+Arturo, Ar
+Benedetto, Ben
+Cesare, Ces
+Corrado, Cor
+Dante, Dan
+Elio, El
+Enzo, En
+Gaetano, Gaet
+Gino, Gin
+Ivano, Iv
+Leone, Leon
+Luciano, Luc
+Marcello, Mar
+Natale, Nat
+Oreste, Or
+Pasquale, Pas
+Piero, Pier
+Remo, Rem
+Rinaldo, Rin
+Romeo, Rom
+Saverio, Sav
+Tullio, Tul
+Ugo, Ug
+Vito, Vit
+Arnaldo, Ar
+Beppe, Bep
+Ciro, Cir
+Fiorenzo, Fior

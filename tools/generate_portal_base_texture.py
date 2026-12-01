@@ -1,8 +1,8 @@
 """Generate the textures of the portal base: common/resources/textures/portal_base_*.png.
 
 Run from the project root:  python tools/generate_portal_base_texture.py
-(`... rings` makes only the textures of the rings' floors, ceilings and sides and the marks sheet, so that the others
-are left as they are.)
+(`... rings` makes only the textures of the rings' floors, ceilings and sides and the marks sheet, and `... bridges`
+only those of the fifth size's bridges, so that the others are left as they are.)
 
 Five files, all at 32 pixels per metre (presentation/scene/artificial/portal_base_shape.py maps them in metres, so a
 bigger base shows more of the same plating, not bigger plating):
@@ -26,9 +26,11 @@ bigger base shows more of the same plating, not bigger plating):
     portal_base_door.png            512 x 512, with transparency: the circular pressure door of the fourth size
     portal_base_ceiling.png         256 x 256, a cell of 8 m: the transparent sections of the medium ring's ceiling
     portal_base_ceiling_glow.png
-    portal_base_marks.png           1024 x 1536, with transparency: the sector numbers (A1 to A4, B1 to B6, C1 to
-                                    C6), the hazard stripes, the guide chevron (rectangles below, they must match
-                                    presentation/scene/artificial/portal_base_shape.py)
+    portal_base_bridge.png          1024 x 1024, 40 m along a bridge of the fifth size by its 4 faces of 10 m: bright
+    portal_base_bridge_glow.png     orange plating with white trim, a few windows on its two sides
+    portal_base_marks.png           1024 x 2304, with transparency: the sector numbers (A1 to A8, B1 to B6, C1 to
+                                    C8, E1 to E8), the hazard stripes, the guide chevron (rectangles below, they
+                                    must match presentation/scene/artificial/portal_base_shape.py)
 
 The hull is armour for a station that guards a portal: gunmetal plates, riveted, with hazard stripes, a red line, gun
 ports that glow red, sealed hatches and rows of lit windows. The glow is a separate texture because the light on the
@@ -62,19 +64,21 @@ CHAMFER = (1408, 0, 32, 880)  # a cut corner: across it is the 1.4 m between the
 SPOKE_SIZE = 256
 FREE_LIGHTS_FROM = 480  # on the sides, the first column of lights: the flag and the stencil are left of it
 EMBLEM_SIZE = (96, 90)  # the emblem on the flag, in pixels
-MARKS_SIZE = (1024, 1536)
+MARKS_SIZE = (1024, 2304)
 
 # Rectangles (x, y, w, h) of portal_base_marks.png; they must match presentation/scene/artificial/portal_base_shape.py.
 # The sector numbers of each ring, by its letter: A1 to A4 for the small ring, B1 to B6 and C1 to C6 for the middle
-# ones;
-# from the fourth size the middle rings are A (six numbers) and B, and the large ring is C (eight numbers).
+# ones; from the fourth size the middle rings are A (six numbers) and B, and the large ring is C (eight numbers); from
+# the fifth the two large rings are A and E (eight numbers each).
 PLATES = {
     'A': [(0, 0, 256, 256), (256, 0, 256, 256), (512, 0, 256, 256), (768, 0, 256, 256), (0, 1280, 256, 256),
-          (256, 1280, 256, 256)],
+          (256, 1280, 256, 256), (0, 1536, 256, 256), (256, 1536, 256, 256)],
     'B': [(0, 512, 256, 256), (256, 512, 256, 256), (512, 512, 256, 256), (768, 512, 256, 256), (0, 768, 256, 256),
           (256, 768, 256, 256)],
     'C': [(512, 768, 256, 256), (768, 768, 256, 256), (0, 1024, 256, 256), (256, 1024, 256, 256),
           (512, 1024, 256, 256), (768, 1024, 256, 256), (512, 1280, 256, 256), (768, 1280, 256, 256)],
+    'E': [(512, 1536, 256, 256), (768, 1536, 256, 256), (0, 1792, 256, 256), (256, 1792, 256, 256),
+          (512, 1792, 256, 256), (768, 1792, 256, 256), (0, 2048, 256, 256), (256, 2048, 256, 256)],
 }
 STRIPES = (0, 272, 768, 64)
 HUB_PANELS = {'hatch': (0, 344, 384, 160), 'vent': (384, 344, 384, 160)}  # 12 x 5 m, laid on the ends of the hubs
@@ -91,6 +95,7 @@ GLASS: Colour = (16, 22, 32)
 WINDOW_WARM: Colour = (255, 214, 140)
 WINDOW_COOL: Colour = (176, 220, 255)
 WINDOW_GREEN: Colour = (110, 232, 150)
+WINDOW_BLUE: Colour = (110, 160, 255)
 GUN_PORT_RED: Colour = (255, 48, 36)
 INTERIOR_PANEL: Colour = (92, 80, 84)
 LAMP: Colour = (205, 208, 204)
@@ -227,9 +232,10 @@ def make_levels(rng: np.random.Generator, big: bool = False) -> tuple[np.ndarray
     ring's inner edge) are twelve rows of 2 m (the shape stretches them to the height of a level, about 2.5 m, and uses
     an even number of them between its margins). Each row has places for long thin windows 4 m wide (two merged), a
     band of glass of four panes, of which only about a third have one. With `big` (the large ring's texture, and only
-    that) a window may be big instead, lit in green: two rows tall and up to 12 m wide, or one row tall and up to 20 m
-    wide. Some windows are lit, few of them, more in some blocks of the wall (a building) than in others, and dimly:
-    the glow is added to the light of the star, and a face full of bright windows is not what is wanted.
+    that) a window may be big instead, lit in green or blue (in turn): two rows tall and up to 12 m wide, or one row
+    tall and up to 20 m wide. Some windows are lit, few of them, more in some blocks of the wall (a building) than in
+    others, and dimly: the glow is added to the light of the star, and a face full of bright windows is not what is
+    wanted.
     Columns of the structure every 8 m. The 8 m beyond are the shielding, which each ring uses as it is (stretched
     if it is thicker, as a large ring's, never wrapped round): plating with a hazard band at the floor's edge and a few
     red lamps. The shape shifts and mirrors each tile at random."""
@@ -258,12 +264,15 @@ def make_levels(rng: np.random.Generator, big: bool = False) -> tuple[np.ndarray
     lit_gain, pane_lit = (2.0, 0.6) if big else (4.0, 0.9)  # the small and the middle rings have more of them lit
     occupied = np.zeros((rows, bands), bool)
 
-    def tone_for(level: int, green: bool = False) -> tuple[int, ...]:
-        tone = WINDOW_GREEN if green else WINDOW_WARM if rng.random() < 0.65 else WINDOW_COOL
+    big_lit = 0  # how many big windows are lit so far: they take green and blue in turn
+
+    def tone_for(level: int, big_tone: Colour | None = None) -> tuple[int, ...]:
+        tone = big_tone or (WINDOW_WARM if rng.random() < 0.65 else WINDOW_COOL)
         return tuple(int(channel * level_light[level] * rng.uniform(0.8, 1.0)) for channel in tone)
 
     def big_window(first_row: int, last_row: int, band: int, span: int) -> None:
         """One window over these rows and `span` bands, in panes of 2 m, some of them lit."""
+        nonlocal big_lit
         left, top = band * cell, first_row * row
         right, bottom = (band + span) * cell, (last_row + 1) * row
         inset = 14 if last_row > first_row else 12
@@ -273,7 +282,8 @@ def make_levels(rng: np.random.Generator, big: bool = False) -> tuple[np.ndarray
         for pane in range(1, panes):
             pygame.draw.rect(surface, frame, (left + 7 + pane * 64 - 1, top + inset, 2, bottom - top - 2 * inset))
         if rng.random() < 0.45:  # the big ones are lit more often than the bands, or none would be
-            tone = tone_for(first_row, green=True)  # the big windows are lit in green
+            tone = tone_for(first_row, WINDOW_BLUE if big_lit % 2 else WINDOW_GREEN)
+            big_lit += 1
             for pane in range(panes):
                 if rng.random() < 0.8:
                     pygame.draw.rect(glow, tone, (left + 9 + pane * 64, top + inset + 2, 60,
@@ -750,6 +760,55 @@ def make_spoke(rng: np.random.Generator) -> np.ndarray:
     return np.clip(weather(colour, rng), 0, 255)
 
 
+def make_bridge(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """The bridges between the two large rings: where people cross from one ring to the other, so merrier than the
+    armour round them. The 4 faces of 10 m side by side across (a side, the top, the other side, the bottom: the sides
+    are as the spin's gravity makes them) and 40 m along, at 25.6 pixels per metre. Bright orange plates with a white
+    trim along each edge, and on the sides a few windows at eye level, long along the bridge, warm where lit."""
+    face, height = 256, 1024
+    width = 4 * face
+    orange = (226, 112, 28)
+    colour = np.empty((height, width, 3), np.float32)
+    colour[:] = orange
+    rows = np.arange(height)[:, None]
+    columns = np.arange(width)[None, :]
+    plate = 128  # 5 m along
+    tone = rng.normal(1.0, 0.04, (height // plate, 4)).astype(np.float32)
+    colour *= tone[rows // plate, columns // face][..., None]
+    seam = np.broadcast_to(rows % plate < 3, (height, width))
+    colour[seam] *= 0.6
+    across = columns % face
+    trim = np.broadcast_to((across >= 10) & (across < 22) | (across >= face - 22) & (across < face - 10),
+                           (height, width))
+    colour[trim] = (236, 236, 228)
+    edge = np.broadcast_to((across < 4) | (across >= face - 4), (height, width))
+    colour[edge] *= 0.5
+    surface = to_surface(colour)
+    glow = pygame.Surface((width, height))
+    glow.fill((0, 0, 0))
+    for side in (0, 2):  # the two sides: a few windows, in a row along the middle of the face
+        left = side * face + face // 2 - 16
+        for top in range(0, height, 256):
+            if rng.random() < 0.3:
+                continue
+            y = top + int(rng.integers(40, 120))
+            pygame.draw.rect(surface, (230, 230, 222), (left - 4, y - 4, 40, 104), border_radius=8)
+            pygame.draw.rect(surface, (30, 22, 18), (left, y, 32, 96), border_radius=6)
+            if rng.random() < 0.6:
+                pygame.draw.rect(glow, tuple(int(c * rng.uniform(0.6, 0.95)) for c in (255, 214, 150)),
+                                 (left + 3, y + 3, 26, 90), border_radius=5)
+    diffuse = np.clip(weather(to_array(surface), rng), 0, 255)
+    return diffuse, with_halo(to_array(glow), 0.25)
+
+
+def save_bridges() -> None:
+    """The textures of the bridges of the fifth size, from random numbers of their own."""
+    bridge, bridge_glow = make_bridge(np.random.default_rng(20273))
+    save_array(bridge, 'portal_base_bridge.png')
+    save_array(bridge_glow, 'portal_base_bridge_glow.png')
+    print('Bridge textures written to', os.path.normpath(TEXTURES))
+
+
 def save_array(rgb: np.ndarray, name: str) -> None:
     pygame.image.save(to_surface(rgb), os.path.join(TEXTURES, name))
 
@@ -794,6 +853,9 @@ def main() -> None:
     if 'rings' in sys.argv[1:]:
         save_rings()
         return
+    if 'bridges' in sys.argv[1:]:
+        save_bridges()
+        return
     rng = np.random.default_rng(20271)
     hull, hull_glow = make_hull(rng)
     save_array(hull, 'portal_base_hull.png')
@@ -807,6 +869,7 @@ def main() -> None:
     save_array_of_size(hangar_glow, 'portal_base_hangar_glow.png')
     save_array(make_spoke(rng), 'portal_base_spoke.png')
     save_rings()
+    save_bridges()
     print('Portal base textures written to', os.path.normpath(TEXTURES))
 
 

@@ -1,100 +1,100 @@
-Juma
-Bakari
-Hamisi
-Hassani
-Rashidi
-Salim
-Omari
-Abdallah
-Athumani
-Baraka
-Daudi
-Faraji
-Hamadi
-Issa
-Jabari
-Jelani
-Kassim
-Khamis
-Mosi
-Rajabu
-Ramadhani
-Saidi
-Shabani
-Sefu
-Zuberi
-Abasi
-Amani
-Azizi
-Chande
-Dalili
-Erasto
-Ghalib
-Haji
-Haruna
-Jumanne
-Kamau
-Kibwana
-Kitwana
-Makame
-Mbaraka
-Mohamedi
-Mussa
-Nassoro
-Njoroge
-Otieno
-Petro
-Sadiki
-Selemani
-Simba
-Uledi
-Waziri
-Yahaya
-Yusufu
-Zahoro
-Ali
-Abdi
-Adamu
-Emanueli
-Feruzi
-Gabrieli
-Idrisa
-Jafari
-Kombo
-Mbwana
-Mrisho
-Mtumwa
-Rehani
-Sudi
-Suleimani
-Tamimu
-Ussi
-Elia
-Hemedi
-Iddi
-Kheri
-Matano
-Nuhu
-Seif
-Twaha
-Yohana
-Zakaria
-Mwangi
-Kariuki
-Odhiambo
-Ochieng
-Kipchoge
-Kiprono
-Wafula
-Barasa
-Mutua
-Musyoka
-Kimani
-Gitau
-Onyango
-Kibet
-Omondi
-Makau
-Maina
-Wekesa
-Ndungu
+Juma, Jum
+Bakari, Bak
+Hamisi, Ham
+Hassani, Has
+Rashidi, Rash
+Salim, Sal
+Omari, Om
+Abdallah, Ab
+Athumani, Ath
+Baraka, Bar
+Daudi, Daud
+Faraji, Far
+Hamadi, Ham
+Issa, Is
+Jabari, Jab
+Jelani, Jel
+Kassim, Kas
+Khamis, Kham
+Mosi, Mos
+Rajabu, Raj
+Ramadhani, Ram
+Saidi, Said
+Shabani, Shab
+Sefu, Sef
+Zuberi, Zub
+Abasi, Ab
+Amani, Am
+Azizi, Az
+Chande, Chan
+Dalili, Dal
+Erasto, Er
+Ghalib, Ghal
+Haji, Haj
+Haruna, Har
+Jumanne, Jum
+Kamau, Kam
+Kibwana, Kib
+Kitwana, Kit
+Makame, Mak
+Mbaraka, Mbar
+Mohamedi, Moh
+Mussa, Mus
+Nassoro, Nas
+Njoroge, Njor
+Otieno, Ot
+Petro, Pet
+Sadiki, Sad
+Selemani, Sel
+Simba, Sim
+Uledi, Ul
+Waziri, Waz
+Yahaya, Yah
+Yusufu, Yus
+Zahoro, Zah
+Ali, Al
+Abdi, Ab
+Adamu, Ad
+Emanueli, Em
+Feruzi, Fer
+Gabrieli, Gab
+Idrisa, Id
+Jafari, Jaf
+Kombo, Kom
+Mbwana, Mbwan
+Mrisho, Mrish
+Mtumwa, Mtum
+Rehani, Reh
+Sudi, Sud
+Suleimani, Sul
+Tamimu, Tam
+Ussi, Us
+Elia, El
+Hemedi, Hem
+Iddi, Id
+Kheri, Kher
+Matano, Mat
+Nuhu, Nuh
+Seif, Seif
+Twaha, Twah
+Yohana, Yoh
+Zakaria, Zak
+Mwangi, Mwan
+Kariuki, Kar
+Odhiambo, Od
+Ochieng, Och
+Kipchoge, Kip
+Kiprono, Kip
+Wafula, Waf
+Barasa, Bar
+Mutua, Mut
+Musyoka, Mus
+Kimani, Kim
+Gitau, Git
+Onyango, On
+Kibet, Kib
+Omondi, Om
+Makau, Mak
+Maina, Main
+Wekesa, Wek
+Ndungu, Ndun

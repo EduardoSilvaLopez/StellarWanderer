@@ -9,8 +9,10 @@ medium size on (`MEDIUM_FROM_SIZE`) a second, larger ring of fixed dimensions st
 the thrusters, and from the third size on (`THIRD_RING_FROM_SIZE`) a third one, equal to it, behind that. From the
 fourth (`GRAND_FROM_SIZE`) the small ring and the hangar are gone, a docking shaft with openings and a pylon stands
 behind the two middle rings, and a large ring with the engines behind that; the docking is then in the openings of
-the shaft. The base grows with the date, so what it is (its radius, its solid) is read when needed. Only what
-flying to it needs is here for now: where it is, how big, its name and its entry in the knowledge base."""
+the shaft. From the fifth (`TWIN_FROM_SIZE`) the middle rings are gone too: the shaft stays where it was, and behind
+the large ring a second one, equal to it, on one long hub, with arched bridges between them. The base grows with the
+date, so what it is (its radius, its solid) is read when needed. Only what flying to it needs is here for now: where
+it is, how big, its name and its entry in the knowledge base."""
 
 from __future__ import annotations
 import math
@@ -22,13 +24,13 @@ from common.vector3 import Vector3
 from universe.structure import seeds
 from universe.bodies.body import Body
 from universe.society.people.role import (
-    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_KOMISAR, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER, GUNNER, JANITOR,
-    KOMISAR, MAJOR, RINGMASTER, Role, SECURITY, SHIFT_HOURS, STEVEDORE, STUDENT_AGE_MAX, TEACHER,
+    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_COMMANDER, CHIEF_KOMISAR, COM_OFFICER, DOCKMASTER, ENGINEER, FARMER,
+    GUNNER, JANITOR, KOMISAR, LIEUTENANT, RINGMASTER, Role, SECURITY, SHIFT_HOURS, STEVEDORE, STUDENT_AGE_MAX, TEACHER,
 )
 from universe.artifacts.settlements.portal_base_solid import (
     DOCK_SHAFT_DEPTH, DOCK_SHAFT_WIDTH, FLOOR_RADIUS_FRACTION, GrandPortalBaseSolid, LARGE_RING_RADIUS, LARGE_SPOKES,
-    MEDIUM_RING_RADIUS, MEDIUM_SPOKES, SPOKES, PortalBaseSolid, dock_cavity_contains, dock_shaft_start, grand_extent,
-    medium_extent,
+    MEDIUM_RING_RADIUS, MEDIUM_SPOKES, SPOKES, PortalBaseSolid, TwinPortalBaseSolid, dock_cavity_contains,
+    dock_shaft_start, grand_extent, medium_extent, twin_extent,
 )
 from universe.artifacts.settlements.settlement import Settlement, SettlementFocus
 from universe.artifacts.settlements.settlement_kind import SettlementKind
@@ -45,6 +47,11 @@ GRAND_RINGS = ('A', 'B', 'C')  # the rings of a base from its grand size on: the
 # From the grand size on, where each person works: the letter of their old ring is now that of another ring, except the
 # people of the small ring, who moved to the large one. The people hired since work in the large ring.
 GRAND_MOVES: dict[Optional[str], str] = {'A': 'C', 'B': 'A', 'C': 'B', None: 'C'}
+TWIN_RINGS = ('A', 'E')  # the two large rings of the fifth size: the large ring of the fourth, and the new one behind it
+# From the fifth size on: the people of the large ring stay in it, now A, and those of the middle rings, gone, live in E.
+# The people hired since are in either, by their seed.
+TWIN_MOVES: dict[str, str] = {'A': 'E', 'B': 'E', 'C': 'A'}
+VOWELS = 'aeiouy'  # for the joining of the short name; a "y" ends a part as a vowel (Roy)
 
 
 class PortalBase(Body, Settlement):
@@ -68,6 +75,7 @@ class PortalBase(Body, Settlement):
     # The teams a size adds from that size on: a size 2 base has one more team of stevedores, janitors, security and
     # Komisars (the standard team, not the chief), three of builders and one of engineers; a size 3 base one more of
     # builders, bureaucrats, com. officers, dockmasters, farmers, janitors, security and stevedores, and a Captain.
+    # Size 4 is the last one set by hand: from it the jobs grow with the people (DRAWN_TEAMS_FROM_SIZE).
     SIZE_TEAMS: Dict[int, Dict[Role, int]] = {
         2: {STEVEDORE: 1, JANITOR: 1, SECURITY: 1, KOMISAR: 1, BUILDER: 3, ENGINEER: 1},
         3: {BUILDER: 2, BUREAUCRAT: 1, COM_OFFICER: 1, DOCKMASTER: 1, FARMER: 1, JANITOR: 1, SECURITY: 1,
@@ -76,13 +84,14 @@ class PortalBase(Body, Settlement):
     }
     # The offices a size adds, as the outposts' (see Outpost.SIZE_OFFICES): the Captain's, from size 3.
     SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_CAPTAIN}
-    # The roles a size takes the place of: from size 4 the Major is the base's chief, where the Ringmaster was.
-    SIZE_REPLACES: Dict[int, Dict[Role, Role]] = {4: {RINGMASTER: MAJOR}}
+    # The roles a size takes the place of: from size 4 the Commander is the base's chief, where the Ringmaster was.
+    SIZE_REPLACES: Dict[int, Dict[Role, Role]] = {4: {RINGMASTER: CHIEF_COMMANDER}}
     # The offices that list the people working in them (see Settlement.people_in_office) instead of one holder: the
     # name of each, the roles listed besides its chief, and the size it starts at.
     LISTING_OFFICES: Dict[Role, Tuple[str, Tuple[Role, ...], int]] = {
         CHIEF_KOMISAR: ('Komisariat', (KOMISAR,), 2),
         CHIEF_CAPTAIN: ('Protection', (SECURITY, GUNNER), 3),
+        CHIEF_COMMANDER: ('Officers', (LIEUTENANT,), 4),
     }
 
     def has_settlements(self) -> bool:
@@ -94,6 +103,23 @@ class PortalBase(Body, Settlement):
             if size >= from_size and role in replaced:
                 role = replaced[role]
         return role
+
+    @property
+    def focus(self) -> SettlementFocus:
+        return self.focus_at_size(self.size) if self.is_grand else SettlementFocus.ADMINISTRATION
+
+    def focus_at_size(self, size: int) -> SettlementFocus:
+        """Administration, then Defence from the grand size."""
+        return SettlementFocus.DEFENCE if size >= self.GRAND_FROM_SIZE else SettlementFocus.ADMINISTRATION
+
+    def drawn_teams_on(self, size: int, when: datetime) -> int:
+        if size >= self.TWIN_FROM_SIZE:
+            return self.TWIN_TEAMS_A_MONTH
+        return super().drawn_teams_on(size, when)
+
+    def roles_leaving_at_size(self, size: int) -> Tuple[Role, ...]:
+        return tuple(role for from_size, replaced in self.SIZE_REPLACES.items() if size >= from_size
+                     for role in replaced)
 
     def teams_at_size(self, size: int) -> Dict[Role, int]:
         teams: Dict[Role, int] = {}
@@ -130,12 +156,18 @@ class PortalBase(Body, Settlement):
         return self.on_duty.get(role, []) + working
 
     kind = SettlementKind.PORTAL_BASE
-    TBD_FROM_SIZE = 5
+    TBD_FROM_SIZE = 6
     FAMILIES_FROM_SIZE = 4
+    DRAWN_TEAMS_FROM_SIZE = 4
+    TWIN_TEAMS_A_MONTH = 2  # from the fifth size, the new teams on the 1st of every month
+    POPULATION_ON_REACHING = {5: 800}
     UNIVERSITY_FROM_SIZE = 7
     MEDIUM_FROM_SIZE = 2  # the size from which the base has the medium ring
     THIRD_RING_FROM_SIZE = 3  # and the third ring, equal to it
     GRAND_FROM_SIZE = 4  # the size of the large ring and the docking shaft: no small ring any more
+    TWIN_FROM_SIZE = 5  # the size of the two large rings: no middle rings any more
+    SHORT_NAME_FROM_SIZE = 5  # the size from which the base's name is one word (see `name`)
+    PROTECTING_FIRST_PART = "Pro"  # the first part of "Protecting", which no name list holds
     WORTHY_TRAITS = 100.0  # sociability plus empathy over this: a Ringmaster worthy to give the base their name
     MOUTH_DEPTH = 48.0  # m, from the ring's centre to the mouth of the hangar, at the reference radius (100 m)
     BERTH_CLEARANCE = 200.0  # m, how far in front of the mouth the ship is put when the pilot leaves
@@ -169,10 +201,12 @@ class PortalBase(Body, Settlement):
         self._solids: tuple[PortalBaseSolid, ...] = tuple(PortalBaseSolid(self.ring_radius, rings)
                                                           for rings in (1, 2, 3))
         self._grand_solid: GrandPortalBaseSolid = GrandPortalBaseSolid(self.ring_radius)
-        self._protecting_name: str = self._generate_name(my_random)  # its name until the fourth size
+        self._twin_solid: TwinPortalBaseSolid = TwinPortalBaseSolid(self.ring_radius)
+        self._virtue: Tuple[str, str] = self._generate_virtue(my_random)  # what its names celebrate, and its first part
+        self._protecting_name: str = "Protecting-" + self._virtue[0]  # its name until the fourth size
         self._grand_name: Optional[str] = None  # and from then (see `name`), once worked out
+        self._short_name: Optional[str] = None  # and from the fifth size
         Settlement.__init__(self, self.seed, enlargement_dates)
-        self.focus: SettlementFocus = SettlementFocus.ADMINISTRATION
         self.clearance_announced: bool = False  # not saved: the cleared pilot was told of the approach (PortalDefence)
         if saved is not None:  # what the settlement saved in its system (see StellarSystem.get_alterations)
             self._read_alterations(saved)
@@ -194,15 +228,24 @@ class PortalBase(Body, Settlement):
         return gem.current_environment is not None and self.size >= self.GRAND_FROM_SIZE
 
     @property
+    def is_twin(self) -> bool:
+        """Whether the base has grown to the fifth size: the two large rings."""
+        return self.is_grand and self.size >= self.TWIN_FROM_SIZE
+
+    @property
     def stage(self) -> int:
-        """What the base looks like now, for the model it is drawn with: its number of rings (1 to 3), or 4 from the
-        fourth size."""
+        """What the base looks like now, for the model it is drawn with: its number of rings (1 to 3), 4 from the
+        fourth size or 5 from the fifth."""
+        if self.is_twin:
+            return 5
         return 4 if self.is_grand else self.ring_count
 
     @property
     def radius(self) -> float:  # pyright: ignore[reportIncompatibleVariableOverride] - it grows with the base
         """The radius of a sphere round the base's centre that holds all of it (m): the small ring's, or the medium
         ring's with the structure in front of it."""
+        if self.is_twin:
+            return twin_extent(self.ring_radius)
         if self.is_grand:
             return grand_extent(self.ring_radius)
         if self.ring_count == 1:
@@ -212,6 +255,8 @@ class PortalBase(Body, Settlement):
     @property
     def solid(self) -> PortalBaseSolid | GrandPortalBaseSolid:
         """What a ship cannot fly through, as the base is now."""
+        if self.is_twin:
+            return self._twin_solid
         return self._grand_solid if self.is_grand else self._solids[self.ring_count - 1]
 
     @property
@@ -219,30 +264,45 @@ class PortalBase(Body, Settlement):
         """The base's name: "Protecting-..." until the fourth size. Then the Ringmasters are gone, and the last worthy
         one (sociability plus empathy over `WORTHY_TRAITS`), tried from the last one back, gives the base their first
         name in place of "Protecting-": "Peter's Solicitude", "Thomas' Solicitude". With none worthy it keeps its name.
+        From the fifth size the two words have grown into one, made of their first parts: "Charesol", "Prosol".
         Worked out from the staffing history, so the same every time, and nothing saved."""
         if not self.is_grand:
             return self._protecting_name
-        if self.staffing.advancing:  # a person is being made by the replay: the name is not worked out, nor kept, yet
-            return self._grand_name or self._protecting_name
-        if self._grand_name is None:
-            grown = self.enlargement_dates[self.GRAND_FROM_SIZE - 1]
-            self.staffing.advance(grown)  # the history up to then at least, for the Ringmasters hired before it
-            ringmasters = [person for person in self.staffing.everyone
-                           if person.role is RINGMASTER and person.hired_at < grown]
-            worthy = next((person for person in reversed(ringmasters)
-                           if person.sociability100 + person.empathy100 > self.WORTHY_TRAITS), None)
-            if worthy is None:
-                self._grand_name = self._protecting_name
-            else:
-                first = worthy.name
-                possessive = f"{first}'" if first.lower().endswith('s') else f"{first}'s"
-                self._grand_name = self._protecting_name.replace("Protecting-", f"{possessive} ", 1)
-        return self._grand_name
+        if self._grand_name is None or self._short_name is None:
+            if self.staffing.advancing:  # a person is being made by the replay: the name is not worked out, nor kept
+                return self._protecting_name
+            self._work_out_names()
+            assert self._grand_name is not None and self._short_name is not None
+        return self._short_name if self.size >= self.SHORT_NAME_FROM_SIZE else self._grand_name
 
-    def _generate_name(self, rnd: random.Random) -> str:
+    def _work_out_names(self) -> None:
+        import game_environment as gem  # local: the environment imports the galaxy
+        from universe.society.people.person import first_part  # local: the people import the settlements
+        grown = self.enlargement_dates[self.GRAND_FROM_SIZE - 1]
+        # The history up to then at least, for the Ringmasters hired before it: up to now, so that the replay is one
+        # (and the cache of the staffing serves it), not one to then and another after it.
+        self.staffing.advance(max(grown, gem.current_environment.date_time))
+        ringmasters = [person for person in self.staffing.everyone
+                       if person.role is RINGMASTER and person.hired_at < grown]
+        worthy = next((person for person in reversed(ringmasters)
+                       if person.sociability100 + person.empathy100 > self.WORTHY_TRAITS), None)
+        if worthy is None:
+            self._grand_name = self._protecting_name
+            start = self.PROTECTING_FIRST_PART
+        else:
+            first = worthy.name
+            possessive = f"{first}'" if first.lower().endswith('s') else f"{first}'s"
+            self._grand_name = self._protecting_name.replace("Protecting-", f"{possessive} ", 1)
+            start = first_part(first)
+        end = self._virtue[1].lower()
+        # two consonants clash where the parts meet: an "e" between them
+        joint = "e" if start[-1].lower() not in VOWELS and end[0] not in VOWELS else ""
+        self._short_name = start + joint + end
+
+    def _generate_virtue(self, rnd: random.Random) -> Tuple[str, str]:
         entity = self._stellar_system.political_entity
         assert entity is not None, "Portal bases exist only in systems with a political entity"
-        return "Protecting-" + rnd.choice(entity.portal_base_names)
+        return rnd.choice(entity.portal_base_names)
 
     def get_max_maintenance(self) -> float:
         return 0.9
@@ -293,9 +353,11 @@ class PortalBase(Body, Settlement):
 
     CHAT_RINGS_FROM_SIZE = 3  # from it the Chat is by ring: the pilot chooses one, and lists the staff working in it
     RESIDENT_HOURS = (10, 18)  # the chat's hours for the retired and the Unemployed who live here: 10:00 to 18:00...
-    YOUNG_HOURS = (8, 20)  # ...and for their children and teens without a job, awake: 8:00 to 20:00, but at school
+    YOUNG_HOURS = (8, 20)  # ...and for their children and the teens who study, awake: 8:00 to 20:00, but at school
 
     def chat_rings(self) -> tuple[tuple[str, float], ...]:
+        if self.size >= self.TWIN_FROM_SIZE:
+            return tuple((letter, LARGE_RING_RADIUS) for letter in TWIN_RINGS)
         if self.size >= self.GRAND_FROM_SIZE:
             return tuple(zip(GRAND_RINGS, (MEDIUM_RING_RADIUS, MEDIUM_RING_RADIUS, LARGE_RING_RADIUS)))
         if self.size < self.CHAT_RINGS_FROM_SIZE:
@@ -305,23 +367,47 @@ class PortalBase(Body, Settlement):
     def chat_plan_seed(self) -> Optional[int]:
         return self.seed if self.size >= self.GRAND_FROM_SIZE else None
 
+    def chat_by_section(self) -> bool:
+        return self.size >= self.TWIN_FROM_SIZE
+
+    def chat_place_of(self, person: Person) -> Optional[str]:
+        return self.home_section(person) if self.chat_by_section() else self.ring_of(person)
+
     def ring_of(self, person: Person) -> Optional[str]:
         """The ring a person works in: their hire's, and from the grand size on the letter they now have (see
-        GRAND_MOVES)."""
+        GRAND_MOVES, then TWIN_MOVES)."""
         address = person.workplace_address
+        if self.size >= self.TWIN_FROM_SIZE:
+            if address is None and self.size_at(person.hired_at) >= self.TWIN_FROM_SIZE:
+                return TWIN_RINGS[random.Random(seeds.derive(person.seed, 'twin ring')).randrange(len(TWIN_RINGS))]
+            return TWIN_MOVES[GRAND_MOVES[address]]
         if self.size >= self.GRAND_FROM_SIZE:
             return GRAND_MOVES[address]
         return address
 
+    def home_section(self, person: Person) -> str:
+        """The section of the person's home, as on the ring's ceiling (A3): their household's ring (see
+        Residents.home_of), else theirs, and a section of it drawn from the seed of whoever gives the ring."""
+        self.generate_staff()
+        residents = self.staffing.residents
+        resident = residents.by_seed.get(person.seed)
+        home: Person = (residents.home_of(resident) if resident is not None else None) or person
+        ring: str = self.ring_of(home) or 'A'
+        sections: int = LARGE_SPOKES if self.is_twin or (ring == 'C' and self.is_grand) \
+            else SPOKES if ring == 'A' and not self.is_grand else MEDIUM_SPOKES
+        zone: int = 1 + random.Random(seeds.derive(home.seed, 'zone')).randrange(sections)
+        return f"{ring}{zone}"
+
     def residents_on_duty(self, now: datetime) -> List[Person]:
-        """The residents without a job (see residents.py) in the hours of their age: the retired and the Unemployed in
-        RESIDENT_HOURS, the minors in YOUNG_HOURS out of school. Half of them, by their seed, are taught in the
-        teachers' first shift and are free in the evening, the others in the second and are free in the morning."""
+        """The residents without a job (see residents.py) in the hours of their age: the retired and the Unemployed
+        (teens included) in RESIDENT_HOURS, the other minors in YOUNG_HOURS out of school. Half of these, by their seed,
+        are taught in the teachers' first shift and are free in the evening, the others in the second and are free in
+        the morning."""
         self.generate_staff(now)
         residents = self.staffing.residents
         result: List[Person] = []
         for resident in residents.at_home(now):
-            if resident.life.age_at(now) >= STUDENT_AGE_MAX:
+            if resident.jobless_since is not None or resident.life.age_at(now) >= STUDENT_AGE_MAX:
                 low, high = self.RESIDENT_HOURS
                 free: bool = low <= now.hour < high
             else:
@@ -334,17 +420,8 @@ class PortalBase(Body, Settlement):
         return result
 
     def residency_line(self, person: Person) -> str:
-        """Also the ring and the zone of the person's home: their household's (see Residents.home_of), else theirs. The
-        zone is a section of the ring, as on its ceiling."""
-        self.generate_staff()
-        residents = self.staffing.residents
-        resident = residents.by_seed.get(person.seed)
-        home: Person = (residents.home_of(resident) if resident is not None else None) or person
-        ring: str = self.ring_of(home) or 'A'
-        sections: int = SPOKES if ring == 'A' and not self.is_grand \
-            else LARGE_SPOKES if ring == 'C' and self.is_grand else MEDIUM_SPOKES
-        zone: int = 1 + random.Random(seeds.derive(home.seed, 'zone')).randrange(sections)
-        return f"Portal base {self.name}, {ring}{zone}, {self._stellar_system.name}"
+        """Also the section of the person's home (see home_section)."""
+        return f"Portal base {self.name}, {self.home_section(person)}, {self._stellar_system.name}"
 
     def place_details(self) -> list[str]:
         system = self._stellar_system
@@ -433,7 +510,7 @@ class PortalBase(Body, Settlement):
 
     @property
     def large_spin(self) -> float:
-        """The same for the large ring of the fourth size."""
+        """The same for the large ring of the fourth size, and for both of the fifth, which turn together."""
         return math.sqrt(PortalBase.FLOOR_GRAVITY / (PortalBase.FLOOR_RADIUS_FRACTION * LARGE_RING_RADIUS))
 
     @property

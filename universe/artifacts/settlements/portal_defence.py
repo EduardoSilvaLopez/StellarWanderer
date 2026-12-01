@@ -147,7 +147,7 @@ class PortalDefence:
         is game over."""
         player.ship.velocity.set_vector((0.0, 0.0, 0.0))
         player.adjust_reputation(-PortalDefence.REPUTATION_PENALTY)
-        chief: str = "Major" if base.is_grand else "Ringmaster"  # the chief of the base, as the texts name them
+        chief: str = "Commander" if base.is_grand else "Ringmaster"  # the chief of the base, as the texts name them
         if player.reputation < 0.0:
             final_status: str = ''
             if player.get_title() == "Prisoner":

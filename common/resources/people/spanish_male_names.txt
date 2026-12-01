@@ -1,100 +1,100 @@
-Adrián
-Aitor
-Alberto
-Alejandro
-Alfonso
-Alonso
-Álvaro
-Andrés
-Ángel
-Antonio
-Arturo
-Benjamín
-Bernardo
-Bruno
-Camilo
-Carlos
-César
-Cristian
-Cristóbal
-Damián
-Daniel
-David
-Diego
-Eduardo
-Emiliano
-Emilio
-Enrique
-Ernesto
-Esteban
-Ezequiel
-Facundo
-Felipe
-Fernando
-Francisco
-Gabriel
-Gaspar
-Gerardo
-Gerónimo
-Gonzalo
-Gregorio
-Guillermo
-Gustavo
-Héctor
-Hugo
-Ignacio
-Iker
-Ismael
-Iván
-Jaime
-Javier
-Jesús
-Joaquín
-Joel
-Jorge
-José
-Juan
-Julián
-Leandro
-Leonardo
-Lorenzo
-Lucas
-Lucio
-Luis
-Manuel
-Marcelo
-Marcos
-Mario
-Martín
-Mateo
-Matías
-Mauricio
-Miguel
-Nacho
-Nicolás
-Omar
-Oscar
-Pablo
-Patricio
-Pedro
-Rafael
-Ramiro
-Ramón
-Raúl
-Ricardo
-Roberto
-Rodrigo
-Rogelio
-Rubén
-Salvador
-Samuel
-Santiago
-Sergio
-Simón
-Teodoro
-Tomás
-Ulises
-Valentín
-Vicente
-Víctor
-Xavier
+Adrian, Ad
+Aitor, Ait
+Alberto, Al
+Alejandro, Al
+Alfonso, Al
+Alonso, Al
+Alvaro, Al
+Andres, And
+Angel, An
+Antonio, An
+Arturo, Ar
+Benjamin, Ben
+Bernardo, Ber
+Bruno, Brun
+Camilo, Cam
+Carlos, Car
+Cesar, Ces
+Cristian, Cris
+Cristobal, Cris
+Damian, Dam
+Daniel, Dan
+David, Dav
+Diego, Dieg
+Eduardo, Ed
+Emiliano, Em
+Emilio, Em
+Enrique, En
+Ernesto, Er
+Esteban, Es
+Ezequiel, Ez
+Facundo, Fac
+Felipe, Fel
+Fernando, Fer
+Francisco, Fran
+Gabriel, Gab
+Gaspar, Gas
+Gerardo, Ger
+Geronimo, Ger
+Gonzalo, Gon
+Gregorio, Greg
+Guillermo, Guil
+Gustavo, Gus
+Hector, Hec
+Hugo, Hug
+Ignacio, Ig
+Iker, Ik
+Ismael, Is
+Ivan, Iv
+Jaime, Jaim
+Javier, Jav
+Jesus, Jes
+Joaquin, Joaqu
+Joel, Joel
+Jorge, Jor
+Jose, Jos
+Juan, Juan
+Julian, Jul
+Leandro, Leand
+Leonardo, Leon
+Lorenzo, Lor
+Lucas, Luc
+Lucio, Luc
+Luis, Luis
+Manuel, Man
+Marcelo, Mar
+Marcos, Mar
+Mario, Mar
+Martin, Mar
+Mateo, Mat
+Matias, Mat
+Mauricio, Maur
+Miguel, Mig
+Nacho, Nach
+Nicolas, Nic
+Omar, Om
+Oscar, Os
+Pablo, Pab
+Patricio, Pat
+Pedro, Ped
+Rafael, Raf
+Ramiro, Ram
+Ramon, Ram
+Raul, Raul
+Ricardo, Ric
+Roberto, Rob
+Rodrigo, Rod
+Rogelio, Rog
+Ruben, Rub
+Salvador, Sal
+Samuel, Sam
+Santiago, San
+Sergio, Ser
+Simon, Sim
+Teodoro, Teod
+Tomas, Tom
+Ulises, Ul
+Valentin, Val
+Vicente, Vic
+Victor, Vic
+Xavier, Xav

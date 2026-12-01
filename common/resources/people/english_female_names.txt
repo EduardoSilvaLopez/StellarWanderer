@@ -1,100 +1,100 @@
-Abigail
-Alexis
-Alice
-Amanda
-Amber
-Amy
-Andrea
-Angela
-Anna
-Anne
-Ashley
-Audrey
-Ava
-Barbara
-Betty
-Beverly
-Bonnie
-Brenda
-Brittany
-Carol
-Caroline
-Cassandra
-Catherine
-Charlotte
-Cheryl
-Christina
-Christine
-Crystal
-Cynthia
-Deborah
-Denise
-Diana
-Diane
-Donna
-Doris
-Dorothy
-Eleanor
-Elizabeth
-Ellen
-Emily
-Emma
-Esther
-Eva
-Evelyn
-Frances
-Gail
-Gloria
-Grace
-Hannah
-Heather
-Helen
-Holly
-Irene
-Isabella
-Jacqueline
-Janet
-Janice
-Jean
-Jennifer
-Jessica
-Joan
-Joyce
-Judith
-Judy
-Julia
-Julie
-Justine
-Karen
-Katherine
-Kathleen
-Kathryn
-Kimberly
-Laura
-Lauren
-Lillian
-Linda
-Lisa
-Lois
-Loretta
-Lucy
-Margaret
-Maria
-Marie
-Marilyn
-Martha
-Mary
-Megan
-Melissa
-Michelle
-Miriam
-Nancy
-Nicole
-Olivia
-Pamela
-Patricia
-Rachel
-Rebecca
-Sandra
-Sarah
-Susan
+Abigail, Ab
+Alexis, Al
+Alice, Al
+Amanda, Am
+Amber, Am
+Amy, Am
+Andrea, And
+Angela, An
+Anna, An
+Anne, Anne
+Ashley, Ash
+Audrey, Aud
+Ava, Av
+Barbara, Bar
+Betty, Bet
+Beverly, Bev
+Bonnie, Bon
+Brenda, Bren
+Brittany, Brit
+Carol, Car
+Caroline, Car
+Cassandra, Cas
+Catherine, Cath
+Charlotte, Char
+Cheryl, Cher
+Christina, Chris
+Christine, Chris
+Crystal, Crys
+Cynthia, Cyn
+Deborah, Deb
+Denise, Den
+Diana, Dian
+Diane, Diane
+Donna, Don
+Doris, Dor
+Dorothy, Dor
+Eleanor, El
+Elizabeth, El
+Ellen, El
+Emily, Em
+Emma, Em
+Esther, Es
+Eva, Ev
+Evelyn, Ev
+Frances, Fran
+Gail, Gail
+Gloria, Glor
+Grace, Grace
+Hannah, Han
+Heather, Heath
+Helen, Hel
+Holly, Hol
+Irene, Ir
+Isabella, Is
+Jacqueline, Jac
+Janet, Jan
+Janice, Jan
+Jean, Jean
+Jennifer, Jen
+Jessica, Jes
+Joan, Joan
+Joyce, Joyce
+Judith, Jud
+Judy, Jud
+Julia, Jul
+Julie, Jul
+Justine, Jus
+Karen, Kar
+Katherine, Kath
+Kathleen, Kath
+Kathryn, Kath
+Kimberly, Kim
+Laura, Laur
+Lauren, Laur
+Lillian, Lil
+Linda, Lin
+Lisa, Lis
+Lois, Lois
+Loretta, Lor
+Lucy, Luc
+Margaret, Mar
+Maria, Mar
+Marie, Mar
+Marilyn, Mar
+Martha, Mar
+Mary, Mar
+Megan, Meg
+Melissa, Mel
+Michelle, Mich
+Miriam, Mir
+Nancy, Nan
+Nicole, Nic
+Olivia, Ol
+Pamela, Pam
+Patricia, Pat
+Rachel, Rach
+Rebecca, Reb
+Sandra, Sand
+Sarah, Sar
+Susan, Sus

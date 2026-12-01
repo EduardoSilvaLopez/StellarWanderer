@@ -1,100 +1,100 @@
-Ahmad
-Ali
-Omar
-Yusuf
-Ibrahim
-Khalid
-Hassan
-Hussein
-Karim
-Tariq
-Samir
-Nabil
-Walid
-Rami
-Fadi
-Ziad
-Bilal
-Hamza
-Mustafa
-Mahmoud
-Mohammed
-Abdullah
-Abdulrahman
-Faisal
-Fahad
-Saeed
-Sami
-Nasser
-Majid
-Jamal
-Adel
-Amir
-Bashir
-Daoud
-Ghassan
-Hadi
-Haitham
-Hisham
-Imad
-Issa
-Jaber
-Jalal
-Kamal
-Louay
-Marwan
-Mazen
-Munir
-Murad
-Nadim
-Nizar
-Osama
-Qasim
-Rashid
-Riad
-Saleh
-Salim
-Talal
-Wael
-Yasser
-Younes
-Zaid
-Zakaria
-Anas
-Ayman
-Basel
-Firas
-Ghazi
-Habib
-Hatem
-Idris
-Ismail
-Jawad
-Laith
-Mahdi
-Malik
-Mansour
-Moataz
-Nawaf
-Omran
-Qais
-Raed
-Sharif
-Suleiman
-Taha
-Wassim
-Yahya
-Zuhair
-Adnan
-Akram
-Aziz
-Badr
-Fouad
-Hani
-Ihab
-Raouf
-Shadi
-Tamer
-Anwar
-Hakim
-Kareem
+Ahmad, Ah
+Ali, Al
+Omar, Om
+Yusuf, Yus
+Ibrahim, Ib
+Khalid, Khal
+Hassan, Has
+Hussein, Hus
+Karim, Kar
+Tariq, Tar
+Samir, Sam
+Nabil, Nab
+Walid, Wal
+Rami, Ram
+Fadi, Fad
+Ziad, Ziad
+Bilal, Bil
+Hamza, Ham
+Mustafa, Mus
+Mahmoud, Mah
+Mohammed, Moh
+Abdullah, Ab
+Abdulrahman, Ab
+Faisal, Fais
+Fahad, Fah
+Saeed, Saeed
+Sami, Sam
+Nasser, Nas
+Majid, Maj
+Jamal, Jam
+Adel, Ad
+Amir, Am
+Bashir, Bash
+Daoud, Daoud
+Ghassan, Ghas
+Hadi, Had
+Haitham, Haith
+Hisham, Hish
+Imad, Im
+Issa, Is
+Jaber, Jab
+Jalal, Jal
+Kamal, Kam
+Louay, Louay
+Marwan, Mar
+Mazen, Maz
+Munir, Mun
+Murad, Mur
+Nadim, Nad
+Nizar, Niz
+Osama, Os
+Qasim, Qas
+Rashid, Rash
+Riad, Riad
+Saleh, Sal
+Salim, Sal
+Talal, Tal
+Wael, Wael
+Yasser, Yas
+Younes, Youn
+Zaid, Zaid
+Zakaria, Zak
+Anas, An
+Ayman, Aym
+Basel, Bas
+Firas, Fir
+Ghazi, Ghaz
+Habib, Hab
+Hatem, Hat
+Idris, Id
+Ismail, Is
+Jawad, Jaw
+Laith, Laith
+Mahdi, Mah
+Malik, Mal
+Mansour, Man
+Moataz, Moat
+Nawaf, Naw
+Omran, Om
+Qais, Qais
+Raed, Raed
+Sharif, Shar
+Suleiman, Sul
+Taha, Tah
+Wassim, Was
+Yahya, Yah
+Zuhair, Zuh
+Adnan, Ad
+Akram, Ak
+Aziz, Az
+Badr, Badr
+Fouad, Fouad
+Hani, Han
+Ihab, Ih
+Raouf, Raouf
+Shadi, Shad
+Tamer, Tam
+Anwar, An
+Hakim, Hak
+Kareem, Kar

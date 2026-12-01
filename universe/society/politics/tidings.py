@@ -54,6 +54,7 @@ class Happening(Enum):
     RETURN = 'return'
     LEFT_TO_STUDY = 'left to study'
     LEFT_JOBLESS = 'left jobless'
+    QUIT_JOB = 'quit job'
 
 @dataclass(frozen=True)
 class Event:
@@ -140,7 +141,8 @@ def _tiding_of(event: Event, system: StellarSystem) -> Optional[Tiding]:
             return Tiding(event.happening, event.day, Scope.SETTLEMENT, f"{event.subject} was arrested.",
                           event.settlement)
         case Happening.COUPLE | Happening.SEPARATION | Happening.BIRTH | Happening.DEATH | Happening.WIDOWED \
-                | Happening.NEW_JOB | Happening.RETURN | Happening.LEFT_TO_STUDY | Happening.LEFT_JOBLESS:
+                | Happening.NEW_JOB | Happening.RETURN | Happening.LEFT_TO_STUDY | Happening.LEFT_JOBLESS \
+                | Happening.QUIT_JOB:
             return Tiding(event.happening, event.day, Scope.SETTLEMENT, _life_text(event), event.settlement)
         case _:
             return None
@@ -168,6 +170,8 @@ def _life_text(event: Event) -> str:
             return f"{names[0]} came back to work as {role}."
         case Happening.LEFT_TO_STUDY:
             return f"{names[0]} left to study at a university."
+        case Happening.QUIT_JOB:
+            return f"{names[0]} quit working as {role}, to look for something better."
         case _:
             return f"{names[0]} left to look for work elsewhere."
 

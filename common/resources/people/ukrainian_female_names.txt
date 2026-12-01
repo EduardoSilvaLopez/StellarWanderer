@@ -1,96 +1,96 @@
-Olena
-Oksana
-Natalia
-Iryna
-Tetiana
-Svitlana
-Yulia
-Olha
-Kateryna
-Anastasia
-Mariia
-Halyna
-Liudmyla
-Nadiia
-Viktoriia
-Yana
-Khrystyna
-Solomiia
-Daryna
-Sofiia
-Anna
-Alina
-Valentyna
-Larysa
-Lesia
-Maryna
-Nina
-Oleksandra
-Roksolana
-Uliana
-Vira
-Zoriana
-Bohdana
-Dana
-Hanna
-Inna
-Ivanna
-Liliia
-Liubov
-Marta
-Myroslava
-Olesia
-Orysia
-Raisa
-Stefaniia
-Taisiia
-Vasylyna
-Yaroslava
-Yevheniia
-Zlata
-Antonina
-Diana
-Kira
-Marharyta
-Melaniia
-Milana
-Nonna
-Paraska
-Polina
-Rostyslava
-Snizhana
-Tamara
-Vladyslava
-Yevdokiia
-Zinaida
-Arina
-Hlafira
-Kseniia
-Liana
-Mariana
-Nelia
-Oryna
-Sabina
-Severyna
-Tamila
-Ustyna
-Valeriia
-Veronika
-Vitalina
-Yustyna
-Zhanna
-Zoia
-Adriana
-Ariadna
-Bozhena
-Lada
-Sviatoslava
-Teklia
-Dariia
-Yevhenia
-Oksanka
-Halia
-Motria
-Nastia
-Odarka
-Ruslana
+Olena, Ol
+Oksana, Ok
+Natalia, Nat
+Iryna, Ir
+Tetiana, Tet
+Svitlana, Svit
+Yulia, Yul
+Olha, Ol
+Kateryna, Kat
+Anastasia, An
+Mariia, Mar
+Halyna, Hal
+Liudmyla, Liud
+Nadiia, Nad
+Viktoriia, Vik
+Yana, Yan
+Khrystyna, Khrys
+Solomiia, Sol
+Daryna, Dar
+Sofiia, Sof
+Anna, An
+Alina, Al
+Valentyna, Val
+Larysa, Lar
+Lesia, Les
+Maryna, Mar
+Nina, Nin
+Oleksandra, Ol
+Roksolana, Rok
+Uliana, Ul
+Vira, Vir
+Zoriana, Zor
+Bohdana, Boh
+Dana, Dan
+Hanna, Han
+Inna, In
+Ivanna, Iv
+Liliia, Lil
+Liubov, Liub
+Marta, Mar
+Myroslava, Myr
+Olesia, Ol
+Orysia, Or
+Raisa, Rais
+Stefaniia, Stef
+Taisiia, Tais
+Vasylyna, Vas
+Yaroslava, Yar
+Yevheniia, Yev
+Zlata, Zlat
+Antonina, An
+Diana, Dian
+Kira, Kir
+Marharyta, Mar
+Melaniia, Mel
+Milana, Mil
+Nonna, Non
+Paraska, Par
+Polina, Pol
+Rostyslava, Ros
+Snizhana, Sniz
+Tamara, Tam
+Vladyslava, Vlad
+Yevdokiia, Yev
+Zinaida, Zin
+Arina, Ar
+Hlafira, Hlaf
+Kseniia, Ksen
+Liana, Lian
+Mariana, Mar
+Nelia, Nel
+Oryna, Or
+Sabina, Sab
+Severyna, Sev
+Tamila, Tam
+Ustyna, Us
+Valeriia, Val
+Veronika, Ver
+Vitalina, Vit
+Yustyna, Yus
+Zhanna, Zhan
+Zoia, Zoia
+Adriana, Ad
+Ariadna, Ar
+Bozhena, Boz
+Lada, Lad
+Sviatoslava, Sviat
+Teklia, Tek
+Dariia, Dar
+Yevhenia, Yev
+Oksanka, Ok
+Halia, Hal
+Motria, Mot
+Nastia, Nas
+Odarka, Od
+Ruslana, Rus
