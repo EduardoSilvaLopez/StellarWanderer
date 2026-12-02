@@ -30,7 +30,7 @@ from universe.society.people.role import (
 from universe.artifacts.settlements.portal_base_solid import (
     DOCK_SHAFT_DEPTH, DOCK_SHAFT_WIDTH, FLOOR_RADIUS_FRACTION, GrandPortalBaseSolid, LARGE_RING_RADIUS, LARGE_SPOKES,
     MEDIUM_RING_RADIUS, MEDIUM_SPOKES, SPOKES, PortalBaseSolid, TwinPortalBaseSolid, dock_cavity_contains,
-    dock_shaft_start, grand_extent, medium_extent, twin_extent,
+    dock_shaft_start, grand_extent, medium_extent, segment_crosses_twin_cylinder, twin_extent,
 )
 from universe.artifacts.settlements.settlement import Settlement, SettlementFocus
 from universe.artifacts.settlements.settlement_kind import SettlementKind
@@ -251,6 +251,15 @@ class PortalBase(Body, Settlement):
         if self.ring_count == 1:
             return self.ring_radius
         return max(self.ring_radius, medium_extent(self.ring_radius, self.ring_count))
+
+    def hides(self, viewer: Vector3, point: Vector3) -> bool:
+        """Whether the base is between the stellar-frame position `viewer` and `point`, which then is drawn before it.
+        Only from the fifth size on, where the base is too long for its own centre to tell (see
+        presentation/scene/artificial/portal_gl.py): its cylinder is what counts."""
+        if not self.is_twin:
+            return False
+        return segment_crosses_twin_cylinder(self.ring_radius, (viewer.x, viewer.y, viewer.z - self.height),
+                                             (point.x, point.y, point.z - self.height))
 
     @property
     def solid(self) -> PortalBaseSolid | GrandPortalBaseSolid:

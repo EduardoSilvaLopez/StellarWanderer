@@ -2888,8 +2888,8 @@ class SettlementChat(Conversation):
                 ),
             )
         return (
-            "To take the ore miners bring, as well as other materials, and transform it into usable, standardised"
-            " materials. Requires tough people, unlike other engineers."
+            "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts or" \
+            " ingots. It is not only melting, they use chemicals. The products go to industry, construction..."
         )
 
     def talk_stevedore(self) -> str:

@@ -13,24 +13,13 @@ _file_log: list[logging.handlers.RotatingFileHandler] = []  # the one that write
 
 
 def configure_logging() -> None:
-    """Set up logging with both console and rotating file handlers.
-
-    Configures the root logger to write to console (StreamHandler) and to a
-    rotating log file (RotatingFileHandler) in the Logs directory (inside the
-    data folder, see paths.data_path).
-    Should be called once at application startup, before any other logging.
-    """
+    """Set up the rotating file log in the Logs directory (inside the data folder, see paths.data_path). Nothing is
+    written to the console: with the volume of a game it only slows the program down (the terminal of the IDE above
+    all) and the file has everything. Should be called once at application startup, before any other logging."""
     os.makedirs(data_path(LOG_DIR), exist_ok=True)
-
-    formatter = logging.Formatter(LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
 
     root_logger = logging.getLogger()
     root_logger.setLevel(LOG_LEVEL)
-
-    # Console handler
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-    root_logger.addHandler(console_handler)
 
     # Rotating file handler: the startup log, until a game has a seed (log_to_seed)
     _file_log[:] = [_rotating_file_handler(data_path(LOG_DIR, LOG_FILE_NAME))]

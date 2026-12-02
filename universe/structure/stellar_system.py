@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-import logging
-import math
 import random
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 from universe.society.people import knowledge
-from common.units import format_compact_distance
 from universe.structure import seeds
 from universe.bodies.asteroids.asteroid import Asteroid, AsteroidKey
 from universe.structure.asteroid_belt import AsteroidBelt
@@ -26,7 +23,6 @@ if TYPE_CHECKING:
     from universe.structure.galaxy import Galaxy
     from universe.society.politics.expansion_history import SystemHistory
 
-logger = logging.getLogger(__name__)
 
 class StellarSystem:
 
@@ -151,28 +147,8 @@ class StellarSystem:
                 self, plan.number, plan.kind, plan.distance, self.saved_alterations)
             for plan in layout.plans
         ]
-        self._log_orbits(layout, orbits)
         return orbits
 
-    def _log_orbits(self, layout: OrbitLayout, orbits: list[Orbit]) -> None:
-        scales = layout.scales
-        logger.info(
-            f"Orbits of {self.name}: {len(orbits)} orbits. Star {self.star.type.name}: luminosity "
-            f"{scales.luminosity:.3g} W, mass {scales.mass:.3g} kg. "
-            f"Inner edge {format_compact_distance(scales.inner_edge)}, "
-            f"snow line {format_compact_distance(scales.snow_line)}."
-        )
-        if layout.attempts > 1:
-            logger.info(f" - Initial system: {layout.attempts} layouts drawn for the initial planet"
-                        + (" (none did: the fixed layout was used)" if layout.needed_fallback else ""))
-        for orbit in orbits:
-            period = math.tau * math.sqrt(
-                orbit.distance_from_star ** 3 / (World.GRAVITATIONAL_CONSTANT * self.star.mass)
-            )
-            logger.info(
-                f" - Orbit {orbit.number}: {orbit.kind.value}, {format_compact_distance(orbit.distance_from_star)}, "
-                f"period {period:.3g} s"
-            )
     # endregion
 
     # region Bodies

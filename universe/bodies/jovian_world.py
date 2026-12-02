@@ -7,7 +7,6 @@ from datetime import date, datetime, time, timedelta
 from enum import Enum
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Sequence, Tuple
 
-import logging
 from universe.structure import seeds
 from universe.society.politics import tidings
 from universe.bodies.rocky_world import RockyWorld
@@ -21,7 +20,6 @@ if TYPE_CHECKING:
     from universe.bodies.star import Star
     from universe.structure.stellar_system import StellarSystem
 
-logger = logging.getLogger(__name__)
 
 
 def _smoothstep(edge0: float, edge1: float, value: float) -> float:
@@ -305,7 +303,6 @@ class JovianWorld(World):
             * self.radius
         self._generate_moons()
         self._generate_rings()
-        self._log_creation()
 
     # region Generation
     def _generate_rings(self) -> None:
@@ -757,22 +754,6 @@ class JovianWorld(World):
         text += ''.join(moon.markdown() for moon in self.moons)
         return text
 
-    def _log_creation(self) -> JovianWorld:
-        logger.info("NEW JOVIAN PLANET CREATED")
-        logger.info(f" - Orbit(Index): {int(self.parent_orbit.number)} ({self.index})")
-        logger.info(f" - Name: {self.name}, Seed: {self.seed}")
-        logger.info(f" - Class: {self.giant_class.traits.label}")
-        logger.info(f" - Distance to parent: {f'{int(self.distance_to_parent):,}'}")
-        logger.info(f" - Mass: {self.mass:.4g} kg, density: {self.density:.0f} kg/m3, "
-                    f"mean radius: {f'{int(self.radius):,}'}, flattening {self.flattening:.4f}")
-        logger.info(f" - Gravity at 1 bar: {self.reference_gravity:.2f} m/s2 (equator with spin "
-                    f"{self.gravity_equator:.2f}, pole {self.gravity_pole:.2f})")
-        logger.info(f" - Spin: rotation period {self.rotation_period:.3g} s, "
-                    f"tilt {math.degrees(self.inclination):.1f}°")
-        logger.info(f" - Temperature: {self.equilibrium_temperature:.0f} K in equilibrium, "
-                    f"{self.internal_temperature:.0f} K internal, {self.temperature_one_bar:.0f} K at 1 bar")
-        logger.info(f" - Atmosphere: molecular weight {1000 * self.mean_molecular_weight:.3f} g/mol")
-        return self
     # endregion
 
 

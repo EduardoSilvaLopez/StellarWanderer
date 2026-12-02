@@ -91,15 +91,14 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Portal base from 4 on are "Defence". Commander, not major.
   * Portal base 5 - chat map and structure, jobs created during growth.
 
-### 2026-12-01 (7/13)
+### 2026-12-01 (8/13)
 
+### 2026-12-01 (9/13)
 
-
-
-> STARTED: Extra time: 209h00' + 11:30 - 11:45 + 13:15 - 15:30 + 20:15 - 21:15
-
-  * Testing portal base 5.
+> STARTED: Extra time: 209h15' + 17:00-
   * talk_: SMITH
+  * Testing portal base 5.
+
   * talk_: STEVEDORE
   * talk_: LIEUTENANT
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)

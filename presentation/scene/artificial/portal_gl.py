@@ -102,14 +102,21 @@ class PortalGl:
 
     @staticmethod
     def draw_with_base(width: int, height: int, ship: Ship, environment: GameEnvironment) -> None:
-        """The Portals and the base, the farthest from the ship first, as each is drawn over what is behind it."""
+        """The Portals and the base, the farthest from the ship first, as each is drawn over what is behind it. The
+        base's place is that of its centre, except for the Portals it hides (see `PortalBase.hides`), which are always
+        behind it, and the others, which are then in front of it or away from it: a base of the fifth size is too long
+        for its centre to tell."""
         system = environment.nearest_system
         position = ship.navigation.stellar_position(environment.date_time)
         base = system.portal_base
         things = [((portal.centre - position).length(), portal) for portal in system.portals]
         if base is not None:
             things.append(((base.stellar_position(environment.date_time) - position).length(), base))
-        for _, thing in sorted(things, key=lambda item: item[0], reverse=True):
+        ordered = [thing for _, thing in sorted(things, key=lambda item: item[0], reverse=True)]
+        if base is not None and base.is_twin:
+            behind = [thing for thing in ordered if thing is not base and base.hides(position, thing.centre)]
+            ordered = behind + [base] + [thing for thing in ordered if thing is not base and thing not in behind]
+        for thing in ordered:
             if thing is base:
                 PortalBaseGl.draw(width, height, ship, environment)
             else:

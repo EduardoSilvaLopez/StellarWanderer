@@ -76,6 +76,7 @@ class Savefile:
             , 'player': player.serialize()
             , 'knowledge': knowledge.current_knowledge.serialize()
         }
+        env.galaxy.biggest_places.flush()  # what the search of the people above made
         os.makedirs(Savefile.folder(), exist_ok=True)
         file_path = os.path.join(Savefile.folder(), name + '.json')
         logger.info("New savefile's name: " + file_path)
@@ -198,4 +199,5 @@ class Savefile:
         if target_index >= 0:
             bodies = gem.current_environment.bodies_by_distance(ship_position)
             gem.current_environment.targeted_body = bodies[target_index]
+        gem.current_environment.galaxy.biggest_places.flush()
     # endregion

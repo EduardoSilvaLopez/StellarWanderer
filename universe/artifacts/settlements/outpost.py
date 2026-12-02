@@ -2,7 +2,6 @@ from __future__ import annotations
 import copy
 import random
 import math
-import logging
 from functools import cached_property
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
@@ -31,7 +30,6 @@ if TYPE_CHECKING:
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 
-logger = logging.getLogger(__name__)
 
 
 class Outpost(Settlement):
@@ -145,13 +143,6 @@ class Outpost(Settlement):
                 self._read_alterations(my_alterations)
                 self.set_altered()
         planet.terrain.add_platform(self.longitude, self.latitude)   # the ground is graded under the site
-        self._log_generation()
-
-    def _log_generation(self) -> Outpost:
-        logger.info("OUTPOST created")
-        logger.info(f"- Number {self.number}, Lon: {self.longitude}, Lat: {self.latitude}")
-        logger.info(f"- Seed {self.seed}")
-        return self
 
     def get_max_maintenance(self) -> float:
         return 0.8

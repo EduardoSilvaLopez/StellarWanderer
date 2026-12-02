@@ -42,12 +42,11 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from common.units import format_compact_distance
 from common.vector3 import Vector3
 from universe.structure import seeds
 from universe.bodies.asteroids.asteroid import Asteroid, AsteroidKey
 from universe.bodies.asteroids.asteroid_sizes import (
-    MIN_DIAMETER, AsteroidTier, generated_count, sample_diameters, tier_share,
+    AsteroidTier, generated_count, sample_diameters, tier_share,
 )
 from universe.structure.orbit import Orbit
 from universe.structure.orbit_layout import OrbitKind
@@ -174,11 +173,6 @@ class AsteroidBelt(Orbit):
                                            for text in (self.saved_alterations or {}).get('consumed', [])}
         # Hidden in the knowledge base: its relevant asteroids are hidden with it (see Asteroid.is_shown).
         self.hidden: bool = bool((self.saved_alterations or {}).get('hidden', False))
-
-        logger.info(
-            f"Asteroid belt {self.number}: {self.count:.3g} asteroids of {MIN_DIAMETER:.0f} m or more, richness "
-            f"{self.richness:.2f}; sector side per tier " + ", ".join(
-                f"{tier.name.lower()} {format_compact_distance(grid.side)}" for tier, grid in self.grids.items()) + ".")
 
     # region Shape
     def _grid_of(self, tier: AsteroidTier) -> TierGrid:

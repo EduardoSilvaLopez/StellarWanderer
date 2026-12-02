@@ -245,7 +245,6 @@ class RockyWorld(World):
 
         self.km2s: List[Km2] = []
         self._learn()
-        self._log_creation()
 
     def is_initial_planet(self) -> bool:
         return self.parent_planet is None\
@@ -523,25 +522,4 @@ class RockyWorld(World):
         text += ''.join(moon.markdown() for moon in self.moons)
         return text
 
-    def _log_creation(self) -> RockyWorld:
-        if self.parent_planet:
-            logger.info("NEW MOON CREATED")
-        else:
-            logger.info("NEW PLANET CREATED")
-
-        logger.info(f" - Orbit(Index): {int(self.parent_orbit.number)} ({self.index})")
-        logger.info(f" - Name: {self.name}, Seed: {self.seed}")
-        logger.info(f" - Distance to parent: {f'{int(self.distance_to_parent):,}'}")
-        if not self.parent_planet:
-            logger.info(f" - Farthest stable moon orbit (Hill sphere): {f'{int(self.moon_limit):,}'}")
-        logger.info(f" - Radius: {f'{int(self.radius):,}'}")
-        logger.info(f" - Mass: {self.mass:.4g} kg, density: {self.density:.0f} kg/m3, "
-                    f"surface gravity: {self.surface_gravity:.2f} m/s2")
-        spin_state: str = "3:2 resonance" if self.is_resonant \
-            else ("1:1 tidal lock" if self.is_tidally_locked else "free")
-        logger.info(f" - Spin: {spin_state}, rotation period {self.rotation_period:.3g} s")
-        logger.info(f" - Surface: {self.surface_type.label} {self.surface_colour}, {self.equilibrium_temperature:.0f} "
-        f"K")
-        logger.info(f" - Ore Prevalence: {self.ore_prevalence}")
-        return self
     # endregion

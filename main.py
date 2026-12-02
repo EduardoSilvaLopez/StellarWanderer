@@ -29,6 +29,7 @@ import math
 import multiprocessing
 import os
 import sys
+import time
 
 from universe.society.politics.political_entity import THOSE_WHO_SHARE
 
@@ -252,8 +253,10 @@ def start_game(action: str, value: str | int) -> None:
     if action == 'load':
         if not isinstance(value, str):
             raise Exception("A saved game is loaded from its file path.")
+        loading_since: float = time.perf_counter()
         Savefile.load_from_file(value)
         log_to_seed(int(gem.current_environment.galaxy.seed))
+        logger.info(f"Game loaded in {time.perf_counter() - loading_since:.1f} s")
     else:
         if not isinstance(value, int):
             raise Exception("A new game starts from its galactic seed.")

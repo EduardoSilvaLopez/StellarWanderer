@@ -1,9 +1,10 @@
 """The portal base in space, drawn as OpenGL meshes while the ship is unbound (`PortalBase`; its shape is in
 portal_base_shape.py and its textures in tools/generate_portal_base_texture.py).
 
-Like the asteroids, it is drawn with its own perspective, whose near and far planes just hold it, and with its own depth
-buffer (cleared before it): its size and its distance are too many orders of magnitude apart for one. Where it is, in
-relation to the ship, is worked out in double precision before it goes to OpenGL. The ring, the spokes and the hub spin
+Like the asteroids, it is drawn with its own perspective, whose near and far planes just hold it (the near one at the
+nearest part of the base: see `_nearest_distance`), and with its own depth buffer (cleared before it): its size and
+its distance are too many orders of magnitude apart for one. Where it is, in relation to the ship, is worked out in
+double precision before it goes to OpenGL. The ring, the spokes and the hub spin
 (`PortalBase.spin`; the medium ring, if the base has one, turns on its own, `PortalBase.medium_spin`) and the hangar
 does not. The pieces are drawn in this order: the hull and the docking place with
 the baked light of the star, the marks (numbers, hazard stripes, chevrons) over them, what shines (windows, lamps, the
@@ -19,6 +20,7 @@ drawn at all."""
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import math
 import os
@@ -71,8 +73,11 @@ class PortalBaseGl:
     PLUME_SEGMENTS = 12
     MIN_PLUME_PIXELS = 1.6  # the half-width a plume keeps on the screen, however far
     MIN_SPRITE_PIXELS = 4.0
+    NEAR_SHARE = 0.9  # of the nearest distance that the near plane goes to, which the corners of the view cost
+    PLUME_CLEARANCE = 60.0  # m, the glow at a nozzle is wider than the nozzle: the near plane stays this far from it
 
     _models: dict[tuple[float, tuple[int, int, int], int, int], BaseModel] = {}
+    _model_bounds: dict[int, tuple[float, float, float]] = {}  # of each model, by its id (see `_bounds`)
     _textures: dict[str, int] = {}
     _soft_textures: tuple[int, int] | None = None  # the gradient across a strip, and the round sprite
     _spin: float = 0.0  # the angle of the small ring (rad), from the game's date
@@ -169,12 +174,52 @@ class PortalBaseGl:
         GL.glMultMatrixf(matrix)
 
     @staticmethod
+    def _view_cosine(aspect: float) -> float:
+        """The cosine of the angle from the view axis to the corner of the view: the least share of its distance that
+        the depth of something in view is."""
+        corner = math.sqrt(1.0 + aspect * aspect) * math.tan(VIEW_VERTICAL_FOV_RADIANS / 2.0)
+        return 1.0 / math.sqrt(1.0 + corner * corner)
+
+    @staticmethod
+    def _nearest_distance(model: BaseModel, relative: np.ndarray, plume_length: float) -> float:
+        """How near to the camera the base comes at the least (m): its hull, held by the cylinder that holds the
+        meshes, or a plume. The near plane goes there and not at the edge of a sphere that holds the plumes too, which
+        is much nearer: the depth buffer has few steps for a near plane that close (a step of metres at a thousand), and
+        what is pulled toward the camera by a number of steps (the transparent ceilings) is then pulled over the
+        windows of the ring in front of it."""
+        radius, low, high = PortalBaseGl._bounds(model)
+        x, y, z = -relative  # the camera, in the base's frame
+        hull = math.hypot(max(math.hypot(x, y) - radius, 0.0), max(low - z, z - high, 0.0))
+        spin = {'small': PortalBaseGl._spin, 'medium': PortalBaseGl._medium_spin,
+                'large': PortalBaseGl._large_spin}[model.plumes_on]
+        nozzles = np.array(model.nozzles)
+        turned_x = nozzles[:, 0] * math.cos(spin) - nozzles[:, 1] * math.sin(spin)
+        turned_y = nozzles[:, 0] * math.sin(spin) + nozzles[:, 1] * math.cos(spin)
+        along = np.maximum(np.maximum(nozzles[:, 2] - plume_length - z, z - nozzles[:, 2]), 0.0)
+        plumes = float(np.hypot(np.hypot(x - turned_x, y - turned_y), along).min()) - PortalBaseGl.PLUME_CLEARANCE
+        return max(0.0, min(hull, plumes))
+
+    @staticmethod
+    def _bounds(model: BaseModel) -> tuple[float, float, float]:
+        """The cylinder that holds all the meshes of the model, round the z axis: its radius and its lowest and highest
+        z. Worked out once."""
+        key = id(model)
+        if key not in PortalBaseGl._model_bounds:
+            meshes = [getattr(model, field.name) for field in dataclasses.fields(model)
+                      if isinstance(getattr(model, field.name), Mesh) and len(getattr(model, field.name).positions)]
+            points = np.concatenate([mesh.positions for mesh in meshes])
+            PortalBaseGl._model_bounds[key] = (float(np.hypot(points[:, 0], points[:, 1]).max()),
+                                               float(points[:, 2].min()), float(points[:, 2].max()))
+        return PortalBaseGl._model_bounds[key]
+
+    @staticmethod
     def _draw_base(model: BaseModel, base: PortalBase, attitude: Attitude, matrix: list, relative: np.ndarray,
                    depth: float, reach: float, plume_length: float, aspect: float, focal: float) -> None:
         """`depth` is the base's distance along the view direction, not its distance from the ship: the planes are
         perpendicular to the view, so for a base far off the axis the distance would put the near plane through it."""
         margin = 1.05 * reach
-        near = max(0.05, depth - margin)
+        near = max(0.05, PortalBaseGl.NEAR_SHARE * PortalBaseGl._nearest_distance(model, relative, plume_length)
+                   * PortalBaseGl._view_cosine(aspect))
         PortalBaseGl._perspective(matrix, near, max(near + 1.0, depth + margin), aspect)
         GL.glTranslated(float(relative[0]), float(relative[1]), float(relative[2]))
         GL.glEnable(GL.GL_DEPTH_TEST)

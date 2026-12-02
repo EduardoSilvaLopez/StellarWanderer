@@ -325,6 +325,38 @@ class GrandPortalBaseSolid(Solid):
         return min(fairing, nozzle)
 
 
+def twin_cylinder_range(radius: float) -> tuple[float, float]:
+    """The z where the cylinder of the fifth size starts (the exits of the engines' nozzles) and where it ends (the
+    back of the second ring)."""
+    front = large_centre_z(radius) - LARGE_RING_WIDTH / 2.0 - LARGE_ENGINE_AHEAD - LARGE_NOZZLE_LENGTH
+    return front, twin_centre_z(radius, 1) + LARGE_RING_WIDTH / 2.0
+
+
+def segment_crosses_twin_cylinder(radius: float, start: Vec, end: Vec) -> bool:
+    """Whether the straight line from `start` to `end` (in the base's frame) goes through the cylinder of the fifth
+    size: what tells that something at `end` is behind the base, for the one who looks from `start`."""
+    front, back = twin_cylinder_range(radius)
+    lo, hi = 0.0, 1.0
+    delta = tuple(e - b for b, e in zip(start, end))
+    if abs(delta[2]) < 1e-12:
+        if not front <= start[2] <= back:
+            return False
+    else:
+        first, second = (front - start[2]) / delta[2], (back - start[2]) / delta[2]
+        lo, hi = max(lo, min(first, second)), min(hi, max(first, second))
+    a = delta[0] ** 2 + delta[1] ** 2
+    b = 2.0 * (start[0] * delta[0] + start[1] * delta[1])
+    c = start[0] ** 2 + start[1] ** 2 - TWIN_CYLINDER_RADIUS ** 2
+    if a < 1e-12:
+        return lo <= hi and c <= 0.0
+    discriminant = b * b - 4.0 * a * c
+    if discriminant < 0.0:
+        return False
+    root = math.sqrt(discriminant)
+    lo, hi = max(lo, (-b - root) / (2.0 * a)), min(hi, (-b + root) / (2.0 * a))
+    return lo <= hi
+
+
 def twin_extent(radius: float) -> float:
     """m from the centre of the small ring's place to the farthest point of the base of the fifth size."""
     return math.hypot(TWIN_CYLINDER_RADIUS, twin_centre_z(radius, 1) + LARGE_RING_WIDTH / 2.0)
@@ -340,8 +372,7 @@ class TwinPortalBaseSolid(GrandPortalBaseSolid):
         return 1.05 * twin_extent(self.radius) + hull_radius(half_sizes)
 
     def distance(self, x: float, y: float, z: float) -> float:
-        front = (large_centre_z(self.radius) - LARGE_RING_WIDTH / 2.0 - LARGE_ENGINE_AHEAD - LARGE_NOZZLE_LENGTH)
-        back = twin_centre_z(self.radius, 1) + LARGE_RING_WIDTH / 2.0
+        front, back = twin_cylinder_range(self.radius)
         rings = _extruded(math.hypot(x, y) - TWIN_CYLINDER_RADIUS, z, (front + back) / 2.0, (back - front) / 2.0)
         return min(rings, self._shaft(x, y, z))
 

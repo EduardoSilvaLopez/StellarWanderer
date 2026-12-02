@@ -127,7 +127,10 @@ class Staffing:
             self._started = True
             data: Optional[dict] = staffing_cache.load(self.settlement, until)
             if data is not None:
+                restoring_since: float = time.perf_counter()
                 self._restore(data)
+                logger.info(f"Staffing of settlement {self.settlement.seed}: resumed from the cache of "
+                            f"{data['until']:%Y-%m-%d} in {time.perf_counter() - restoring_since:.1f} s")
                 self._reached = self._cached_at = data['until']
                 changed = True
         started_at: float = time.perf_counter()

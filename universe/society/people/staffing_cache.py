@@ -76,15 +76,23 @@ def _is_mine(entry: dict) -> bool:
 def load(settlement: Settlement, until: datetime) -> Optional[dict]:
     """The snapshot of the settlement's replay if it is not after `until` and is of this game, else None."""
     entry: Optional[dict] = _read(settlement)
-    if entry is None or entry['snapshot']['until'] > until or not _is_mine(entry):
-        return None
-    return entry['snapshot']
+    if entry is None:
+        reason = "no cache"
+    elif entry['snapshot']['until'] > until:
+        reason = f"its snapshot of {entry['snapshot']['until']:%Y-%m-%d} is after {until:%Y-%m-%d}"
+    elif not _is_mine(entry):
+        reason = "its snapshot is of other changes by the pilot"
+    else:
+        return entry['snapshot']
+    logger.info(f"Staffing of settlement {settlement.seed}: the cache is not used ({reason})")
+    return None
 
 
 def store(settlement: Settlement, snapshot: dict) -> None:
     """Keeps the snapshot as the only one of the settlement, unless the file holds one of another game's history."""
     entry: Optional[dict] = _read(settlement)
     if entry is not None and not _is_mine(entry):
+        logger.info(f"Staffing of settlement {settlement.seed}: the snapshot of other changes by the pilot is kept")
         return
     path: str = _path(settlement)
     content: dict = {'version': CACHE_VERSION, 'enlargements': tuple(settlement.enlargement_dates),
@@ -94,5 +102,6 @@ def store(settlement: Settlement, snapshot: dict) -> None:
         with open(path + '.tmp', 'wb') as file:
             file.write(zlib.compress(pickle.dumps(content, pickle.HIGHEST_PROTOCOL)))
         os.replace(path + '.tmp', path)
+        logger.info(f"Staffing of settlement {settlement.seed}: snapshot of {snapshot['until']:%Y-%m-%d} stored")
     except OSError as error:
         logger.info(f"The staffing of settlement {settlement.seed} could not be cached: {error}")

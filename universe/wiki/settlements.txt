@@ -1,7 +1,7 @@
 Settlement is the generic name for every place where people live, even if temporarily.
 
 Model for population:
-https://docs.google.com/spreadsheets/d/133_SVh4LD7VqrFjkqI0FKpis4muumoG0LG3I1auNfCw/edit?gid=1846207695#gid=1846207695
+https://docs.google.com/spreadsheets/d/133_SVh4LD7VqrFjkqI0FKpis4muumoG0LG3I1auNfCw
 
 Portal base:
 1. Pop 29: Com. Officers, Dockmasters, 2 x Stevedores, Gunners, Janitors, Sec. Officers, Komisar, Ringmaster
