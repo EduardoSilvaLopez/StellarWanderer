@@ -5,7 +5,7 @@ Pure rules over plain data: no Person is made (a person is known by their Core u
 event draws once, from its own seed, the dates of what follows, so that a change in one life shifts no other. The
 staffing replay (staffing.py) puts the households on its clock; `past` replays the life of somebody who comes from
 outside. tools/population_model runs the same rules on a whole population, to see what the numbers below make of a
-people (it set the share raised in a Family to two thirds). The design is in temp/ideas/families_plan.md.
+people (it set the share raised in a Family to two thirds). The design is in common/design/population.md.
 """
 
 from __future__ import annotations

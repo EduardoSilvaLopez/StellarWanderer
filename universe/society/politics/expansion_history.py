@@ -40,11 +40,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 import heapq
-import json
 import logging
 import math
 import os
+import pickle
 import random
+import zlib
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 from common.paths import data_path
@@ -61,7 +62,7 @@ logger = logging.getLogger(__name__)
 
 HORIZON = datetime(750, 1, 1)  # the history runs at least to here, or to the game date if that is later
 SOL_FOUNDED = datetime(518, 1, 1)
-CACHE_VERSION = 3  # bumped whenever the run or the cache's layout changes, so an old cache is not read as the new history
+CACHE_VERSION = 4  # bumped whenever the run or the cache's layout changes, so an old cache is not read as the new history
 
 
 def portal_base_size_for(total: int) -> int:
@@ -70,16 +71,16 @@ def portal_base_size_for(total: int) -> int:
 
 
 def _cache_path(galaxy_seed: int) -> str:
-    return data_path('Cache', str(galaxy_seed), 'history.json')
+    return data_path('Cache', str(galaxy_seed), 'history.bin')
 
 
 def _read_cache(galaxy_seed: int, horizon: datetime) -> Optional[dict]:
     """The cached run of this galaxy, if it was run at least to `horizon` (a run to a later date holds the same systems
     up to the earlier one). None when there is no usable cache: missing, unreadable, of another version or galaxy."""
     try:
-        with open(_cache_path(galaxy_seed), encoding='utf-8') as file:
-            data: dict = json.load(file)
-    except (OSError, ValueError):
+        with open(_cache_path(galaxy_seed), 'rb') as file:
+            data: dict = pickle.loads(zlib.decompress(file.read()))
+    except (OSError, ValueError, EOFError, pickle.UnpicklingError, zlib.error):
         return None
     if data.get('version') != CACHE_VERSION or data.get('galaxy_seed') != galaxy_seed:
         return None
@@ -213,6 +214,7 @@ class ExpansionHistory:
         self.dropped_no_candidate: List[datetime] = []
 
         cached: Optional[dict] = _read_cache(galaxy_seed, self.horizon)
+        self.run_now: bool = cached is None  # not read from the cache: its results text is new (see write_results)
         if cached is None:
             self._make()
             self._write_cache()
@@ -315,12 +317,13 @@ class ExpansionHistory:
         }
 
     def _write_cache(self) -> None:
-        """Keeps the run in data/Cache/<seed>/history.json, where `_read_cache` finds it for the next game."""
+        """Keeps the run in data/Cache/<seed>/history.bin, where `_read_cache` finds it for the next game (a compressed
+        pickle: it is read at every load, and a text file of its size is slow to read)."""
         path: str = _cache_path(self.galaxy_seed)
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, 'w', encoding='utf-8') as file:
-                json.dump(self.to_dict(), file, ensure_ascii=False, indent=1)
+            with open(path, 'wb') as file:
+                file.write(zlib.compress(pickle.dumps(self.to_dict(), pickle.HIGHEST_PROTOCOL)))
         except OSError as error:
             logger.warning(f"The history of galaxy {self.galaxy_seed} is not cached: {error}")
 
@@ -396,11 +399,20 @@ class ExpansionHistory:
             base.append(when)
 
     def write_results(self, path: str) -> None:
-        """Writes the header, the dropped settlings, then the results (see results_text) to the text file `path`."""
+        """Writes the header, the dropped settlings, then the results (see results_text) to the text file `path`, unless
+        it holds them already: the header has the day, and the results of a day are the same until the run changes."""
+        header: str = (f"Expansion history of galaxy {self.galaxy_seed}: to {self.now:%Y-%m-%d}, run to "
+                       f"{self.horizon:%Y-%m-%d}.\n")
+        if not self.run_now:
+            try:
+                with open(path, encoding='utf-8') as file:
+                    if file.readline() == header:
+                        return
+            except OSError:
+                pass
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as file:
-            file.write(f"Expansion history of galaxy {self.galaxy_seed}: to {self.now:%Y-%m-%d}, run to "
-                       f"{self.horizon:%Y-%m-%d}.\n")
+            file.write(header)
             file.write(self.dropped_text() + "\n" + self.results_text() + "\n")
 
     def dropped_text(self) -> str:

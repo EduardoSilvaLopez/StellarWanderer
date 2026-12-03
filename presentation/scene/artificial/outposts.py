@@ -42,7 +42,7 @@ import logging
 import os
 
 import pygame
-from OpenGL import GL, GLU
+from OpenGL import GL
 from common.frame_watch import frame_watch
 from common.paths import resource_path
 from .annex_dish import dish_faces
@@ -401,8 +401,10 @@ class Outposts:
                 # Mirrored, so the photo joins with itself at every edge without being edited.
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_MIRRORED_REPEAT)
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_MIRRORED_REPEAT)
-                GLU.gluBuild2DMipmaps(GL.GL_TEXTURE_2D, GL.GL_RGBA, width, height, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE,
-                                      pixels)
+                # The mipmaps on the card: GLU makes them on the CPU, and slowly for a size that is no power of two.
+                GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA, width, height, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE,
+                                pixels)
+                GL.glGenerateMipmap(GL.GL_TEXTURE_2D)
                 Outposts._concrete_texture_id = texture
         return Outposts._concrete_texture_id
 
@@ -425,7 +427,10 @@ class Outposts:
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_LINEAR)
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE)
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE)
-                GLU.gluBuild2DMipmaps(GL.GL_TEXTURE_2D, GL.GL_RGBA, width, height, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, pixels)
+                # The mipmaps on the card: GLU makes them on the CPU, and slowly for a size that is no power of two.
+                GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA, width, height, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE,
+                                pixels)
+                GL.glGenerateMipmap(GL.GL_TEXTURE_2D)
                 Outposts._texture_id = texture
         return Outposts._texture_id
 
@@ -469,5 +474,8 @@ class Outposts:
         GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_LINEAR)
         GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE)
         GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE)
-        GLU.gluBuild2DMipmaps(GL.GL_TEXTURE_2D, GL.GL_RGBA, width, height, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, pixels)
+        # The mipmaps on the card: GLU makes them on the CPU, and slowly for a size that is no power of two.
+        GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA, width, height, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE,
+                        pixels)
+        GL.glGenerateMipmap(GL.GL_TEXTURE_2D)
         return texture

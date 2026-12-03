@@ -84,6 +84,15 @@ class PortalBase(Body, Settlement):
     }
     # The offices a size adds, as the outposts' (see Outpost.SIZE_OFFICES): the Captain's, from size 3.
     SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_CAPTAIN}
+    # The tiding of each growth (see Settlement.ENLARGED_TEXTS).
+    ENLARGED_TEXTS: Dict[int, str] = {
+        2: "we got a standard ring now, did you see it? We grow",
+        3: "the second standard ring has just opened, with it a captain and more",
+        4: "we got new hangars with the new big-ass ring",
+        5: "the second ring was opened recently. We are now officially *important*",
+        6: "we recently opened the expansions. We are now a fortress",
+        7: "the cylinder was completed recently. We lost the stars, but won a sky for our own",
+    }
     # The roles a size takes the place of: from size 4 the Commander is the base's chief, where the Ringmaster was.
     SIZE_REPLACES: Dict[int, Dict[Role, Role]] = {4: {RINGMASTER: CHIEF_COMMANDER}}
     # The offices that list the people working in them (see Settlement.people_in_office) instead of one holder: the

@@ -22,11 +22,8 @@ from universe.society.people.chat_log import NPC, PLAYER, ChatLog, parse_marks
 from universe.society.people.conversation import Conversation
 from universe.society.people.person import Ethnicity, Person
 from universe.structure import seeds
-from universe.society.people.role import (
-    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_COMMANDER, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER, FARMER,
-    GUNNER, JANITOR, CHIEF_KOMISAR, MAJOR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE,
-    CHILD, STUDENT, UNEMPLOYED, Role,
-)
+from universe.society.people import role as roles
+from universe.society.people.role import Role
 from universe.society.people.player import Player
 from universe.society.politics import political_entity
 from universe.society.people import promotion
@@ -34,9 +31,10 @@ from universe.artifacts.spaceships.configurations.tws_miner import TwsMiner
 from universe.artifacts.spaceships.configurations.tws_shabby_miner import ShabbyTwsMiner
 from universe.artifacts.spaceships.configurations.tws_versatile import TwsVersatile
 from universe.artifacts.spaceships.configurations.tws_hauler import TwsHauler
+from universe.artifacts.settlements.focus_weights import FocusReason
 from universe.artifacts.settlements.portal_base import PortalBase
 from universe.bodies.rocky_world import RockyWorld
-from universe.artifacts.settlements.settlement import Settlement
+from universe.artifacts.settlements.settlement import Settlement, SettlementFocus
 from universe.society.prices import at_date
 
 # A political text: its three tones, in the order -1, 0, 1.
@@ -59,7 +57,7 @@ GIVE_AWAY_REPUTATION_SHARE = 0.8  # of a mine's reputational cost, what the pilo
 OWNER_FLAG = "owner of the ship"  # a flag of the pilot (Player.flags) once the ship is bought from the Ringmaster
 NOOBIE_UNTIL = datetime(year=700, month=4, day=1)  # from then on the pilot is no longer new: nobody calls them noobie
 # The chiefs of a settlement: who hears the traitor's story, takes the mines and sells the ship (the traitor's path).
-SETTLEMENT_CHIEFS: Tuple[Role, ...] = (RINGMASTER, MAJOR, CHIEF_COMMANDER)
+SETTLEMENT_CHIEFS: Tuple[Role, ...] = (roles.RINGMASTER, roles.MAJOR, roles.CHIEF_COMMANDER)
 
 def pretty_date(dt: datetime) -> str:
     ordinal: str = ''
@@ -187,6 +185,7 @@ class SettlementChat(Conversation):
             'job': self.talk_job,
             'komisar': self.talk_komisar,
             'life': self.talk_life,
+            'lieutenant, lieutenants': self.talk_protection,
             'major': self.talk_major,
             'noobie': self.talk_noobie,
             'outpost': self.talk_outpost,
@@ -600,7 +599,7 @@ class SettlementChat(Conversation):
         )
         # The small outposts have no Komisar: somebody who likes the Community's advisers misses one.
         if (self.interlocutor.loyalty100 > 20 and self.interlocutor.sociability100 > 20
-                and CHIEF_KOMISAR not in self.interlocutor.residency.teams_now() and random.random() < 0.3):
+                and roles.CHIEF_KOMISAR not in self.interlocutor.residency.teams_now() and random.random() < 0.3):
             text += " I miss having a Komisar to talk with."
         return text
 
@@ -628,7 +627,7 @@ class SettlementChat(Conversation):
 
     def talk_credits(self) -> str:
         text: str = "The currency, the money of UniDiv. They use a symbol like a 'c' with a slash."
-        if self.interlocutor.role in (CHIEF_KOMISAR, COORDINATOR):
+        if self.interlocutor.role in (roles.CHIEF_KOMISAR, roles.COORDINATOR):
             text += f"\n\nIt is contraband. Report to the {self._chief_title()} if someone offers you any."
         elif self.interlocutor.role in SETTLEMENT_CHIEFS \
                 and self.traitor_sold_codes_here() and not self.traitor_ratted_here():
@@ -836,19 +835,19 @@ class SettlementChat(Conversation):
             if soc < 80:
                 return f"I retired. I was a {person.role.name} before."
             return f"I retired. I was a {person.role.name} for years, and I still miss the people."
-        if person.role is CHILD:
+        if person.role is roles.CHILD:
             if soc < 20:
                 return "Eh... school?"
             if soc < 80:
                 return "I don't know yet. Maybe a pilot like you?"
             return "I don't know yet, I must think about that. I have time. Yes?"
-        if person.role is STUDENT:
+        if person.role is roles.STUDENT:
             if soc < 20:
                 return "Student."
             if soc < 80:
                 return "I'm still studying, so I don't have a job."
             return "When I finish my studies... hopefully."
-        if person.role is UNEMPLOYED:
+        if person.role is roles.UNEMPLOYED:
             if soc < 20:
                 return "No job right now."
             if soc < 80:
@@ -894,7 +893,7 @@ class SettlementChat(Conversation):
             "Dared talk openly." in lines for lines in self.interlocutor.interactions.values()
             )
         # The contact of the traitor's path is never an authority: they are the ones the path goes to.
-        is_authority: bool = self.interlocutor.role in (COORDINATOR, CHIEF_KOMISAR) + SETTLEMENT_CHIEFS
+        is_authority: bool = self.interlocutor.role in (roles.COORDINATOR, roles.CHIEF_KOMISAR) + SETTLEMENT_CHIEFS
         if not already_sold and not already_talked_openly and not is_authority \
                 and self.interlocutor.loyalty100 < 20 and self.interlocutor.sympathy100 >= 80 \
                 and how_happy_with_role == 0:
@@ -1162,20 +1161,109 @@ class SettlementChat(Conversation):
                 text = f"This place was founded as of today, {when}. Happy founding!"
             elif (star.month, star.day) == (now.month, now.day):
                 text = "Happy star!"
-            elif founded.year + 5 < now.year:
+            elif founded.year + 5 >= now.year:
                 text = f"This place was founded at {pretty_date(founded)}, {when}. Don't expect too much, ok?"
             else:
-                text = f"This place was founded in {when}. Our happy founding is {pretty_date(founded)}."
+                text = f"This place was founded in {when}. We have our Happy Founding in {pretty_date(founded)}."
+            if self.place.known_focus is not None:
+                text += "\n\n" + self._focus_text(self.place.known_focus)
             return text
-        else:  # noqa: PLR5501
-            if self.interlocutor.sociability100 < 20:
-                return "Keeps you alive."
-            elif self.interlocutor.sociability100 < 80:
-                return "Better than nothing, yes? Well you are low of air, particularly."
-            elif self.interlocutor.empathy100 < 20:
-                return "A place where your next breath does not depend on your own skills. Be grateful <grim smile>."
-            else:
-                return "A place to provide you with supplies, to relax and take a rest."
+
+        you: str = self.interlocutor.address(self.player, True)
+        if self.interlocutor.sociability100 < 20:
+            return f"That's a place that keeps you alive, {you}."
+        elif self.interlocutor.sociability100 < 80:
+            return "Better than nothing, yes? When you are low of air, particularly."
+        elif self.interlocutor.empathy100 < 20:
+            return "A place where your next breath does not depend on your own skills. Be grateful <grim smile>."
+        else:
+            return "A place to provide you with supplies, to relax and take a rest. Try to have one always at least" \
+                " in your planetary system."
+
+    # What each focus is, in a person's words, and the work it names in the reasons (FOCUS_WORK).
+    _FOCUS_LINES: dict[SettlementFocus, tuple[str, str]] = {
+        SettlementFocus.RESOURCE_EXTRACTION: (
+            "We mine.", "This place lives off the rock: we dig, and what we dig goes out on the ships."),
+        SettlementFocus.INDUSTRY: (
+            "We make things.", "This place is a workshop: we refine, cast and build what the others only dig up."),
+        SettlementFocus.DEFENCE: (
+            "We guard.", "This place is here to defend: the watch never sleeps, and neither does the gun crew."),
+        SettlementFocus.RESEARCH: (
+            "We study.", "This place is for research. Rocks, light, dust... somebody always wants it measured."),
+        SettlementFocus.ADMINISTRATION: (
+            "We keep the books.", "This place administers: papers, permits, rosters. Boring, until one is missing."),
+        SettlementFocus.LIFE_SUPPORT: (
+            "We feed and breathe.",
+            "This place keeps people alive: air, water and food, for us and for those who pass."),
+    }
+    _FOCUS_WORK: dict[SettlementFocus, str] = {
+        SettlementFocus.RESOURCE_EXTRACTION: "mining",
+        SettlementFocus.INDUSTRY: "industry",
+        SettlementFocus.DEFENCE: "defence",
+        SettlementFocus.RESEARCH: "research",
+        SettlementFocus.ADMINISTRATION: "administration",
+        SettlementFocus.LIFE_SUPPORT: "life support",
+    }
+    # Why the outpost has its focus, see above for possible 'work'
+    _REASON_LINES: dict[FocusReason, list[str]] = {
+        FocusReason.ENTITY: [
+            "It was built to do that. The Community wanted {work} here, and that is that.",
+            "The Community chose it: it was built to serve {work}, like the others of our own.",
+        ],
+        FocusReason.SURFACE: [
+            "We profit from the ground itself. Look at it: it is just right for {work}.",
+            "The surface here suits {work}. We profit from it, and nobody had to argue.",
+        ],
+        FocusReason.TEMPERATURE: [
+            "We profit from the temperature here, which is good for {work}.",
+            "It is the climate, if you can call it that. We profit from it for {work}.",
+        ],
+        FocusReason.ODD_SURFACE: [
+            "We profit from how strange this surface is. It makes {work} worth the trip.",
+            "That surface is not what you would expect here, and that is why we do {work}.",
+        ],
+        FocusReason.MOON: [
+            "We profit from the low gravity: launching is cheap, and that helps {work}.",
+            "It is a moon. Little gravity to climb out of, and we profit from it for {work}.",
+        ],
+        FocusReason.ORE: [
+            "We profit from the ore here, and it shows in our {work}.",
+            "There is a lot of ore in this rock. That alone explains our {work}.",
+        ],
+        FocusReason.ORBIT: [
+            "We profit from our place in the system: this orbit is good for {work}.",
+            "It was built to use the orbit. Where we are is why we do {work}.",
+        ],
+        FocusReason.GIANT: [
+            "We profit from the giant over our heads. It is why we do {work}.",
+            "The giant is close, and that is good for {work}. We profit from it.",
+        ],
+    }
+    _NO_REASON_LINES: list[str] = [
+        "It emerged as a crossroad for development.",
+        "We just needed a safe place for pilots like you.",
+        "There were strange materials here, but now they are gone.",
+        "I really don't know why.",
+    ]
+
+    def _focus_text(self, focus: SettlementFocus) -> str:
+        """What a person of the outpost says of its focus, and from some sociability on why. Each person says the same
+        every time: their own seed decides which of the lines they know."""
+        from universe.artifacts.settlements.outpost import Outpost
+        assert isinstance(self.place, Outpost)
+        said_by_person = random.Random(seeds.derive(self.interlocutor.seed, 'focus_talk'))
+        short, long = self._FOCUS_LINES[focus]
+        if self.interlocutor.sociability100 < 20:
+            return short
+        text = long
+        if self.interlocutor.sociability100 < 50:
+            return text
+        reasons: list[FocusReason] = self.place.reasons_for_focus()
+        if not reasons:
+            return f"{text}\n\n{said_by_person.choice(self._NO_REASON_LINES)}"
+        reason: FocusReason = reasons[0] if said_by_person.random() < 0.6 else said_by_person.choice(reasons)
+        reason_text: str = said_by_person.choice(self._REASON_LINES[reason]).format(work=self._FOCUS_WORK[focus])
+        return f"{text}\n\n{reason_text}"
 
     def talk_portal(self) -> str:
         # Empathy below 20: no talk with the pilot at all. Sympathy below 20: a brush-off. Otherwise sociability sets
@@ -1919,7 +2007,7 @@ class SettlementChat(Conversation):
         return my_random.choice(short)
 
     def talk_builder(self) -> str:
-        if self.interlocutor.role is BUILDER:
+        if self.interlocutor.role is roles.BUILDER:
             return self.talk_of_own_role(
                 (
                     "Dig. Drill. Seal.",
@@ -1970,7 +2058,7 @@ class SettlementChat(Conversation):
         )
 
     def talk_bureaucrat(self) -> str:
-        if self.interlocutor.role is BUREAUCRAT:
+        if self.interlocutor.role is roles.BUREAUCRAT:
             return self.talk_of_own_role(
                 (
                     "Forms. Always forms.",
@@ -2006,7 +2094,7 @@ class SettlementChat(Conversation):
         )
 
     def talk_communication_officer(self) -> str:
-        if self.interlocutor.role is COM_OFFICER:
+        if self.interlocutor.role is roles.COM_OFFICER:
             return self.talk_of_own_role(
                 (
                     "Sit and listen. Radio.",
@@ -2058,7 +2146,7 @@ class SettlementChat(Conversation):
         # Sociability sets the verbosity; loyalty, the tone towards the entity.
         soc: float = self.interlocutor.sociability100
         loy: float = self.interlocutor.loyalty100
-        if self.interlocutor.role is COORDINATOR:
+        if self.interlocutor.role is roles.COORDINATOR:
             very_short, short, long = (
                 (  # Low loy
                     ("Little boss. Deal with it.", "Bossing people around. Somebody has to."),
@@ -2125,7 +2213,7 @@ class SettlementChat(Conversation):
                 )
 
     def talk_dockmaster(self) -> str:
-        if self.interlocutor.role is DOCKMASTER:
+        if self.interlocutor.role is roles.DOCKMASTER:
             return self.talk_of_own_role(
                 (
                     "Load. Unload. Repair.",
@@ -2161,7 +2249,7 @@ class SettlementChat(Conversation):
             return "Responsible for ship maintanance and the cargo."
 
     def talk_engineer(self) -> str:
-        if self.interlocutor.role is ENGINEER:
+        if self.interlocutor.role is roles.ENGINEER:
             return self.talk_of_own_role(
                 (
                     "Machines. Heavy stuff.",
@@ -2277,7 +2365,7 @@ class SettlementChat(Conversation):
         return f"{head} {children_line} I love them, and I care about them every day."
 
     def talk_farmer(self) -> str:
-        if self.interlocutor.role is FARMER:
+        if self.interlocutor.role is roles.FARMER:
             return self.talk_of_own_role(
                 (
                     "Food. Luminaria. Domouses.",
@@ -2330,7 +2418,7 @@ class SettlementChat(Conversation):
         )
 
     def talk_gunner(self) -> str:
-        if self.interlocutor.role is GUNNER:
+        if self.interlocutor.role is roles.GUNNER:
             return self.talk_of_own_role(
                 (
                     "Do nothing. Good.",
@@ -2372,7 +2460,7 @@ class SettlementChat(Conversation):
             )
 
     def talk_janitor(self) -> str:
-        if self.interlocutor.role is JANITOR:
+        if self.interlocutor.role is roles.JANITOR:
             return self.talk_of_own_role(
                 (
                     "<Points around> Keeping this alive."
@@ -2418,7 +2506,7 @@ class SettlementChat(Conversation):
         # Sociability sets the verbosity; loyalty, the tone towards the entity.
         soc: float = self.interlocutor.sociability100
         loy: float = self.interlocutor.loyalty100
-        if self.interlocutor.role is CHIEF_KOMISAR:
+        if self.interlocutor.role is roles.CHIEF_KOMISAR:
             very_short, short, long = (
                 (
                     ("<Looks away>", "<Shrugs>. Talk, talk."),
@@ -2503,7 +2591,7 @@ class SettlementChat(Conversation):
 
         from universe.society.politics.expansion_history import SystemHistory
         haven_or_city: str = "city" if self.interlocutor.residency.size >= SystemHistory.SIZE_OF_CITY else "haven"
-        if self.interlocutor.role is MAJOR:
+        if self.interlocutor.role is roles.MAJOR:
             return self.talk_of_own_role(
                 (
                     "Ask if you need something.",
@@ -2556,7 +2644,13 @@ class SettlementChat(Conversation):
     def talk_protection(self) -> str:
         # Only sociability matters here: it sets the verbosity.
         soc: float = self.interlocutor.sociability100
-        if random.random() < 0.5 or self.interlocutor.role is SECURITY:
+        is_sec = self.interlocutor.role in (
+            roles.SECURITY,
+            roles.LIEUTENANT,
+            roles.CHIEF_CAPTAIN,
+            roles.CHIEF_COMMANDER
+            )
+        if is_sec and (random.random() < 0.5 or self.interlocutor.role is roles.SECURITY):
             return self.talk_of_own_role(
                 (
                     "Keep the peace.",
@@ -2595,7 +2689,33 @@ class SettlementChat(Conversation):
                     " 'pretension'! 'misleading advertising'! And what the hell is a 'cartel'!?",
                 ),
             )
-        if self.interlocutor.role is CHIEF_CAPTAIN:
+        if self.interlocutor.role is roles.LIEUTENANT:
+            return self.talk_of_own_role(
+                (
+                    "We have our people.",
+                    "Protect. Obey. Lead.",
+                    "Lead them. Keep them safe.",
+                ),
+                (
+                    "Officers: lieutenants, captains and more, all under the Ministry of Protection. Uniform, always.",
+                    "We command armed posts and defence platforms. Orders come down, and we carry them out. As long"
+                    " as they are legal, of course. If not, a Komisar is always on reach.",
+                    "The armed posts and the Mobile Defence Platforms need officers. That's us.",
+                    "I served in a Mobile Defence Platform. Our job there is to imagine the horrible.",
+                ),
+                (
+                    "The officers, lieutenants, captains and so on, all depend on the Ministry of Protection. We"
+                    " command security, but also armed posts and Platforms. Some people"
+                    " concentrate on the muscle. But the use of force is always controlled. And we answer for it"
+                    " afterwards.",
+                    "Protecting the Community is a hard duty, and the officers carry its weight. We wear the uniform so"
+                    " people know who we are. A decision can save a life, or cost one. I try to make sure it's"
+                    " the first.",
+                    "Command is not a matter of shouting. We listen, decide, and then the whole post moves. I take"
+                    " that weight every shift, and I don't put it down at night.",
+                ),
+            )
+        if self.interlocutor.role is roles.CHIEF_CAPTAIN:
             return self.talk_of_own_role(
                 (
                     "Command. Orders. Uniform.",
@@ -2635,7 +2755,7 @@ class SettlementChat(Conversation):
         )
 
     def talk_researcher(self) -> str:
-        if self.interlocutor.role is RESEARCHER:
+        if self.interlocutor.role is roles.RESEARCHER:
             return self.talk_of_own_role(
                 (
                     "Trying to be practical.",
@@ -2729,7 +2849,7 @@ class SettlementChat(Conversation):
         # Sociability sets the verbosity; loyalty, the tone towards the entity.
         soc: float = self.interlocutor.sociability100
         loy: float = self.interlocutor.loyalty100
-        if self.interlocutor.role is RINGMASTER:
+        if self.interlocutor.role is roles.RINGMASTER:
             very_short, short, long = (
                 (
                     (
@@ -2851,7 +2971,7 @@ class SettlementChat(Conversation):
                 )
 
     def talk_smith(self) -> str:
-        if self.interlocutor.role is SMITH:
+        if self.interlocutor.role is roles.SMITH:
             return self.talk_of_own_role(
                 (
                     "Ore in. Metal out.",
@@ -2893,12 +3013,19 @@ class SettlementChat(Conversation):
         )
 
     def talk_stevedore(self) -> str:
-        if self.interlocutor.role is STEVEDORE:
+        if self.interlocutor.role is roles.STEVEDORE:
             return self.talk_of_own_role(
-                ("Haul stuff. Simple.", "Carry it. Load it. Next.", "Heavy things. Go."),
                 (
-                    "Move cargo from and to the ships. Mostly alone, except for my colleague.",
-                    "Cargo in, cargo out. We take it off the ships and move the mines. Hard work with a partner.",
+                    "Get used to gravity. Fast.",
+                    "Haul stuff. Simple.",
+                    "Carry it. Load it. Next.",
+                    "Heavy things. Go."
+                ),
+                (
+                    "Move cargo from and to the ships. Never alone. You learn to coordinate.",
+                    "Your pal is the most important thing in the whole job. If you can trust them, everything's ok.",
+                    "Cargo in, cargo out, some pieces of equipment too. Different things require different handling."
+                    " You learn from your senior, then you are the senior.",
                     "I move the mines and the cargo off the ships. A two-person task, and the other one keeps me"
                     " safe.",
                 ),
@@ -2908,8 +3035,11 @@ class SettlementChat(Conversation):
                     " so we check each other.",
                     "Two of us, always. The inertia is brutal when a load shifts, and nobody wants to be the one who"
                     " lets go. My colleague and I know each other's moves better than our own.",
-                    "The mines are heavy and the pads are slippery. We learn to read a load before it moves. My"
+                    "The mines are heavy and metal is slippery. We learn to read a load before it moves. My"
                     " colleague taught me that, and I'll teach the next one.",
+                    "They call us the sith, I have no idea why. I consulted my senior, she also does not know.",
+                    "It's a simple job, I can believe that. But you have to pay attention, be careful and know your"
+                    " docks, ships and warehouses. Normally for silent people... I am the exception <laugh>."
                 ),
             )
         # Only sociability matters here: it sets the verbosity.
@@ -2918,11 +3048,11 @@ class SettlementChat(Conversation):
         if soc < 20:
             return "Haul stuff. Simple job."
         elif soc < 80:
-            return "Move cargo from and to ships. A solitary job if not for your colleague."
+            return "Move cargo from and to ships. A solitary job, they say. Not for social people."
         else:
             return (
-                "Take cargo from the ship, move mines. A solitary job if it was not for your colleague. They never"
-                " work alone. Too dangerous, with the inertia."
+                "Take cargo from the ship, some equipment too. A solitary job if it was not for your colleague."
+                " They never work alone. Too dangerous, with the inertia."
             )
 
 # endregion
@@ -3025,7 +3155,7 @@ class SettlementChat(Conversation):
     def talk_give_away_the_mine_codes(self) -> str:
         """The pilot gives the control of all their mines in this system to the Community. Only the Coordinator and the
         chief are responsible for that; anybody else, the Komisar included, sends the pilot to them."""
-        if self.interlocutor.role not in (COORDINATOR,) + SETTLEMENT_CHIEFS:
+        if self.interlocutor.role not in (roles.COORDINATOR,) + SETTLEMENT_CHIEFS:
             return "Talk to the authorities for that."
         count: int = sum(world.count_own_mines() for world in self.place.stellar_system.get_all_worlds()
                          if isinstance(world, RockyWorld))

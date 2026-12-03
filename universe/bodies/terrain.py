@@ -14,12 +14,18 @@ centimetres.
 Where people build, the ground is graded: a platform (`add_platform`) levels a disc to the natural height at its centre,
 and a smooth apron leads from the disc to the natural ground. The platforms are part of the terrain's identity (the
 helpers that build the meshes are told them), and a mesh too coarse to show one is left as it was.
+
+A pit (`Pit`, `add_pit`) is a rectangle dug to a flat floor: `height` and `heights` give its floor inside it, so what
+stands in it and the ship's ground follow, but the meshes do not carve it (`discs` are the sites they are built from):
+a height field cannot hold a vertical wall, so the pit is cut out of the drawn ground and drawn on its own (see
+presentation/scene/artificial/quarry_gl.py). A ship cannot pass below the ground as it was over a pit: `covering`
+gives that lid.
 """
 
 from __future__ import annotations
 import functools
 import math
-from typing import Tuple
+from typing import NamedTuple, Tuple
 
 import numpy as np
 
@@ -270,11 +276,32 @@ def _natural_grid(seed: int, radius: float, xs: np.ndarray, zs: np.ndarray, deta
 # endregion
 
 
-def _graded(heights: np.ndarray, xs: np.ndarray, zs: np.ndarray, platforms: Tuple[Tuple[float, float, float], ...]
-            ) -> np.ndarray:
-    """`heights` at the points (xs, zs) with each platform's grading: the level inside the disc, the natural ground
-    beyond the apron, a smooth blend between."""
-    for x, z, level in platforms:
+class Pit(NamedTuple):
+    """A rectangle of the ground dug to a flat floor (metres). Its axis (cos, sin) is along x and z of the surface frame,
+    and its centre is (x, z)."""
+    x: float
+    z: float
+    cos: float
+    sin: float
+    half_length: float
+    half_width: float
+    floor: float
+
+    def contains(self, xs: np.ndarray, zs: np.ndarray) -> np.ndarray:
+        dx, dz = xs - self.x, zs - self.z
+        along = dx * self.cos + dz * self.sin
+        across = dz * self.cos - dx * self.sin
+        return (np.abs(along) <= self.half_length) & (np.abs(across) <= self.half_width)
+
+
+def _graded(heights: np.ndarray, xs: np.ndarray, zs: np.ndarray, platforms: tuple) -> np.ndarray:
+    """`heights` at the points (xs, zs) with each site's grading: a platform's level inside its disc, the natural ground
+    beyond the apron, a smooth blend between; a pit's floor inside it, the ground outside."""
+    for site in platforms:
+        if isinstance(site, Pit):
+            heights = np.where(site.contains(xs, zs), site.floor, heights)
+            continue
+        x, z, level = site
         distance = np.hypot(xs - x, zs - z)
         if distance.min() >= PLATFORM_FLAT + PLATFORM_APRON:
             continue
@@ -287,12 +314,11 @@ class Terrain:
     """The ground of one world. `height` is metres above the datum; `relief` scales the natural relief (NATURAL_CEILING
     at most for 1), and is 0 for a flat world."""
 
-    def __init__(self, seed: int, radius: float, relief: float = 0.0,
-                 platforms: Tuple[Tuple[float, float, float], ...] = ()) -> None:
+    def __init__(self, seed: int, radius: float, relief: float = 0.0, platforms: tuple = ()) -> None:
         self.seed = seed
         self.radius = radius
         self.relief = relief
-        self.platforms = platforms   # (longitude, latitude, level) of each graded site
+        self.platforms = platforms   # each graded site: (longitude, latitude, level) of a platform, or a Pit
         self._last: Tuple[float, float, float] = (math.nan, math.nan, 0.0)   # a frame asks the same point several times
 
     def natural(self, longitude: float, latitude: float) -> float:
@@ -307,6 +333,28 @@ class Terrain:
             return
         self.platforms += ((float(longitude), float(latitude), self.natural(longitude, latitude)),)
         self._last = (math.nan, math.nan, 0.0)
+
+    @property
+    def discs(self) -> tuple:
+        """The graded sites without the pits: what the meshes of the ground are made from."""
+        return tuple(site for site in self.platforms if not isinstance(site, Pit))
+
+    def add_pit(self, pit: Pit) -> None:
+        """Digs a pit. Before anything is drawn from this terrain, as for a platform."""
+        if self.relief == 0.0 or pit in self.platforms:
+            return
+        self.platforms += (pit,)
+        self._last = (math.nan, math.nan, 0.0)
+
+    def covering(self, longitude: float, latitude: float) -> float:
+        """The height a ship cannot pass below at a point: the ground with the pits not dug, so that a pit is roofed at
+        the ground's level. Outside the pits it is `height`."""
+        if self.relief == 0.0:
+            return 0.0
+        height = self.natural(longitude, latitude)
+        if self.discs:
+            height = float(_graded(np.float64(height), np.float64(longitude), np.float64(latitude), self.discs))
+        return height
 
     def height(self, longitude: float, latitude: float) -> float:
         """The ground's height in metres above the datum at a point of the surface frame (longitude: x east, latitude:
@@ -329,12 +377,19 @@ class Terrain:
         lon, lat = longitude / self.radius, latitude / self.radius
         direction = (math.cos(lat) * math.cos(lon), math.sin(lat), math.cos(lat) * math.sin(lon))
         height = self.relief * natural_height(direction, self.seed, self.radius, detail)
-        if self.platforms and detail <= PLATFORM_MAX_STEP:
-            height = float(_graded(np.float64(height), np.float64(longitude), np.float64(latitude), self.platforms))
+        if self.discs and detail <= PLATFORM_MAX_STEP:
+            height = float(_graded(np.float64(height), np.float64(longitude), np.float64(latitude), self.discs))
         return height
 
     def heights(self, longitudes: np.ndarray, latitudes: np.ndarray) -> np.ndarray:
         """`height` at many points at once (arrays of one shape): what the rocks on the ground are placed by."""
+        return self._heights(longitudes, latitudes, self.platforms)
+
+    def coverings(self, longitudes: np.ndarray, latitudes: np.ndarray) -> np.ndarray:
+        """`covering` at many points at once (arrays of one shape)."""
+        return self._heights(longitudes, latitudes, self.discs)
+
+    def _heights(self, longitudes: np.ndarray, latitudes: np.ndarray, platforms: tuple) -> np.ndarray:
         if self.relief == 0.0:
             return np.zeros(np.shape(longitudes))
         directions = _directions(np.asarray(longitudes, dtype=np.float64), np.asarray(latitudes, dtype=np.float64),
@@ -342,9 +397,9 @@ class Terrain:
         fractal = _Fractal(directions.shape[:-1])
         fractal.add_octaves(directions, self.seed, self.radius, 0, octave_count(GROUND_DETAIL))
         heights = self.relief * fractal.height(*_classes(_regional(directions, self.seed), self.seed))
-        if self.platforms:
+        if platforms:
             heights = _graded(heights, np.asarray(longitudes, dtype=np.float64),
-                              np.asarray(latitudes, dtype=np.float64), self.platforms)
+                              np.asarray(latitudes, dtype=np.float64), platforms)
         return heights
 
     def grid_heights(self, x0: float, z0: float, step: float, count_x: int, count_z: int) -> np.ndarray:

@@ -354,8 +354,27 @@ ROLES_BY_NAME: dict[str, Role] = {role.name: role for role in list(globals().val
 
 # The roles an adult may have, drawn by their frequencies.
 WORKING_ROLES: tuple[Role, ...] = (
-    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, CHIEF_COMMANDER, CHIEF_KOMISAR, COM_OFFICER, COORDINATOR, DOCKMASTER, ENGINEER,
-    FARMER, GUNNER, JANITOR, KOMISAR, LIEUTENANT, MAJOR, RESEARCHER, RINGMASTER, SECURITY, SMITH, STEVEDORE, TEACHER,
+    BUILDER,
+    BUREAUCRAT,
+    CHIEF_CAPTAIN,
+    CHIEF_COMMANDER,
+    CHIEF_KOMISAR,
+    COM_OFFICER,
+    COORDINATOR,
+    DOCKMASTER,
+    ENGINEER,
+    FARMER,
+    GUNNER,
+    JANITOR,
+    KOMISAR,
+    LIEUTENANT,
+    MAJOR,
+    RESEARCHER,
+    RINGMASTER,
+    SECURITY,
+    SMITH,
+    STEVEDORE,
+    TEACHER,
 )
 # The roles a settlement may open a new team of when its people lack jobs (see staffing.py): never its chiefs.
 TEAM_ROLES: tuple[Role, ...] = tuple(

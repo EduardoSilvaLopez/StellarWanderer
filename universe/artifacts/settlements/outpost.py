@@ -8,12 +8,13 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 from common.vector3 import Vector3
 
 from universe.structure import seeds
-from universe.artifacts.settlements.focus_weights import focus_weights
+from universe.artifacts.settlements.focus_weights import FocusReason, focus_reasons, focus_weights
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, ENGINEER, FARMER, CHIEF_KOMISAR, \
     RESEARCHER, SECURITY, SMITH, STEVEDORE, Role
 from universe.bodies.rocky_world import RockyWorld
+from universe.artifacts.settlements import quarry
 from universe.artifacts.settlements.settlement_kind import SettlementKind
 from universe.bodies.world_surface import SurfaceType
 # re-exported: the outposts' staff rota (SHIFT_HOURS) is read from here too
@@ -85,24 +86,37 @@ class Outpost(Settlement):
     # The teams each size adds to the staff, from that size on: a size 2 outpost has one team of stevedores, a size 3
     # one more, a Komisar (a leader on duty all the time, as at the portal base; the coordinator still decides when
     # a pilot may leave, and has an office, see SIZE_OFFICES) and a team of security; from size 4, builders in two
-    # teams.
+    # teams; from size 5, four more builder teams and one of administrators.
     SIZE_GENERIC_TEAMS: Dict[int, Dict[Role, int]] = {
         2: {STEVEDORE: 1},
         3: {STEVEDORE: 1, CHIEF_KOMISAR: 1, SECURITY: 1},
         4: {BUILDER: 2},
+        5: {BUILDER: 4, BUREAUCRAT: 1},
     }
     # The offices a size adds: the Komisar has one, in the Offices of the settlement screen, not a place in the chat.
     SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_KOMISAR}
-    # The teams a size adds from that size on, by the outpost's focus: from size 4, one full team of a role of its own.
+    # The tiding of each growth (see Settlement.ENLARGED_TEXTS).
+    ENLARGED_TEXTS: Dict[int, str] = {
+        2: "we opened the launching pad and got stevedores. This starts to look like something",
+        3: "we opened the subterranean hangars and got our komisar",
+        4: "we have now permanent builders, we are growing rapidly, we are specialising",
+        5: "we are building massively, have you seen the quarry? That will be the haven",
+        6: "the first buildings of the haven are completed. It's about time, our underground is crowded",
+    }
+    # The focus's team of specialists: one full team of a role of its own, from size 4, and one more from size 5. The
+    # Captain is one for the whole outpost, so from size 5 the Defence team is only security.
+    _FOCUS_SPECIALISTS: Dict[SettlementFocus, Dict[Role, int]] = {
+        SettlementFocus.ADMINISTRATION: {BUREAUCRAT: 1},
+        SettlementFocus.DEFENCE: {SECURITY: 1, CHIEF_CAPTAIN: 1},
+        SettlementFocus.LIFE_SUPPORT: {FARMER: 2},
+        SettlementFocus.INDUSTRY: {ENGINEER: 1},
+        SettlementFocus.RESEARCH: {RESEARCHER: 1},
+        SettlementFocus.RESOURCE_EXTRACTION: {SMITH: 1},
+    }
+    # The teams a size adds from that size on, by the outpost's focus.
     SIZE_FOCUS_TEAMS: Dict[int, Dict[SettlementFocus, Dict[Role, int]]] = {
-        4: {
-            SettlementFocus.ADMINISTRATION: {BUREAUCRAT: 1},
-            SettlementFocus.DEFENCE: {SECURITY: 1, CHIEF_CAPTAIN: 1},
-            SettlementFocus.LIFE_SUPPORT: {FARMER: 2},
-            SettlementFocus.INDUSTRY: {ENGINEER: 1},
-            SettlementFocus.RESEARCH: {RESEARCHER: 1},
-            SettlementFocus.RESOURCE_EXTRACTION: {SMITH: 1},
-        },
+        4: _FOCUS_SPECIALISTS,
+        5: {**_FOCUS_SPECIALISTS, SettlementFocus.DEFENCE: {SECURITY: 1}},
     }
 
     def __init__(self, planet: RockyWorld, number: int, saved_alterations: Optional[dict],
@@ -143,6 +157,10 @@ class Outpost(Settlement):
                 self._read_alterations(my_alterations)
                 self.set_altered()
         planet.terrain.add_platform(self.longitude, self.latitude)   # the ground is graded under the site
+        self.quarry: Optional[quarry.Quarry] = None
+        if self.size >= quarry.FROM_SIZE:
+            self.quarry = quarry.Quarry.place(planet.terrain, self.longitude, self.latitude, self.seed)
+            planet.terrain.add_pit(self.quarry.pit)
 
     def get_max_maintenance(self) -> float:
         return 0.8
@@ -250,6 +268,12 @@ class Outpost(Settlement):
     def known_focus(self) -> Optional[SettlementFocus]:
         """The focus, once the outpost is big enough for it to count."""
         return self.focus if self.size >= self.FOCUS_FROM_SIZE else None
+
+    def reasons_for_focus(self) -> list[FocusReason]:
+        """What leaned the world and its founders toward this outpost's focus, the strongest first."""
+        entity = self.planet.parent_orbit.parent_stellar_system.political_entity
+        assert entity is not None
+        return focus_reasons(self.planet, entity, self.focus)
 
     @property
     def solid(self) -> OutpostSolid:

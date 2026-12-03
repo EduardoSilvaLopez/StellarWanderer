@@ -383,7 +383,7 @@ class Navigation:
         elif ship.position.x > half_turn:
             ship.position.x -= half_turn * 2
         ship.position.z = max(-half_turn / 2, min(half_turn / 2, ship.position.z))  # between the poles
-        lowest = self.ground_height_at(ship.position.x, ship.position.z) + ship.HEIGHT  # the ground holds the ship up
+        lowest = self.ground_lid_at(ship.position.x, ship.position.z) + ship.HEIGHT  # the ground holds the ship up
         ship.position.y = max(lowest, ship.position.y)
         # no descent faster than the altitude left
         ship.velocity.y = max(-(ship.position.y - lowest), ship.velocity.y)
@@ -763,6 +763,14 @@ class Navigation:
         if not self.ship.is_bound or world is None:
             return 0.0
         return world.ground_height(longitude, latitude)
+
+    def ground_lid_at(self, longitude: float, latitude: float) -> float:
+        """The height a bound ship cannot pass below at a point, in metres above the datum: the ground, roofed over a
+        quarry's pit at its rim. 0 unbound."""
+        world = gem.current_environment.fixed_world
+        if not self.ship.is_bound or world is None:
+            return 0.0
+        return world.ground_lid(longitude, latitude)
 
     def altitude(self) -> float:
         """A bound ship's height over the ground under it, in metres: what the altimeter shows and what the ship lands,

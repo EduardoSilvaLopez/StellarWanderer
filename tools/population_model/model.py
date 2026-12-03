@@ -1,5 +1,5 @@
 """The household rules (household.py) run on synthetic populations, without the game's settlements: first to calibrate
-their numbers (temp/ideas/families_plan.md), then to see what they make of a people.
+their numbers (common/design/population.md), then to see what they make of a people.
 
     world, calibrate, base: every person a year at a time, the yearly chances standing for the dates the game draws once
     per event. Jobs are not modelled: the base's departures for want of a job are left out (an upper bound).

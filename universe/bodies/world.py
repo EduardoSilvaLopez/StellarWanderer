@@ -167,6 +167,15 @@ class World(Body):
         without ground has none, which is the datum."""
         return 0.0
 
+    def ground_lid(self, longitude: float, latitude: float) -> float:
+        """The height a bound ship cannot pass below at a point: the ground, with the pits of the quarries roofed at
+        their rim (see Terrain.covering). Without ground, the datum."""
+        return 0.0
+
+    def ground_lids(self, longitudes: np.ndarray, latitudes: np.ndarray) -> np.ndarray:
+        """`ground_lid` at many points at once (arrays of one shape)."""
+        return np.zeros(np.shape(longitudes))
+
     def update_surroundings(self, center_alt: float, center_lon: float, center_lat: float,
                             game_date_time: datetime) -> None:
         """Loads the Km2s around a point of the ground and stops those left behind: nothing to do without ground."""

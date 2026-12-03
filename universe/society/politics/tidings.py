@@ -113,8 +113,8 @@ def _is_current(tiding: Tiding, today: date) -> bool:
     return today - MAX_AGE[tiding.scope] <= tiding.day <= today - MIN_AGE[tiding.scope]
 
 
-def _tiding_of(event: Event, system: StellarSystem) -> Optional[Tiding]:
-    """What an event is to a pilot in `system`, or None when it is not told there."""
+def _tiding_of(event: Event, system: StellarSystem, settlement: Optional[Settlement]) -> Optional[Tiding]:
+    """What an event is to a pilot in `system` at `settlement`, or None when it is not told there."""
     if event.happening is Happening.SYSTEM_SETTLED and event.entity is not None:
         scope = Scope.ENTITY if event.entity is system.political_entity else Scope.MANKIND
         return Tiding(event.happening, event.day, scope, f"{event.entity.name} settled a new system")
@@ -124,7 +124,12 @@ def _tiding_of(event: Event, system: StellarSystem) -> Optional[Tiding]:
         case Happening.SETTLEMENT_FOUNDED:
             text = f"{event.subject} was founded."
         case Happening.SETTLEMENT_ENLARGED:
-            text = f"{event.subject} was enlarged."
+            if event.settlement is None or event.settlement is not settlement:
+                text = f"{event.subject} was enlarged."
+            else:  # the pilot's own settlement tells its growth itself
+                size: int = event.facts['size']
+                return Tiding(event.happening, event.day, Scope.SETTLEMENT,
+                              event.settlement.ENLARGED_TEXTS.get(size, f"TODO size {size}"), event.settlement)
         case Happening.WATER_EMERGENCY:
             text = f"{event.subject} had a water emergency."
         case Happening.STORM_BORN:
@@ -204,7 +209,7 @@ class Tidings:
         for events in [self._history_events(system, first, last), _incidents(system, first, last)] + [
                 each(system, first, last) for each in _SOURCES]:
             for event in events:
-                tiding = _tiding_of(event, system)
+                tiding = _tiding_of(event, system, settlement)
                 if tiding is None or not _is_current(tiding, today):
                     continue
                 if tiding.scope is Scope.SETTLEMENT and tiding.settlement is not settlement:
@@ -224,4 +229,5 @@ class Tidings:
             for index, enlarged in enumerate(settlement.enlargement_dates):
                 if first <= enlarged.date() <= last:
                     happening = Happening.SETTLEMENT_FOUNDED if index == 0 else Happening.SETTLEMENT_ENLARGED
-                    yield Event(enlarged.date(), happening, system, subject=settlement.name)
+                    yield Event(enlarged.date(), happening, system, subject=settlement.name, settlement=settlement,
+                                facts={'size': index + 1})

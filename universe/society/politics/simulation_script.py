@@ -1,5 +1,5 @@
 """Runs ExpansionHistory on its own, without the game, as of a year: the run is cached as the game caches it
-(data/Cache/<seed>/history.json), and its results are written as text to data/Logs/<seed>/history_results_<year>.txt.
+(data/Cache/<seed>/history.bin), and its results are written as text to data/Logs/<seed>/history_results_<year>.txt.
 
 Usage: python -m universe.society.politics.simulation_script [seed, default 4] [year, default 750]"""
 

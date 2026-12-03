@@ -93,13 +93,22 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-01 (8/13)
 
-### 2026-12-01 (9/13)
-
-> STARTED: Extra time: 209h15' + 17:00-
+### 2026-12-02 (9/13)
   * talk_: SMITH
-  * Testing portal base 5.
+  * Portal base 5 roughly tested.
+
+### 2026-12-03 (9/13)
+
+> STARTED: Extra time: 213h00' + 17:15-
 
   * talk_: STEVEDORE
+
+
+
+
+  * Dialog on outpost gives the reasons of the focus, extracted from the code.
+  * Outposts Size 5 - present.
+  * Outposts size 5 - structure.
   * talk_: LIEUTENANT
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
 
@@ -109,9 +118,6 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 > BACKLOG
 
 * TRIP TO KAISELIN
-  * Dialog on outpost gives the reasons of the focus, extracted from the code.
-  * Outposts Size 5 - present.
-  * Outposts size 5 - structure.
   * NPCs generation for outposts: Complete, which means family and friends. Tidings associated.
   * Outposts Size 6 - present.
   * Outposts size 6 - structure.

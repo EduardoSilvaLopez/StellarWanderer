@@ -3,10 +3,11 @@
 A world leans its outposts toward some focuses (its surface, its ore, its temperature, how ordinary its surface is for
 its place, where it is in its system), and so does the entity that founded it. The factors multiply and only lean: no
 focus is ever impossible, so the pilot cannot read the focus off the world. The draw itself is the outpost's own
-(Outpost.__init__)."""
+(Outpost.__init__); `focus_reasons` gives what leaned toward the one drawn."""
 
 from __future__ import annotations
 
+from enum import Enum, auto
 from typing import TYPE_CHECKING, Dict
 
 from universe.artifacts.settlements.settlement import SettlementFocus
@@ -18,6 +19,18 @@ if TYPE_CHECKING:
     from universe.society.politics.political_entity import PoliticalEntity
 
 Weights = Dict[SettlementFocus, float]
+
+
+class FocusReason(Enum):
+    """What leans an outpost toward a focus; the people of the outpost can tell it (see `focus_reasons`)."""
+    ENTITY = auto()  # the entity that founded it
+    SURFACE = auto()
+    TEMPERATURE = auto()
+    ODD_SURFACE = auto()  # a surface unusual for its temperature
+    MOON = auto()  # weak gravity
+    ORE = auto()
+    ORBIT = auto()  # the place in the system
+    GIANT = auto()  # a moon of a jovian planet
 
 STRONG = 2.0
 MILD = 1.4
@@ -69,11 +82,6 @@ OUTER_RESEARCH_BONUS = 0.5  # the outermost, the same of research
 GIANT_MOON_BONUS = {INDUSTRY: 0.6, EXTRACTION: 0.3, RESEARCH: 0.6}
 
 
-def _lean(weights: Weights, factors: Weights) -> None:
-    for focus, factor in factors.items():
-        weights[focus] *= factor
-
-
 def _entity_favourites(entity: PoliticalEntity) -> tuple[SettlementFocus, ...]:
     # local: the entities import the people, who import the settlements
     from universe.society.politics import political_entity
@@ -101,41 +109,58 @@ def _giant_moon_position(world: RockyWorld) -> float | None:
     return distances.index(world.distance_to_parent) / (len(distances) - 1) if len(distances) > 1 else 0.5
 
 
-def focus_weights(world: RockyWorld, entity: PoliticalEntity) -> Weights:
-    """The odds of each focus (relative) for an outpost of `entity` on `world`."""
-    weights: Weights = {focus: BASE_WEIGHT.get(focus, 1.0) for focus in SettlementFocus}
-    for focus in _entity_favourites(entity):
-        weights[focus] *= ENTITY_LEAN
-    _lean(weights, SURFACE_LEAN[world.surface_type])
+def _factors(world: RockyWorld, entity: PoliticalEntity) -> list[tuple[FocusReason, Weights]]:
+    """Every lean that applies to an outpost of `entity` on `world`, with the reason of each."""
+    factors: list[tuple[FocusReason, Weights]] = []
+    favourites = _entity_favourites(entity)
+    if favourites:
+        factors.append((FocusReason.ENTITY, {focus: ENTITY_LEAN for focus in favourites}))
+    factors.append((FocusReason.SURFACE, SURFACE_LEAN[world.surface_type]))
 
     temperature = world.equilibrium_temperature
     if temperature < COLD:
-        weights[RESEARCH] *= COLD_RESEARCH
+        factors.append((FocusReason.TEMPERATURE, {RESEARCH: COLD_RESEARCH}))
     elif HABITABLE_FROM <= temperature <= HABITABLE_TO:
-        weights[LIFE_SUPPORT] *= HABITABLE_LIFE_SUPPORT
+        factors.append((FocusReason.TEMPERATURE, {LIFE_SUPPORT: HABITABLE_LIFE_SUPPORT}))
     elif temperature > HOT:
-        weights[INDUSTRY] *= HOT_INDUSTRY
-        weights[EXTRACTION] *= HOT_EXTRACTION
+        factors.append((FocusReason.TEMPERATURE, {INDUSTRY: HOT_INDUSTRY, EXTRACTION: HOT_EXTRACTION}))
 
     ordinariness = surface_probability(world.surface_type, temperature)
     if ordinariness < RARE_SURFACE:
-        weights[RESEARCH] *= RARE_RESEARCH
+        factors.append((FocusReason.ODD_SURFACE, {RESEARCH: RARE_RESEARCH}))
     elif ordinariness < UNUSUAL_SURFACE:
-        weights[RESEARCH] *= UNUSUAL_RESEARCH
+        factors.append((FocusReason.ODD_SURFACE, {RESEARCH: UNUSUAL_RESEARCH}))
 
     if world.parent_planet is not None:
-        weights[INDUSTRY] *= MOON_INDUSTRY
+        factors.append((FocusReason.MOON, {INDUSTRY: MOON_INDUSTRY}))
 
     ore_richness = world.ore_prevalence / (1.0 - Rock.ORE_RICH_THRESHOLD)  # 0 to 1
-    weights[EXTRACTION] *= ORE_FACTOR_MIN + ORE_FACTOR_RANGE * ore_richness
+    factors.append((FocusReason.ORE, {EXTRACTION: ORE_FACTOR_MIN + ORE_FACTOR_RANGE * ore_richness}))
 
     position = _orbit_position(world)
-    weights[DEFENCE] *= 1.0 + INNER_DEFENCE_BONUS * (1.0 - position)
-    weights[RESEARCH] *= 1.0 + OUTER_RESEARCH_BONUS * position
+    factors.append((FocusReason.ORBIT, {DEFENCE: 1.0 + INNER_DEFENCE_BONUS * (1.0 - position),
+                                        RESEARCH: 1.0 + OUTER_RESEARCH_BONUS * position}))
 
     giant_position = _giant_moon_position(world)
     if giant_position is not None:
-        weights[INDUSTRY] *= 1.0 + GIANT_MOON_BONUS[INDUSTRY] * (1.0 - giant_position)
-        weights[EXTRACTION] *= 1.0 + GIANT_MOON_BONUS[EXTRACTION] * (1.0 - giant_position)
-        weights[RESEARCH] *= 1.0 + GIANT_MOON_BONUS[RESEARCH] * giant_position
+        factors.append((FocusReason.GIANT, {
+            INDUSTRY: 1.0 + GIANT_MOON_BONUS[INDUSTRY] * (1.0 - giant_position),
+            EXTRACTION: 1.0 + GIANT_MOON_BONUS[EXTRACTION] * (1.0 - giant_position),
+            RESEARCH: 1.0 + GIANT_MOON_BONUS[RESEARCH] * giant_position}))
+    return factors
+
+
+def focus_weights(world: RockyWorld, entity: PoliticalEntity) -> Weights:
+    """The odds of each focus (relative) for an outpost of `entity` on `world`."""
+    weights: Weights = {focus: BASE_WEIGHT.get(focus, 1.0) for focus in SettlementFocus}
+    for _, factors in _factors(world, entity):
+        for focus, factor in factors.items():
+            weights[focus] *= factor
     return weights
+
+
+def focus_reasons(world: RockyWorld, entity: PoliticalEntity, focus: SettlementFocus) -> list[FocusReason]:
+    """Why `focus` was likely there: the reasons that leaned toward it, the strongest first. May be empty (an outpost
+    can have a focus the world did not favour)."""
+    leaning = [(factors[focus], reason) for reason, factors in _factors(world, entity) if factors.get(focus, 1.0) > 1.0]
+    return [reason for _, reason in sorted(leaning, key=lambda pair: -pair[0])]

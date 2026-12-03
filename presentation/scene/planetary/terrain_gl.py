@@ -500,15 +500,15 @@ class _Renderer:
             if gap < NEAR_ROOTS_NOW:
                 frame_watch.count('terrain: near roots built here')
                 self._upload(key, mesh.build_chunk(key, self.terrain.seed, self.terrain.radius, self.terrain.relief,
-                                                    self.terrain.platforms))
+                                                    self.terrain.discs))
     # endregion
 
     # region A frame
     def prepare(self, terrain: Terrain) -> None:
         """For the world whose ground this is: another world has other chunks."""
-        if self.world_seed != (terrain.seed, terrain.platforms):   # other graded sites make other meshes
+        if self.world_seed != (terrain.seed, terrain.discs):   # other graded sites make other meshes
             self._forget_all()
-            self.world_seed = (terrain.seed, terrain.platforms)
+            self.world_seed = (terrain.seed, terrain.discs)
         self.terrain = terrain
         self._ensure_gl()
 
@@ -617,7 +617,7 @@ class _Renderer:
             if key not in self.cache:
                 frame_watch.count('terrain: chunks requested')
                 self.builder.request(key, self.terrain.seed, self.terrain.radius, self.terrain.relief,
-                                     self.terrain.platforms)
+                                     self.terrain.discs)
 
     def _caster_chunks(self) -> List[_Chunk]:
         """The cached chunks that can cast a shadow into the view, from the nearest ground at full detail to the

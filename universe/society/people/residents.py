@@ -42,7 +42,7 @@ COMING_OF_AGE = 16  # years: from it a child works, studies or leaves
 REPUTATION_LOSS = 2.5  # a year, of an Unemployed adult's reputation, until UNEMPLOYED_UNTIL...
 UNEMPLOYED_UNTIL = 65
 LEAVES_AT_LOYALTY = 0.2  # ...who leaves when it falls to this share of their loyalty (at least 1): about 6% at once,
-# half within 6 years (temp/ideas/families_plan.md)
+# half within 6 years (common/design/population.md)
 HELD_UNTIL = 0.0  # the reputation below which one held by their family leaves all the same
 QUIT_CHANCE = 0.1  # a year, of quitting a job at the edge of not happy (CONTENT_MAX_DIST); in proportion beyond it
 

@@ -3,6 +3,8 @@ from __future__ import annotations
 import copy
 import math
 import random
+
+import numpy as np
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional, Tuple
 
@@ -425,6 +427,14 @@ class RockyWorld(World):
         """The height of the ground at a point of the surface frame, in metres above the datum (the sphere of the
         world's radius, where a bound ship's y is 0). What stands on the ground or flies over it is measured from it."""
         return self.terrain.height(longitude, latitude)
+
+    def ground_lid(self, longitude: float, latitude: float) -> float:
+        """The height a bound ship cannot pass below at a point of the surface frame (see World.ground_lid)."""
+        return self.terrain.covering(longitude, latitude)
+
+    def ground_lids(self, longitudes: np.ndarray, latitudes: np.ndarray) -> np.ndarray:
+        """`ground_lid` at many points at once (arrays of one shape)."""
+        return self.terrain.coverings(longitudes, latitudes)
 
     def get_km2_at(self, longitude: float, latitude: float) -> Optional[Km2]:
         """Find the right Km2 for a given point... if it exists."""

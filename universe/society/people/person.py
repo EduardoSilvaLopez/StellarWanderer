@@ -65,7 +65,8 @@ def _first_parts() -> dict[str, str]:
 
 
 def first_part(name: str) -> str:
-    """The first part of a first name of the lists ("Char" for "Charlie"); the whole name if it has none."""
+    """The first part of a first name of the lists ("Char" for "Charlie"); the whole name if it has none. The rules are
+    in common/design/short_names.md."""
     return _first_parts().get(name, name)
 
 

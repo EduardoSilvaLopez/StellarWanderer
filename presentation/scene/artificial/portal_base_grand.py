@@ -9,7 +9,9 @@ the large ring (C, eight numbers) with its own spin, and its eight engines as fa
 the floor, taking "up" toward the axis), each with a round nozzle that looks at the star.
 
 The fifth size (`make_twin_model`) keeps only the docking shaft and the large ring (now A), and puts a second large ring
-(E) behind it, on one long hub."""
+(E) behind it, on one long hub.
+
+The forms of all the sizes and the rules for the fifth are in common/design/portal_base_exterior.md."""
 
 from __future__ import annotations
 import math

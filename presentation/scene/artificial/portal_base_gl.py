@@ -517,8 +517,10 @@ class PortalBaseGl:
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, wrap)
                 GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, wrap)
                 PortalBaseGl._anisotropy()
-                GLU.gluBuild2DMipmaps(GL.GL_TEXTURE_2D, GL.GL_RGBA, width, height, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE,
-                                      pixels)
+                # The mipmaps on the card: GLU makes them on the CPU, and slowly for a size that is no power of two.
+                GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA, width, height, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE,
+                                pixels)
+                GL.glGenerateMipmap(GL.GL_TEXTURE_2D)
                 PortalBaseGl._textures[name] = texture
         return PortalBaseGl._textures[name]
 

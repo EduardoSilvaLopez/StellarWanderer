@@ -17,8 +17,17 @@ from common.vector3 import Vector3
 import game_environment as gem
 from universe.structure import seeds
 from universe.artifacts.settlements.settlement_kind import SettlementKind
-from universe.society.people.role import (COM_OFFICER, COORDINATOR, DOCKMASTER, GUNNER, LIEUTENANT, SECURITY,
-                                          SHIFT_HOURS, STEVEDORE, Role)
+from universe.society.people.role import(
+        COM_OFFICER,
+        COORDINATOR,
+        DOCKMASTER,
+        GUNNER,
+        LIEUTENANT,
+        SECURITY,
+        SHIFT_HOURS,
+        STEVEDORE,
+        Role
+    )
 from universe.society.people.staffing import Staffing
 
 if TYPE_CHECKING:
@@ -60,7 +69,7 @@ class Settlement(Updatable):
 
     TIME_TO_ENTER = 30 * 60  # seconds of game time that going in takes (half an hour)
     TIME_TO_LEAVE = 30 * 60  # seconds of game time that leaving takes (half an hour)
-    CHARGE_PER_SECOND = 5e5 # Wh.
+    CHARGE_PER_SECOND = 1e5 # Wh.
     MAINTENANCE_PER_SECOND = 0.00001 # maintenance per second doable here.
     UNLOAD_ORE_PER_SECOND = 0.5 # 20Kg box unloaded in 40 seconds.
     UNLOAD_SCRAPS_PER_SECOND = 0.5  # Same as ore.
@@ -71,6 +80,7 @@ class Settlement(Updatable):
     # a substitute). Outposts have one team of each role; the portal base has what is listed for it, and more by size.
     # A kind whose teams depend on its size overrides `teams_at_size`.
     roles: Dict[Role, int] = {COM_OFFICER: 1, DOCKMASTER: 1, COORDINATOR: 1}
+
     # The roles the pilot can call on in their office (the Offices of the settlement screen), in the order shown. A kind
     # whose offices depend on its size overrides `offices_at_size`.
     offices: Tuple[Role, ...] = (COORDINATOR,)
@@ -84,6 +94,9 @@ class Settlement(Updatable):
     DRAWN_TEAMS_A_YEAR: int = 5  # opened each 1 January, unless a kind says otherwise
     # The people a size brings it up to on the day it reaches that size, by opening teams at once (see staffing.py).
     POPULATION_ON_REACHING: Dict[int, int] = {}
+    # What its people tell the pilot in it when it grows to each size; the others in the system hear "X was enlarged."
+    # (see tidings.py). Each kind lists its sizes.
+    ENLARGED_TEXTS: Dict[int, str] = {}
     # The size from which it has a university: before it, its children who would study leave at 16 (residents.py).
     UNIVERSITY_FROM_SIZE: Optional[int] = None
     # The kind of settlement: what the missions' terms are looked up by (see settlement_kind.py).
