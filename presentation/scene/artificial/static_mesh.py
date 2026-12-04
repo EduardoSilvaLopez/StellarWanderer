@@ -1,4 +1,4 @@
-"""Quads kept in GPU buffers: what the quarry and the outposts are drawn from, built once and placed by a matrix.
+"""Quads kept in GPU buffers: what the excavation and the outposts are drawn from, built once and placed by a matrix.
 
 A lit mesh has normals and a material colour (0..255) and is lit on the CPU for the sun (`Mesh.light`), as the shadow
 receiver (ShadowedSurface) works on lit colours; a baked one has the colours it is drawn with; a plain one has positions

@@ -12,7 +12,10 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
 
 - Households exist from the size at which people live in a settlement with their families: the portal base from size 4
   (`Settlement.FAMILIES_FROM_SIZE`). Below it, the staff are singles, and their relatives move in at size 4.
-- The outposts have no families yet.
+- The outposts have families from the haven size (7, `Outpost.HAVEN_FROM_SIZE`): the staff's families move in, two teacher
+  teams are added and `DRAWN_TEAMS_ON_REACHING` (30) teams are drawn at once, about 4 of the arrivals' Unemployed for
+  each team (per 100 families: about 209 people, 33 children up to 15, about 119 Unemployed). The drawn teams use the
+  portal base's method, with the specialists of the outpost's focus at x20 (`Outpost.FOCUS_WEIGHTS`) instead of its x50.
 - Nothing about people is saved except what the pilot changed. Everyone else is replayed from the seeds.
 
 ## Who lives where

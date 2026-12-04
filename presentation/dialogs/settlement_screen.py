@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     from universe.artifacts.spaceships.cargo_hold import Supply
 
 NOMINAL_SIZE = 800  # the base class wants a logical size; this dialog lays out at the window's size instead
-BUTTON_LABELS = ('Dockmaster', 'Cargo', 'Missions', 'Chat', 'Offices', 'Leave', 'Retire')
+BUTTON_LABELS = ('Dockmaster', 'Cargo', 'Missions', 'Stroll', 'Offices', 'Leave', 'Retire')
 ACTION_LABELS = ('Retire', 'Leave')  # the buttons that do something instead of staying selected
 EQUIPMENT = ('Mines', 'Scoop', 'Heat Shield', 'Solar Panels')  # the equipment rows under the levels, in this order
 HEAT_SHIELD_OPTIONS = ('None', 'Heat Shield I', 'Heat Shield II')  # the combo box, in order: Ship.HeatShield's values
@@ -670,7 +670,7 @@ class SettlementScreenDialog(Dialog):
     def _listed_people(self) -> Optional[StaffList]:
         """The list of people beside the chat: Chat's, or the one of the office selected when it lists them. None when
         no list is shown."""
-        if BUTTON_LABELS[self.selected] == 'Chat':
+        if BUTTON_LABELS[self.selected] == 'Stroll':
             if self._chat is None:
                 raise Exception("The chat's list is not made.")
             return self._chat
@@ -1186,17 +1186,17 @@ class SettlementScreenDialog(Dialog):
         elif BUTTON_LABELS[self.selected] == 'Cargo':
             import game_environment as gem  # local: as in _open_missions
             self.settlement.update_handle(self.ship, gem.current_environment.date_time)
-        elif BUTTON_LABELS[self.selected] in ('Chat', 'Offices'):
+        elif BUTTON_LABELS[self.selected] in ('Stroll', 'Offices'):
             self._open_chat()
 
     def _open_chat(self) -> None:
         """Chat and Offices: the tags and an empty chat log, made when a person is selected; Chat's people listed now,
         or the first office of Offices selected."""
-        self._chat = StaffList(self.settlement, self._chat_people) if BUTTON_LABELS[self.selected] == 'Chat' else None
+        self._chat = StaffList(self.settlement, self._chat_people) if BUTTON_LABELS[self.selected] == 'Stroll' else None
         rings = self.settlement.chat_rings()
         self._ring = None
         self._ring_map = RingMap(rings, self.settlement.chat_plan_seed(), self.settlement.chat_by_section()) \
-            if rings and BUTTON_LABELS[self.selected] == 'Chat' else None
+            if rings and BUTTON_LABELS[self.selected] == 'Stroll' else None
         self._chat_tags = ChatTags(self._start_tag, self._delete_tag, self._toggle_pin)
         self._chat_view = ChatView(self._choose_reply, self._start_tag)
         self._chat_log = None
@@ -1419,7 +1419,7 @@ class SettlementScreenDialog(Dialog):
 
     def _shows_chat(self) -> bool:
         """Chat is the view while it is selected and no message is shown (see _shows_cargo)."""
-        return BUTTON_LABELS[self.selected] == 'Chat' and self._shown is None
+        return BUTTON_LABELS[self.selected] == 'Stroll' and self._shown is None
 
     def _shows_offices(self) -> bool:
         """Offices is the view while it is selected and no message is shown (see _shows_cargo)."""

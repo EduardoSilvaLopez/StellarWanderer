@@ -168,8 +168,8 @@ class World(Body):
         return 0.0
 
     def ground_lid(self, longitude: float, latitude: float) -> float:
-        """The height a bound ship cannot pass below at a point: the ground, with the pits of the quarries roofed at
-        their rim (see Terrain.covering). Without ground, the datum."""
+        """The height a bound ship cannot pass below at a point: the ground, with the pits of the excavations roofed at
+        their rim, and a haven's glass roof a block (see Terrain.ceiling). Without ground, the datum."""
         return 0.0
 
     def ground_lids(self, longitudes: np.ndarray, latitudes: np.ndarray) -> np.ndarray:

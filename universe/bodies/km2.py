@@ -52,7 +52,7 @@ class Km2:
         all_rocks_alterations: Optional[dict] = own.get('rocks')
         molten_rocks: Optional[dict] = own.get('molten_rocks')
         clearing = self._outposts_clearing_here()
-        trenches = [outpost.quarry.pit for outpost in clearing if outpost.quarry is not None and outpost.quarry.trench]
+        trenches = [outpost.excavation.pit for outpost in clearing if outpost.excavation is not None and outpost.excavation.trench]
         rich_ore_count: int = 0
         for _ in range(rocks_count):
             rock_lon = self.longitude + my_random.randint(0, 999)
@@ -96,8 +96,8 @@ class Km2:
         found: List[Outpost] = []
         for outpost in self.parent_world.outposts.values():
             centre_longitude, centre_latitude, reach = outpost.longitude, outpost.latitude, outpost.clearing_radius
-            if outpost.quarry is not None and outpost.quarry.trench:  # its pit is much longer than the clearing
-                pit = outpost.quarry.pit
+            if outpost.excavation is not None and outpost.excavation.trench:  # its pit is much longer than the clearing
+                pit = outpost.excavation.pit
                 centre_longitude, centre_latitude = pit.x, pit.z
                 reach = pit.half_length + pit.half_width
             nearest_longitude = min(max(centre_longitude, self.longitude), self.longitude + self.SIZE)

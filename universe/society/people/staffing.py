@@ -24,10 +24,11 @@ reputation of a person is their hire's plus what the raises have added since: th
 
 From `Settlement.DRAWN_TEAMS_FROM_SIZE` the jobs also grow with time, not only with the size: on the 1st of a month the
 settlement opens the new teams it says (Settlement.drawn_teams_on), and on reaching some sizes as many as bring it to a
-population at once (Settlement.POPULATION_ON_REACHING); one after the other, toward the settlement's ideal staff, where each role of TEAM_ROLES has the share of its weight there
-(Settlement.team_weight). The role is drawn by how many people each role lacks against that share, so the staff
-approaches the ideal by a different road in each settlement; the team is filled as any free job. The drawn teams stay
-through the enlargements.
+population at once (Settlement.POPULATION_ON_REACHING), or as many as a size says (Settlement.DRAWN_TEAMS_ON_REACHING);
+the teams open one after the other, toward the settlement's ideal staff, where each role of TEAM_ROLES has the share
+of its weight there (Settlement.team_weight). The role is drawn by how many people each role lacks against that share,
+so the staff approaches the ideal by a different road in each settlement; the team is filled as any free job. The drawn
+teams stay through the enlargements.
 
 The rota is made from the people present: in each role the newest `teams` members are the substitutes and the rest are
 cut into teams in order of hire, so any change reshuffles teams and shifts. That is intended.
@@ -175,6 +176,10 @@ class Staffing:
                     population: Optional[int] = self.settlement.POPULATION_ON_REACHING.get(order + 1)
                     if population is not None and self.families:
                         self._grow_to(population, when)
+                    if self.families:
+                        for _ in range(self.settlement.DRAWN_TEAMS_ON_REACHING.get(order + 1, 0)):
+                            if not self._open_team(when, order + 1):
+                                break
             self._settle(when)
             changed = True
         if changed:
@@ -325,7 +330,7 @@ class Staffing:
                     self.residents.remove(resident, when)
 
     def _send_away(self, role: Role) -> None:
-        """Those of a role the settlement no longer has leave it, neither retired nor arrested, so nothing is told of it."""
+        """Those of a role the settlement no longer has leave it, neither retired nor arrested; nothing is told."""
         for person in self._present.pop(role, []):
             self._gone.add(self.everyone.index(person))
 

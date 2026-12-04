@@ -18,7 +18,7 @@ helpers that build the meshes are told them), and a mesh too coarse to show one 
 A pit (`Pit`, `add_pit`) is a rectangle dug to a flat floor: `height` and `heights` give its floor inside it, so what
 stands in it and the ship's ground follow, but the meshes do not carve it (`discs` are the sites they are built from):
 a height field cannot hold a vertical wall, so the pit is cut out of the drawn ground and drawn on its own (see
-presentation/scene/artificial/quarry_gl.py). A ship cannot pass below the ground as it was over a pit: `covering`
+presentation/scene/artificial/excavation_gl.py). A ship cannot pass below the ground as it was over a pit: `covering`
 gives that lid.
 """
 
@@ -276,6 +276,9 @@ def _natural_grid(seed: int, radius: float, xs: np.ndarray, zs: np.ndarray, deta
 # endregion
 
 
+ROOF_MARGIN = 15.0  # m, the block of a roofed pit reaches this far beyond its footprint
+
+
 class Pit(NamedTuple):
     """A rectangle of the ground dug to a flat floor (metres). Its axis (cos, sin) is along x and z of the surface frame,
     and its centre is (x, z)."""
@@ -286,6 +289,7 @@ class Pit(NamedTuple):
     half_length: float
     half_width: float
     floor: float
+    roof: float = 0.0   # m, a roof over the pit stands this high above the rim: a block no ship may enter
 
     def contains(self, xs: np.ndarray, zs: np.ndarray) -> np.ndarray:
         dx, dz = xs - self.x, zs - self.z
@@ -354,6 +358,19 @@ class Terrain:
         height = self.natural(longitude, latitude)
         if self.discs:
             height = float(_graded(np.float64(height), np.float64(longitude), np.float64(latitude), self.discs))
+        return height
+
+    def ceiling(self, longitude: float, latitude: float) -> float:
+        """What a ship cannot pass below at a point: `covering`, and over the footprint of a roofed pit (a haven's glass
+        roof) and ROOF_MARGIN round it, the roof's height above the rim."""
+        height = self.covering(longitude, latitude)
+        for site in self.platforms:
+            if isinstance(site, Pit) and site.roof > 0.0:
+                dx, dz = longitude - site.x, latitude - site.z
+                along = dx * site.cos + dz * site.sin
+                across = dz * site.cos - dx * site.sin
+                if abs(along) <= site.half_length + ROOF_MARGIN and abs(across) <= site.half_width + ROOF_MARGIN:
+                    height += site.roof
         return height
 
     def height(self, longitude: float, latitude: float) -> float:

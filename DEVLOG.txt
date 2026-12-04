@@ -107,33 +107,39 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Outposts Size 6 - present.
   * Outposts size 6 - structure.
 
-> STARTED: Extra time: 214h00' + 4:15-5:15 + 9:30 -
+> STARTED: Extra time: 214h00' + 4:15-5:15 + 9:30 - 10:30 + 13:15 - 
 
 
 
 
+  * Names of havens: "Difficult Task" => "Task Defence Base" (Haven)
+  * Havens 7: Present the Vault.
+  * "Chat" => "Stroll"
+  * Extra: Places like shops, schools and so on.
+  * Extra: NPCs cycle of activities between the places - where to find them.
+  * Havens 7: Enter.
+  * Haven 8: Present. Eight pads.
+  * Haven 9: Present. Eight pads, a more consistent building between them.
+  * Haven 10: Present. The surface of the platform of the main dome is in concrete, a pit shows the metro station.
+  * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
+  * Haven 12: Present. Advanced construction of the center of the main dome.
   * talk_: LIEUTENANT
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
-
 
 
 
 > BACKLOG
 
 * TRIP TO KAISELIN
-  * Names of settlement change in a related way:
-    * "Difficult Task" => "Task Defence Base" (Haven)
-    * And then, cut (this is a tiding, BTW): "WU's KINdness" (City) => "Wukin" (Metropolis) => "Larger Wukin" or "Wukin Metropolitan Area" (Megapolis)
-  * Havens: Structure.
-  * Routine of the NPCs
-  * Havens: Enter.
   * Open: contacts work somewhere... they should really.
+  * Names of cities: "WU's KINdness" (City)
   * City: Present.
   * Extra: Fellows.
-  * Extra: Polischool.
+  * Extra: Polischools.
   * City: Enter.
-  * Metropolis: Structure.
+  * Names of metropolis: "WU's KINdness" => "Wukin" (Metropolis)
   * Metropolis: Present.
+  * Metropolis: Enter.
   * Extra: Binding slowly.
   * Extra: Move more than one but less than max, by keeping the button pressed.
   * Extra: Missions:
@@ -148,6 +154,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Sol system: the initial "100" were actually a full set of settlements on year 700, where they get converted to that and are allowed to grow with the rest. The settlements generated in the original run are new settlements, besides the built-in ones.
   * Conversion mechanics.
   * United Diversity
+  * Names of megapolis: "Wukin" => "Larger Wukin" or "Wukin Metropolitan Area" (Megapolis)
   * Megapolis: Present.
   * Megapolis: Enter.
   * The Shining Throne

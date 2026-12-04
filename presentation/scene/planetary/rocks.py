@@ -14,7 +14,7 @@ from presentation.constants import (
 from .ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
 from presentation.scene.artificial.outposts import Outposts
-from presentation.scene.artificial.quarry_gl import QuarryGl
+from presentation.scene.artificial.excavation_gl import ExcavationGl
 from .rock_batches import RockBatches
 from presentation.scene.shadow_map import ShadowMap
 from presentation.scene.shadowed_surface import ShadowedSurface
@@ -87,12 +87,12 @@ class Rocks:
         def casters(shadow: ShadowMap, cascade: int) -> None:
             Rocks._cast(shadow, cascade, ship, km2s, outposts, light)
 
-        quarries = [o.quarry for o in outposts if o.quarry is not None] if world is not None else []
-        with frame_watch.timed('quarry cut'):
-            QuarryGl.mask(quarries, world, ship.position.x, ship.position.z)  # the pits are cut out of the ground
+        excavations = [o.excavation for o in outposts if o.excavation is not None] if world is not None else []
+        with frame_watch.timed('excavation cut'):
+            ExcavationGl.mask(excavations, world, ship.position.x, ship.position.z)  # the pits are cut out of the ground
         if world is None or not TerrainGl.draw(world, ship, light, shadows, casters):  # relief draws its own ground
             Rocks._draw_ground(light)
-        QuarryGl.unmask()
+        ExcavationGl.unmask()
         frame_watch.mark('ground')
 
         OreFields.draw(ore_fields, ship.position.x, ship.position.z, light)
@@ -101,9 +101,9 @@ class Rocks:
         with ShadowedSurface.receiving(shadow, light, rotation, textured=True):
             Outposts.draw(outposts, ship.position.x, ship.position.z, light)
             if world is not None:
-                QuarryGl.draw(quarries, world, ship.position.x, ship.position.z, light)
-                frame_watch.mark('quarries')
-        QuarryGl.draw_unlit(quarries, ship.position.x, ship.position.z)
+                ExcavationGl.draw(excavations, world, ship.position.x, ship.position.z, light)
+                frame_watch.mark('excavations')
+        ExcavationGl.draw_unlit(excavations, ship.position.x, ship.position.z)
         frame_watch.mark('ore fields, mines, outposts')
 
         RockBatches.draw(km2s, ship.position.x, ship.position.z, light, ship.position.y, shadow, rotation)
@@ -133,13 +133,13 @@ class Rocks:
             near_outposts = [o for o, taken in zip(outposts, seen) if taken]
         import game_environment as gem
         world = gem.current_environment.fixed_world
-        near_quarries = []
-        quarries = [o.quarry for o in outposts if o.quarry is not None] if world is not None else []
-        if quarries:
-            pit_centres = np.array([(q.pit.x - x, q.pit.floor - y, q.pit.z - z) for q in quarries])
-            reach = np.array([q.pit.half_length + 100.0 for q in quarries])
-            near_quarries = [q for q, taken in zip(quarries, shadow.covers(cascade, pit_centres, reach)) if taken]
-        if not near_km2s and not near_outposts and not near_quarries:
+        near_excavations = []
+        excavations = [o.excavation for o in outposts if o.excavation is not None] if world is not None else []
+        if excavations:
+            pit_centres = np.array([(q.pit.x - x, q.pit.floor - y, q.pit.z - z) for q in excavations])
+            reach = np.array([q.pit.half_length + 100.0 for q in excavations])
+            near_excavations = [q for q, taken in zip(excavations, shadow.covers(cascade, pit_centres, reach)) if taken]
+        if not near_km2s and not near_outposts and not near_excavations:
             return
         GL.glMatrixMode(GL.GL_PROJECTION)
         GL.glPushMatrix()
@@ -148,9 +148,9 @@ class Rocks:
         GL.glPushMatrix()
         GL.glLoadIdentity()
         GL.glTranslatef(0.0, -y, 0.0)
-        if near_quarries:  # first: it erases the ground over the pits from the depth, what is cast in them comes after
-            with frame_watch.timed('quarry shadows'):
-                QuarryGl.cast(near_quarries, world, x, z)
+        if near_excavations:  # first: it erases the ground over the pits from the depth, what is cast in them comes after
+            with frame_watch.timed('excavation shadows'):
+                ExcavationGl.cast(near_excavations, world, x, z)
         RockBatches.cast(near_km2s, x, z, shadow.render_matrices[cascade], y)
         Outposts.cast(near_outposts, x, z)
         GL.glPopMatrix()

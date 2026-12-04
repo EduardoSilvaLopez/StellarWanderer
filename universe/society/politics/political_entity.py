@@ -64,9 +64,14 @@ class PoliticalEntity:
         except Exception as e:
             print(f"Warning: Could not load political entity icon {icon_filename}: {e}")
 
+    def generate_outpost_name_parts(self, my_random: random.Random) -> tuple[str, str]:
+        """The two parts of an outpost's name, drawn in this order (the haven drops the first, see Outpost.name)."""
+        return (self.settlement_names_1[my_random.randint(0, len(self.settlement_names_1) - 1)],
+                self.settlement_names_2[my_random.randint(0, len(self.settlement_names_2) - 1)])
+
     def generate_outpost_name(self, my_random: random.Random) -> str:
-        return self.settlement_names_1[my_random.randint(0, len(self.settlement_names_1) - 1)]\
-            + " " + self.settlement_names_2[my_random.randint(0, len(self.settlement_names_2) - 1)]
+        first, second = self.generate_outpost_name_parts(my_random)
+        return first + " " + second
 
 UNITED_DIVERSITY: PoliticalEntity = PoliticalEntity(
         name="United Diversity",

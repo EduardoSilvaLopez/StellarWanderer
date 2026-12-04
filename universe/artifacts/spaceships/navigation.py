@@ -766,7 +766,7 @@ class Navigation:
 
     def ground_lid_at(self, longitude: float, latitude: float) -> float:
         """The height a bound ship cannot pass below at a point, in metres above the datum: the ground, roofed over a
-        quarry's pit at its rim. 0 unbound."""
+        excavation's pit at its rim, and a block over a haven's glass roof. 0 unbound."""
         world = gem.current_environment.fixed_world
         if not self.ship.is_bound or world is None:
             return 0.0

@@ -430,7 +430,7 @@ class RockyWorld(World):
 
     def ground_lid(self, longitude: float, latitude: float) -> float:
         """The height a bound ship cannot pass below at a point of the surface frame (see World.ground_lid)."""
-        return self.terrain.covering(longitude, latitude)
+        return self.terrain.ceiling(longitude, latitude)
 
     def ground_lids(self, longitudes: np.ndarray, latitudes: np.ndarray) -> np.ndarray:
         """`ground_lid` at many points at once (arrays of one shape)."""

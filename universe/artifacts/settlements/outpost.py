@@ -1,5 +1,6 @@
 from __future__ import annotations
 import copy
+import dataclasses
 import random
 import math
 from functools import cached_property
@@ -12,9 +13,9 @@ from universe.artifacts.settlements.focus_weights import FocusReason, focus_reas
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, ENGINEER, FARMER, CHIEF_KOMISAR, \
-    JANITOR, RESEARCHER, SECURITY, SMITH, STEVEDORE, Role
+    JANITOR, RESEARCHER, SECURITY, SMITH, STEVEDORE, TEACHER, Role
 from universe.bodies.rocky_world import RockyWorld
-from universe.artifacts.settlements import poster, quarry
+from universe.artifacts.settlements import poster, excavation
 from universe.artifacts.settlements.settlement_kind import SettlementKind
 from universe.bodies.world_surface import SurfaceType
 # re-exported: the outposts' staff rota (SHIFT_HOURS) is read from here too
@@ -31,6 +32,7 @@ if TYPE_CHECKING:
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 
+FOCUS_INTENSITY = 10.0  # a haven's specialists of its focus weigh this many times their frequency in its ideal staff
 
 
 class Outpost(Settlement):
@@ -48,7 +50,7 @@ class Outpost(Settlement):
     there is a second pad beside the first (the concrete grows to hold it), on the same side of the building and at the
     same distance from its door, and the clearing grows again. Every outpost has a `focus`, drawn from its seed: it
     matters (it shows in the almanack, `Outpost.known_focus`) from FOCUS_FROM_SIZE, and from size 4 it brings a team of
-    its own (SIZE_FOCUS_TEAMS).
+    its own (SIZE_FOCUS_TEAMS). From HAVEN_FROM_SIZE the name changes (see `name`).
 
     Labels, the sky dot and the world map show outposts (see ObjectLabels, OutpostMarkers, WorldMap). The scanner
     can target them (`Scanner._outpost_entry`, the building box with the door on local +z, so `orientation`
@@ -61,6 +63,9 @@ class Outpost(Settlement):
 
     kind = SettlementKind.OUTPOST
     TBD_FROM_SIZE = 7
+    HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
+    FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
+    DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 30}  # about 4 of the families' Unemployed for each team
     HEIGHT = 6.0
     WIDTH = 24.0
     DEPTH = 12.0
@@ -87,13 +92,15 @@ class Outpost(Settlement):
     # one more, a Komisar (a leader on duty all the time, as at the portal base; the coordinator still decides when
     # a pilot may leave, and has an office, see SIZE_OFFICES) and a team of security; from size 4, builders in two
     # teams; from size 5, four more builder teams and one of administrators; from size 6, four more builder teams, one
-    # more of administrators and two of janitors.
+    # more of administrators and two of janitors; from size 7 (the haven), two of teachers, and the drawn teams that
+    # give work to the families (DRAWN_TEAMS_ON_REACHING).
     SIZE_GENERIC_TEAMS: Dict[int, Dict[Role, int]] = {
         2: {STEVEDORE: 1},
         3: {STEVEDORE: 1, CHIEF_KOMISAR: 1, SECURITY: 1},
         4: {BUILDER: 2},
         5: {BUILDER: 4, BUREAUCRAT: 1},
         6: {BUILDER: 4, BUREAUCRAT: 1, JANITOR: 2},
+        7: {TEACHER: 2},
     }
     # The offices a size adds: the Komisar has one, in the Offices of the settlement screen, not a place in the chat.
     SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_KOMISAR}
@@ -102,7 +109,7 @@ class Outpost(Settlement):
         2: "we opened the launching pad and got stevedores. This starts to look like something",
         3: "we opened the subterranean hangars and got our komisar",
         4: "we have now permanent builders, we are growing rapidly, we are specialising",
-        5: "we are building massively, have you seen the quarry? That will be the haven",
+        5: "we are building massively, have you seen the excavation? That will be the haven",
         6: "the first buildings of the haven are completed. It's about time, our underground is crowded",
     }
     # The focus's team of specialists: one full team of a role of its own, from size 4, and one more from size 5. The
@@ -129,6 +136,12 @@ class Outpost(Settlement):
         },
     }
 
+    # The specialists of each focus weigh FOCUS_INTENSITY times their frequency in the staff the haven's drawn teams aim
+    # at (the portal base's military focus is stronger, see FOCUS_TEAM_WEIGHTS).
+    FOCUS_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
+        focus: dict.fromkeys(roles, FOCUS_INTENSITY) for focus, roles in _FOCUS_SPECIALISTS.items()
+    }
+
     def __init__(self, planet: RockyWorld, number: int, saved_alterations: Optional[dict],
                  enlargement_dates: list[datetime]) -> None:
         self.planet = planet
@@ -142,10 +155,15 @@ class Outpost(Settlement):
         odds = focus_weights(self.planet, entity)  # what the world and its founders lean toward, not a certainty
         self._focus = random.Random(seeds.derive(self.seed, 'focus')).choices(
             list(odds), weights=list(odds.values()))[0]
-        self.name: str = entity.generate_outpost_name(self.my_random)  # drawn even when the entity named it by hand
+        first, second = entity.generate_outpost_name_parts(self.my_random)  # drawn even when named by hand
+        self._outpost_name: str = f"{first} {second}"
+        self._haven_stem: str = second or first  # what the haven keeps of it
+        self._named_by_hand: bool = False
         named = self.planet.parent_orbit.parent_stellar_system.parent_galaxy.oldest_places.names_of(entity)
         if named is not None and self.seed in named.settlements:
-            self.name = named.settlements[self.seed][0]  # the entity gave its oldest settlements their names by hand
+            # the entity gave its oldest settlements their names by hand: they override every generated name
+            self._outpost_name = named.settlements[self.seed][0]
+            self._named_by_hand = True
         # The first settlement on a planet defines its meridian zero.
         self.longitude: int = \
             0 if not planet.outposts else \
@@ -167,12 +185,13 @@ class Outpost(Settlement):
                 self._read_alterations(my_alterations)
                 self.set_altered()
         planet.terrain.add_platform(self.longitude, self.latitude)   # the ground is graded under the site
-        self.quarry: Optional[quarry.Quarry] = None
+        self.excavation: Optional[excavation.Excavation] = None
         self.poster: Optional[str] = None  # the billboard's poster today, chosen in prepare
-        if self.size >= quarry.FROM_SIZE:
-            self.quarry = quarry.Quarry.place(planet.terrain, self.longitude, self.latitude, self.seed,
-                                              trench=self.size >= quarry.TRENCH_FROM_SIZE)
-            planet.terrain.add_pit(self.quarry.pit)
+        if self.size >= excavation.FROM_SIZE:
+            self.excavation = excavation.Excavation.place(planet.terrain, self.longitude, self.latitude, self.seed,
+                                              trench=self.size >= excavation.TRENCH_FROM_SIZE,
+                                              haven=self.size if self.size >= excavation.HAVEN_FROM_SIZE else 0)
+            planet.terrain.add_pit(self.excavation.pit)
 
     def prepare(self) -> Settlement:
         super().prepare()
@@ -181,7 +200,20 @@ class Outpost(Settlement):
         assert entity is not None, "Outposts exist only in systems with a political entity"
         day = gem.current_environment.date_time.date().toordinal()
         self.poster = poster.choose(self.seed, entity.name, day)
+        if self.excavation is not None and self.excavation.haven:  # each board of the haven has a poster of its own
+            boards = tuple(poster.choose(seeds.derive(self.seed, 'board', index), entity.name, day)
+                           for index in range(len(self.excavation.layout.boards)))
+            self.excavation = dataclasses.replace(self.excavation, posters=boards)
         return self
+
+    @property
+    def name(self) -> str:  # pyright: ignore[reportIncompatibleVariableOverride] - it changes at the haven size
+        """The outpost's name: the entity's two words. From HAVEN_FROM_SIZE the first one goes and the focus's component
+        follows ("Inspiring Task" of a research outpost becomes "Task Research Centre"): what was a plain word is now
+        a proper name, as "Neustadt" is. A name given by hand is never changed."""
+        if self._named_by_hand or self.size < self.HAVEN_FROM_SIZE:
+            return self._outpost_name
+        return f"{self._haven_stem} {self.focus.haven_component}"
 
     def get_max_maintenance(self) -> float:
         return 0.8
@@ -271,7 +303,7 @@ class Outpost(Settlement):
 
     @property
     def pad_count(self) -> int:
-        if self.size >= quarry.TRENCH_FROM_SIZE:  # four pads in a row on the landing area
+        if self.size >= excavation.TRENCH_FROM_SIZE:  # four pads in a row on the landing area
             return 4
         return 2 if self.has_second_pad else 1
 

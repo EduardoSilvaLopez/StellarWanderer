@@ -55,6 +55,21 @@ class SettlementFocus(Enum):
     def label(self) -> str:
         return self.name.replace('_', ' ').capitalize()
 
+    @property
+    def haven_component(self) -> str:
+        """What a haven of this focus adds to its name (see Outpost.name)."""
+        return _HAVEN_COMPONENTS[self]
+
+
+_HAVEN_COMPONENTS: Dict[SettlementFocus, str] = {
+    SettlementFocus.RESOURCE_EXTRACTION: "Mines",
+    SettlementFocus.INDUSTRY: "Industrial Complex",
+    SettlementFocus.DEFENCE: "Protection Base",
+    SettlementFocus.RESEARCH: "Research Centre",
+    SettlementFocus.ADMINISTRATION: "Collective Nexus",
+    SettlementFocus.LIFE_SUPPORT: "Farms",
+}
+
 
 # How many times its frequency a role weighs in the ideal staff of a settlement of a focus (see Settlement.team_weight):
 # a Defence settlement is a military base, about two fifths of it security in the end.
@@ -94,6 +109,11 @@ class Settlement(Updatable):
     DRAWN_TEAMS_A_YEAR: int = 5  # opened each 1 January, unless a kind says otherwise
     # The people a size brings it up to on the day it reaches that size, by opening teams at once (see staffing.py).
     POPULATION_ON_REACHING: Dict[int, int] = {}
+    # The teams a size opens, drawn, on the day it reaches that size, to give work to the families that moved in.
+    DRAWN_TEAMS_ON_REACHING: Dict[int, int] = {}
+    # How many times its frequency a role weighs in the ideal staff, by focus: a kind with its own roles for each focus
+    # overrides it.
+    FOCUS_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = FOCUS_TEAM_WEIGHTS
     # What its people tell the pilot in it when it grows to each size; the others in the system hear "X was enlarged."
     # (see tidings.py). Each kind lists its sizes.
     ENLARGED_TEXTS: Dict[int, str] = {}
@@ -257,7 +277,7 @@ class Settlement(Updatable):
     def team_weight(self, role: Role, size: int) -> float:
         """The weight of `role` in the ideal staff here at `size`, against the other roles (see DRAWN_TEAMS_FROM_SIZE):
         its frequency, and what the focus at that size makes of it."""
-        return role.frequency * FOCUS_TEAM_WEIGHTS.get(self.focus_at_size(size), {}).get(role, 1.0)
+        return role.frequency * self.FOCUS_WEIGHTS.get(self.focus_at_size(size), {}).get(role, 1.0)
 
     def roles_leaving_at_size(self, size: int) -> Tuple[Role, ...]:
         """The roles whose people leave the settlement, at once, when it has grown to `size` (none for most settlements;

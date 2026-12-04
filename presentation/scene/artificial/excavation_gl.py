@@ -1,13 +1,14 @@
-"""The quarry of an outpost, drawn in the frame of its pit (x along the axis from the head wall, y up from the floor, z
+"""The excavation of an outpost, drawn in the frame of its pit (x along the axis from the head wall, y up from the floor, z
 across): the pit itself (floor and layered walls), the boulders left standing in it (size 5), the adit behind the
-head wall and its entrance, and in a trench (size 6) the buildings, the street and the lamps.
+head wall and its entrance, and in a trench (size 6) the buildings, the street and the lamps. A haven (size 7 and up)
+keeps this trench but has concrete walls, and haven_gl.py adds what it holds and its glass roof.
 
 The ground is drawn as if there were no pit, because a height field cannot hold a vertical wall: `mask` cuts the pit's
-footprint out of it (the stencil), and the quarry draws everything below the rim itself. For the shadows the same cut is
+footprint out of it (the stencil), and the excavation draws everything below the rim itself. For the shadows the same cut is
 made in the shadow map (`cast` first erases the ground over the pit, then draws the walls and boulders).
 
 Everything is built once and kept in GPU buffers; only the walls and the cap over the pit, which follow the rim, are
-made for each quarry, the rest is shared by every quarry. A frame places each quarry (its head wall, turned along its
+made for each excavation, the rest is shared by every excavation. A frame places each excavation (its head wall, turned along its
 axis) and draws a few buffers. The colours are lit on the CPU, as the outposts' are, because the shadow receiver
 (ShadowedSurface) works on lit colours: they are made again only when the sun's direction in the pit's frame moves.
 """
@@ -19,13 +20,14 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 import numpy as np
 from OpenGL import GL
 
+from presentation.scene.artificial.haven_gl import CONCRETE_TILE, Glass, HavenGl
 from presentation.scene.artificial.static_mesh import Mesh, Quads
-from universe.artifacts.settlements.quarry import (
+from universe.artifacts.settlements.excavation import (
     ADIT_HEIGHT, ADIT_LENGTH, ADIT_WIDTH, BOULDERS, FLOOR_HEIGHT, LENGTH, WIDTH)
 
 if TYPE_CHECKING:
     from presentation.scene.surface_light import SurfaceLight
-    from universe.artifacts.settlements.quarry import Quarry
+    from universe.artifacts.settlements.excavation import Excavation
     from universe.bodies.terrain import Pit
     from universe.bodies.world import World
 
@@ -134,13 +136,13 @@ def _lump(centre: np.ndarray, radius: float, generator: np.random.Generator
     return quads, normals, 0.8 + 0.4 * generator.random(len(quads))
 
 
-def _build_lamps(quarry: Quarry) -> Tuple[Mesh, Mesh]:
+def _build_lamps(excavation: Excavation) -> Tuple[Mesh, Mesh]:
     """The construction lamps' heads (bright lanterns, unlit) and their glow: two crossed halos round each head and a
-    soft pool of light on the ground under it, both drawn added to what is behind them (see QuarryGl.draw_unlit)."""
+    soft pool of light on the ground under it, both drawn added to what is behind them (see ExcavationGl.draw_unlit)."""
     heads = Quads()
     glow = Quads()
     uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
-    for along, across in quarry.lamps:
+    for along, across in excavation.lamps:
         low, high, half = LAMP_HEIGHT, LAMP_HEIGHT + 0.4, 0.5
         corners = [(along - half, across - half), (along + half, across - half), (along + half, across + half),
                    (along - half, across + half)]
@@ -186,7 +188,7 @@ def _far_tunnel(geometry: Quads) -> None:
                      normal=(0.0, -1.0, 0.0), colour=LAMP_LIGHT)
 
 
-def _build_trench(quarry: Quarry) -> Mesh:
+def _build_trench(excavation: Excavation) -> Mesh:
     """The trench's own geometry, in the pit's frame: the street and its white line, the lamps, the buildings (each in
     carved hole, half of it in the rock, the hole's inside drawn here) and the far tunnel's mouth."""
     geometry = Quads()
@@ -200,16 +202,16 @@ def _build_trench(quarry: Quarry) -> Mesh:
                      normal=(0.0, 1.0, 0.0), colour=LINE)
         along += 12.0
     _far_tunnel(geometry)
-    for along, across in quarry.lamps:  # the construction lamps' poles (the heads glow: see _build_lamps)
+    for along, across in excavation.lamps:  # the construction lamps' poles (the heads glow: see _build_lamps)
         geometry.add([(along - 0.15, 0.0, across), (along + 0.15, 0.0, across), (along + 0.15, 7.0, across),
                       (along - 0.15, 7.0, across)], normal=(0.0, 0.0, 1.0), colour=POLE)
         geometry.add([(along, 0.0, across - 0.15), (along, 0.0, across + 0.15), (along, 7.0, across + 0.15),
                       (along, 7.0, across - 0.15)], normal=(1.0, 0.0, 0.0), colour=POLE)
-    for building in quarry.buildings:
+    for building in excavation.buildings:
         a0, a1 = building.along - building.width / 2.0, building.along + building.width / 2.0
         wall = building.side * half
-        front = building.side * (half - building.depth / 2.0)
-        back = building.side * (half + building.depth / 2.0)
+        front = building.side * (half - building.standing)
+        back = building.side * (half + building.depth * building.embed)
         face = building.side * (half - 0.7)  # the hole's opening, just in front of the wall's surface
         h = building.height
         geometry.add([(a0, 0.0, face), (a1, 0.0, face), (a1, 0.0, back), (a0, 0.0, back)], normal=(0.0, 1.0, 0.0),
@@ -222,7 +224,7 @@ def _build_trench(quarry: Quarry) -> Mesh:
                      colour=CAVITY)
         geometry.add([(a0, 0.0, back), (a1, 0.0, back), (a1, h, back), (a0, h, back)],
                      normal=(0.0, 0.0, -float(building.side)), colour=CAVITY)
-        if not building.built:
+        if not building.built or excavation.haven:  # a haven's are drawn by HavenGl, with windows
             continue
         floors = int(h // FLOOR_HEIGHT)
         front_normal = (0.0, 0.0, -float(building.side))
@@ -269,7 +271,7 @@ def _build_trench(quarry: Quarry) -> Mesh:
 
 
 class _Shared:
-    """What every quarry has the same: the floor, the boulders, the adit, the entrance and its details, and the
+    """What every excavation has the same: the floor, the boulders, the adit, the entrance and its details, and the
     textures."""
 
     def __init__(self) -> None:
@@ -315,7 +317,7 @@ class _Shared:
 
     @property
     def boulders(self) -> Mesh:
-        """The boulders, made when a quarry of size 5 first needs them (a trench has none)."""
+        """The boulders, made when an excavation of size 5 first needs them (a trench has none)."""
         if self._boulders_mesh is None:
             self._boulders_mesh = self._make_boulders()
         return self._boulders_mesh
@@ -442,33 +444,34 @@ class _Shared:
 
 
 class _Rim:
-    """What follows the height of a pit's rim, made for each quarry: its walls, and the cap over it."""
+    """What follows the height of a pit's rim, made for each excavation: its walls, and the cap over it."""
 
-    def __init__(self, walls: Mesh, cap: Mesh) -> None:
+    def __init__(self, walls: Mesh, cap: Mesh, glass: Optional[Glass] = None) -> None:
         self.walls = walls
         self.cap = cap
+        self.glass = glass  # a haven's roof
 
 
-class QuarryGl:
-    """Draws the quarries of the outposts."""
+class ExcavationGl:
+    """Draws the excavations of the outposts."""
 
     _shared: Optional[_Shared] = None
     _rims: Dict[Pit, _Rim] = {}
-    _trench_mesh: Optional[Mesh] = None
-    _lamp_meshes: Optional[Tuple[Mesh, Mesh]] = None
+    _trench_meshes: Dict[int, Mesh] = {}       # by the haven's size (0: a trench)
+    _lamp_meshes: Dict[int, Tuple[Mesh, Mesh]] = {}
     _masked: bool = False
 
     # region The ground's cut
     @staticmethod
-    def mask(quarries: List[Quarry], world: World, player_x: float, player_z: float) -> None:
+    def mask(excavations: List[Excavation], world: World, player_x: float, player_z: float) -> None:
         """Before the ground is drawn: marks the pits' footprints in the stencil and leaves the stencil test on, so that
         the ground is not drawn there. `unmask` after. Nothing happens if there is no stencil buffer or a Portal's
         window
         is using it (then the pits are not cut out, and the ground covers them)."""
-        QuarryGl._masked = False
-        if not quarries or GL.glGetIntegerv(GL.GL_STENCIL_BITS) == 0 or GL.glIsEnabled(GL.GL_STENCIL_TEST):
+        ExcavationGl._masked = False
+        if not excavations or GL.glGetIntegerv(GL.GL_STENCIL_BITS) == 0 or GL.glIsEnabled(GL.GL_STENCIL_TEST):
             return
-        QuarryGl._ensure()
+        ExcavationGl._ensure()
         GL.glEnable(GL.GL_STENCIL_TEST)
         GL.glStencilMask(MASK_BIT)
         GL.glClearStencil(0)
@@ -479,10 +482,10 @@ class QuarryGl:
         GL.glDepthMask(False)
         depth_test = GL.glIsEnabled(GL.GL_DEPTH_TEST)
         GL.glDisable(GL.GL_DEPTH_TEST)
-        for quarry in quarries:
+        for excavation in excavations:
             GL.glPushMatrix()
-            GL.glMultMatrixd(QuarryGl._matrix(quarry, player_x, player_z))
-            QuarryGl._rim(quarry, world).cap.draw_depth()
+            GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
+            ExcavationGl._rim(excavation, world).cap.draw_depth()
             GL.glPopMatrix()
         if depth_test:
             GL.glEnable(GL.GL_DEPTH_TEST)
@@ -490,40 +493,42 @@ class QuarryGl:
         GL.glDepthMask(True)
         GL.glStencilFunc(GL.GL_NOTEQUAL, MASK_BIT, MASK_BIT)
         GL.glStencilOp(GL.GL_KEEP, GL.GL_KEEP, GL.GL_KEEP)
-        QuarryGl._masked = True
+        ExcavationGl._masked = True
 
     @staticmethod
     def unmask() -> None:
         """After the ground is drawn."""
-        if QuarryGl._masked:
+        if ExcavationGl._masked:
             GL.glDisable(GL.GL_STENCIL_TEST)
             GL.glStencilMask(0xFF)
-            QuarryGl._masked = False
+            ExcavationGl._masked = False
     # endregion
 
     # region Drawing
     @staticmethod
-    def draw(quarries: List[Quarry], world: World, player_x: float, player_z: float, light: SurfaceLight) -> None:
+    def draw(excavations: List[Excavation], world: World, player_x: float, player_z: float, light: SurfaceLight) -> None:
         """What the sun lights: the floor, walls, boulders and the entrance. Call it where the shadows are received."""
-        if not quarries:
+        if not excavations:
             return
-        shared = QuarryGl._ensure()
+        shared = ExcavationGl._ensure()
         GL.glEnable(GL.GL_DEPTH_TEST)
         tint = np.array(light.tint, dtype=np.float64)
         sun = np.array([light.sun.x, light.sun.y, light.sun.z])
-        for quarry in quarries:
-            local_sun = QuarryGl._local(quarry, sun)
-            rim = QuarryGl._rim(quarry, world)
+        for excavation in excavations:
+            local_sun = ExcavationGl._local(excavation, sun)
+            rim = ExcavationGl._rim(excavation, world)
             GL.glPushMatrix()
-            GL.glMultMatrixd(QuarryGl._matrix(quarry, player_x, player_z))
+            GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
             shared.floor.light(local_sun, tint)
             shared.floor.draw(shared.grain)
-            if quarry.trench:
-                geometry = QuarryGl._trench(quarry)
+            if excavation.trench:
+                geometry = ExcavationGl._trench(excavation)
                 rim.walls.light(local_sun, tint)
-                rim.walls.draw(shared.strata)
+                rim.walls.draw(HavenGl.concrete() if excavation.haven else shared.strata)
                 geometry.light(local_sun, WHITE)
                 geometry.draw()
+                if excavation.haven:
+                    HavenGl.draw(excavation, local_sun, tint)
             else:
                 rim.walls.light(local_sun, tint)
                 rim.walls.draw(shared.strata)
@@ -536,27 +541,30 @@ class QuarryGl:
             GL.glPopMatrix()
 
     @staticmethod
-    def draw_unlit(quarries: List[Quarry], player_x: float, player_z: float) -> None:
+    def draw_unlit(excavations: List[Excavation], player_x: float, player_z: float) -> None:
         """The adits and the trench's lamps, whose light is their own: draw them outside the shadows."""
-        if not quarries:
+        if not excavations:
             return
-        shared = QuarryGl._ensure()
+        shared = ExcavationGl._ensure()
         GL.glEnable(GL.GL_DEPTH_TEST)
-        for quarry in quarries:
+        for excavation in excavations:
             GL.glPushMatrix()
-            GL.glMultMatrixd(QuarryGl._matrix(quarry, player_x, player_z))
+            GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
             shared.adit.draw()
             shared.beacons.draw()
-            if quarry.trench:
-                QuarryGl._draw_lamps(quarry, shared.glow)
+            if excavation.trench:
+                ExcavationGl._draw_lamps(excavation, shared.glow)
+            glass = ExcavationGl._rims[excavation.pit].glass if excavation.pit in ExcavationGl._rims else None
+            if glass is not None:
+                HavenGl.draw_glass(glass)
             GL.glPopMatrix()
 
     @staticmethod
-    def _draw_lamps(quarry: Quarry, glow_texture: int) -> None:
+    def _draw_lamps(excavation: Excavation, glow_texture: int) -> None:
         """The trench's lamps: the lanterns, then their halos and pools added over the scene (no depth writes)."""
-        if QuarryGl._lamp_meshes is None:
-            QuarryGl._lamp_meshes = _build_lamps(quarry)
-        heads, glow = QuarryGl._lamp_meshes
+        if excavation.haven not in ExcavationGl._lamp_meshes:
+            ExcavationGl._lamp_meshes[excavation.haven] = _build_lamps(excavation)
+        heads, glow = ExcavationGl._lamp_meshes[excavation.haven]
         heads.draw()
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE)
@@ -566,23 +574,23 @@ class QuarryGl:
         GL.glDisable(GL.GL_BLEND)
 
     @staticmethod
-    def cast(quarries: List[Quarry], world: World, player_x: float, player_z: float) -> None:
+    def cast(excavations: List[Excavation], world: World, player_x: float, player_z: float) -> None:
         """Into a shadow cascade (its matrices set by the caller, the ground drawn): the ground over each pit erased
             from
         its depth, then the walls and the boulders drawn in, which cast the pit's shadows."""
-        shared = QuarryGl._ensure()
-        for quarry in quarries:
-            rim = QuarryGl._rim(quarry, world)
+        shared = ExcavationGl._ensure()
+        for excavation in excavations:
+            rim = ExcavationGl._rim(excavation, world)
             GL.glPushMatrix()
-            GL.glMultMatrixd(QuarryGl._matrix(quarry, player_x, player_z))
+            GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
             GL.glDepthFunc(GL.GL_ALWAYS)
             GL.glDepthRange(1.0, 1.0)
             rim.cap.draw_depth()
             GL.glDepthRange(0.0, 1.0)
             GL.glDepthFunc(GL.GL_LESS)
             rim.walls.draw_depth()
-            if quarry.trench:
-                QuarryGl._trench(quarry).draw_depth()
+            if excavation.trench:
+                ExcavationGl._trench(excavation).draw_depth()
             else:
                 shared.boulders.draw_depth()
             GL.glPopMatrix()
@@ -591,45 +599,46 @@ class QuarryGl:
     # region Helpers
     @staticmethod
     def _ensure() -> _Shared:
-        if QuarryGl._shared is None:
-            QuarryGl._shared = _Shared()
-        return QuarryGl._shared
+        if ExcavationGl._shared is None:
+            ExcavationGl._shared = _Shared()
+        return ExcavationGl._shared
 
     @staticmethod
-    def _matrix(quarry: Quarry, player_x: float, player_z: float) -> List[float]:
+    def _matrix(excavation: Excavation, player_x: float, player_z: float) -> List[float]:
         """The pit's frame in the view's: x along the axis, z across, origin at the foot of the head wall's middle. The
         camera is subtracted here, in double precision, as for the outposts."""
-        pit = quarry.pit
+        pit = excavation.pit
         head_x, head_z = pit.x - pit.cos * pit.half_length, pit.z - pit.sin * pit.half_length
         return [pit.cos, 0.0, pit.sin, 0.0, 0.0, 1.0, 0.0, 0.0, -pit.sin, 0.0, pit.cos, 0.0,
                 head_x - player_x, pit.floor, head_z - player_z, 1.0]
 
     @staticmethod
-    def _local(quarry: Quarry, vector: np.ndarray) -> np.ndarray:
+    def _local(excavation: Excavation, vector: np.ndarray) -> np.ndarray:
         """A direction of the surface frame in the pit's frame."""
-        pit = quarry.pit
+        pit = excavation.pit
         return np.array([vector[0] * pit.cos + vector[2] * pit.sin, vector[1],
                          -vector[0] * pit.sin + vector[2] * pit.cos])
 
     @staticmethod
-    def _trench(quarry: Quarry) -> Mesh:
-        """The trench's geometry, the same for every trench (in the pit's frame), made once."""
-        if QuarryGl._trench_mesh is None:
-            QuarryGl._ensure()
-            QuarryGl._trench_mesh = _build_trench(quarry)
-        return QuarryGl._trench_mesh
+    def _trench(excavation: Excavation) -> Mesh:
+        """The trench's geometry, the same for every trench (and for every haven), in the pit's frame, made once."""
+        if excavation.haven not in ExcavationGl._trench_meshes:
+            ExcavationGl._ensure()
+            ExcavationGl._trench_meshes[excavation.haven] = _build_trench(excavation)
+        return ExcavationGl._trench_meshes[excavation.haven]
 
     @staticmethod
-    def _rim(quarry: Quarry, world: World) -> _Rim:
+    def _rim(excavation: Excavation, world: World) -> _Rim:
         """The walls and the cap of a pit, made once from the heights of the rim."""
-        if quarry.pit not in QuarryGl._rims:
-            QuarryGl._ensure()
-            QuarryGl._rims[quarry.pit] = QuarryGl._build_rim(quarry, world)
-        return QuarryGl._rims[quarry.pit]
+        if excavation.pit not in ExcavationGl._rims:
+            ExcavationGl._ensure()
+            ExcavationGl._rims[excavation.pit] = ExcavationGl._build_rim(excavation, world)
+        return ExcavationGl._rims[excavation.pit]
 
     @staticmethod
-    def _build_rim(quarry: Quarry, world: World) -> _Rim:
-        pit = quarry.pit
+    def _build_rim(excavation: Excavation, world: World) -> _Rim:
+        pit = excavation.pit
+        tile = CONCRETE_TILE if excavation.haven else TILE  # the haven's walls are concrete
         length, half = 2 * pit.half_length, pit.half_width - WALL_INSET
 
         def tops(along: np.ndarray, across: np.ndarray) -> np.ndarray:
@@ -641,7 +650,7 @@ class QuarryGl:
 
         quads = Quads()
         steps = max(2, int(length // RIM_SAMPLE))
-        holes = [(b.along - b.width / 2.0, b.along + b.width / 2.0, float(b.side), b.height) for b in quarry.buildings]
+        holes = [(b.along - b.width / 2.0, b.along + b.width / 2.0, float(b.side), b.height) for b in excavation.buildings]
         for side in (1.0, -1.0):
             # the wall is split where the carved holes are, and has no part below each hole's top
             cuts = sorted({float(x) for x in np.linspace(0.0, length, steps + 1)}
@@ -658,21 +667,21 @@ class QuarryGl:
                     continue
                 quads.add([(a0, bottom, side * half), (a1, bottom, side * half), (a1, top[k + 1], side * half),
                            (a0, top[k], side * half)], normal=normal, colour=(255, 255, 255),
-                          uvs=[(a0 / TILE, bottom / TILE), (a1 / TILE, bottom / TILE), (a1 / TILE, top[k + 1] / TILE),
-                               (a0 / TILE, top[k] / TILE)])
+                          uvs=[(a0 / tile, bottom / tile), (a1 / tile, bottom / tile), (a1 / tile, top[k + 1] / tile),
+                               (a0 / tile, top[k] / tile)])
         strips = np.linspace(-half, half, int(2 * half // SLAB) + 1)
         far = tops(np.full_like(strips, length + 1.0), strips)
         for k in range(len(strips) - 1):
             z0, z1 = strips[k], strips[k + 1]
             # a trench's far wall has the tunnel's mouth in it, from the floor to the tunnel's roof
-            bottom = ADIT_HEIGHT if quarry.trench and abs(0.5 * (z0 + z1)) < ADIT_WIDTH / 2.0 else 0.0
+            bottom = ADIT_HEIGHT if excavation.trench and abs(0.5 * (z0 + z1)) < ADIT_WIDTH / 2.0 else 0.0
             if far[k] <= bottom and far[k + 1] <= bottom:
                 continue
             quads.add([(length - WALL_INSET, bottom, z0), (length - WALL_INSET, bottom, z1),
                        (length - WALL_INSET, far[k + 1], z1), (length - WALL_INSET, far[k], z0)],
                       normal=(-1.0, 0.0, 0.0), colour=(255, 255, 255),
-                      uvs=[(z0 / TILE, bottom / TILE), (z1 / TILE, bottom / TILE), (z1 / TILE, far[k + 1] / TILE),
-                           (z0 / TILE, far[k] / TILE)])
+                      uvs=[(z0 / tile, bottom / tile), (z1 / tile, bottom / tile), (z1 / tile, far[k + 1] / tile),
+                           (z0 / tile, far[k] / tile)])
         slabs = np.linspace(-pit.half_width, pit.half_width, int(2 * pit.half_width // SLAB) + 1)
         middle = 0.5 * (slabs[:-1] + slabs[1:])
         head = tops(np.full_like(middle, -2.0), middle)
@@ -682,13 +691,13 @@ class QuarryGl:
             if head[k] > bottom:
                 quads.add([(WALL_INSET, bottom, z0), (WALL_INSET, bottom, z1), (WALL_INSET, head[k], z1),
                            (WALL_INSET, head[k], z0)], normal=(1.0, 0.0, 0.0), colour=(255, 255, 255),
-                          uvs=[(z0 / TILE, bottom / TILE), (z1 / TILE, bottom / TILE), (z1 / TILE, head[k] / TILE),
-                               (z0 / TILE, head[k] / TILE)])
+                          uvs=[(z0 / tile, bottom / tile), (z1 / tile, bottom / tile), (z1 / tile, head[k] / tile),
+                               (z0 / tile, head[k] / tile)])
         # the cap: the ground over the whole footprint, as the terrain draws it, to cut out and to erase
         cap_along = np.linspace(0.0, length, int(length // CAP_SAMPLE) + 1)
         cap_across = np.linspace(-pit.half_width, pit.half_width, int(2 * pit.half_width // CAP_SAMPLE) + 1)
         grid_a, grid_z = np.meshgrid(cap_along, cap_across, indexing='ij')
         grid = np.stack([grid_a, tops(grid_a, grid_z), grid_z], axis=-1)
         cap_quads = np.stack([grid[:-1, :-1], grid[1:, :-1], grid[1:, 1:], grid[:-1, 1:]], axis=2).reshape(-1, 3)
-        return _Rim(quads.mesh(lit=True), Mesh(cap_quads))
+        return _Rim(quads.mesh(lit=True), Mesh(cap_quads), HavenGl.build_glass(excavation, world) if excavation.haven else None)
     # endregion

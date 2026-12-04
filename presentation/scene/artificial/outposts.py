@@ -168,7 +168,7 @@ class Outposts:
         if kind == 'annex':
             return Outposts._get_annex_texture()
         if kind == 'poster' and path is not None:
-            return Outposts._get_poster_texture(path)
+            return Outposts.poster_texture(path)
         return Outposts._get_texture()
 
     @staticmethod
@@ -434,7 +434,7 @@ class Outposts:
         return Outposts._annex_texture_id
 
     @staticmethod
-    def _get_poster_texture(path: str) -> int:
+    def poster_texture(path: str) -> int:
         if path not in Outposts._poster_texture_ids:
             with frame_watch.timed('poster texture'):
                 Outposts._poster_texture_ids[path] = Outposts._upload(path, 'Poster', (64, 64), (120, 120, 120))
