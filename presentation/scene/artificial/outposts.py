@@ -46,7 +46,7 @@ from OpenGL import GL
 from common.frame_watch import frame_watch
 from common.paths import resource_path
 from .annex_dish import dish_faces
-from .outpost_poster import poster_for
+from .outpost_poster import board_width
 from .outpost_yard import billboard_faces, mast_faces, poster_quad, yard_faces
 
 if TYPE_CHECKING:
@@ -261,27 +261,26 @@ class Outposts:
             back = -outpost.DEPTH / 2.0 - outpost.PAD_MARGIN
             faces(yard_faces(outpost.seed, left, left + outpost.square_width, back, back + outpost.PAD_SQUARE))
             faces(mast_faces(outpost.HEIGHT))
-            path, board_width = poster_for(outpost)
+            board = board_width(outpost.poster)
             board_x, board_z = outpost.pad_centres()[-1][0], back + BILLBOARD_FROM_BACK
-            faces(billboard_faces(board_x, board_z, board_width))
-            if path is None:  # an entity without a poster: a plain grey board
-                points, face_uvs, (nx, ny, nz) = poster_quad(board_x, board_z, board_width)
+            faces(billboard_faces(board_x, board_z, board))
+            if outpost.poster is None:  # an entity without a poster: a plain grey board
+                points, face_uvs, (nx, ny, nz) = poster_quad(board_x, board_z, board)
                 quad(ANNEX_STEEL, (nx * cos_a + nz * sin_a, ny, -nx * sin_a + nz * cos_a),
                      [corner(*point) for point in points], face_uvs)
 
     @staticmethod
     def _draw_poster(outpost: Outpost, player_x: float, player_z: float, light: SurfaceLight) -> None:
         """The billboard's poster, if its entity has one, with a texture of its own."""
-        path, board_width = poster_for(outpost)
-        if path is None:
+        if outpost.poster is None:
             return
         angle = math.radians(outpost.orientation)
         cos_a, sin_a = math.cos(angle), math.sin(angle)
         corner = Outposts._corner_maker(outpost, player_x, player_z)
         board_x = outpost.pad_centres()[-1][0]
         board_z = -outpost.DEPTH / 2.0 - outpost.PAD_MARGIN + BILLBOARD_FROM_BACK
-        points, face_uvs, (nx, ny, nz) = poster_quad(board_x, board_z, board_width)
-        GL.glBindTexture(GL.GL_TEXTURE_2D, Outposts._get_poster_texture(path))
+        points, face_uvs, (nx, ny, nz) = poster_quad(board_x, board_z, board_width(outpost.poster))
+        GL.glBindTexture(GL.GL_TEXTURE_2D, Outposts._get_poster_texture(outpost.poster))
         Outposts._quad(light, (0, 0, 1, 1), (1, 1), (nx * cos_a + nz * sin_a, ny, -nx * sin_a + nz * cos_a),
                        [corner(*point) for point in points], face_uvs)
 

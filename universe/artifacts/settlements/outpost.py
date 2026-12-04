@@ -12,9 +12,9 @@ from universe.artifacts.settlements.focus_weights import FocusReason, focus_reas
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, ENGINEER, FARMER, CHIEF_KOMISAR, \
-    RESEARCHER, SECURITY, SMITH, STEVEDORE, Role
+    JANITOR, RESEARCHER, SECURITY, SMITH, STEVEDORE, Role
 from universe.bodies.rocky_world import RockyWorld
-from universe.artifacts.settlements import quarry
+from universe.artifacts.settlements import poster, quarry
 from universe.artifacts.settlements.settlement_kind import SettlementKind
 from universe.bodies.world_surface import SurfaceType
 # re-exported: the outposts' staff rota (SHIFT_HOURS) is read from here too
@@ -86,12 +86,14 @@ class Outpost(Settlement):
     # The teams each size adds to the staff, from that size on: a size 2 outpost has one team of stevedores, a size 3
     # one more, a Komisar (a leader on duty all the time, as at the portal base; the coordinator still decides when
     # a pilot may leave, and has an office, see SIZE_OFFICES) and a team of security; from size 4, builders in two
-    # teams; from size 5, four more builder teams and one of administrators.
+    # teams; from size 5, four more builder teams and one of administrators; from size 6, four more builder teams, one
+    # more of administrators and two of janitors.
     SIZE_GENERIC_TEAMS: Dict[int, Dict[Role, int]] = {
         2: {STEVEDORE: 1},
         3: {STEVEDORE: 1, CHIEF_KOMISAR: 1, SECURITY: 1},
         4: {BUILDER: 2},
         5: {BUILDER: 4, BUREAUCRAT: 1},
+        6: {BUILDER: 4, BUREAUCRAT: 1, JANITOR: 2},
     }
     # The offices a size adds: the Komisar has one, in the Offices of the settlement screen, not a place in the chat.
     SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_KOMISAR}
@@ -108,15 +110,23 @@ class Outpost(Settlement):
     _FOCUS_SPECIALISTS: Dict[SettlementFocus, Dict[Role, int]] = {
         SettlementFocus.ADMINISTRATION: {BUREAUCRAT: 1},
         SettlementFocus.DEFENCE: {SECURITY: 1, CHIEF_CAPTAIN: 1},
-        SettlementFocus.LIFE_SUPPORT: {FARMER: 2},
+        SettlementFocus.LIFE_SUPPORT: {FARMER: 1},
         SettlementFocus.INDUSTRY: {ENGINEER: 1},
         SettlementFocus.RESEARCH: {RESEARCHER: 1},
         SettlementFocus.RESOURCE_EXTRACTION: {SMITH: 1},
     }
-    # The teams a size adds from that size on, by the outpost's focus.
+    # The teams a size adds from that size on, by the outpost's focus. From size 6 each focus has four specialist teams.
     SIZE_FOCUS_TEAMS: Dict[int, Dict[SettlementFocus, Dict[Role, int]]] = {
         4: _FOCUS_SPECIALISTS,
         5: {**_FOCUS_SPECIALISTS, SettlementFocus.DEFENCE: {SECURITY: 1}},
+        6: {
+            SettlementFocus.ADMINISTRATION: {BUREAUCRAT: 2},
+            SettlementFocus.DEFENCE: {SECURITY: 2},
+            SettlementFocus.LIFE_SUPPORT: {FARMER: 2},
+            SettlementFocus.INDUSTRY: {ENGINEER: 2},
+            SettlementFocus.RESEARCH: {RESEARCHER: 2},
+            SettlementFocus.RESOURCE_EXTRACTION: {SMITH: 2},
+        },
     }
 
     def __init__(self, planet: RockyWorld, number: int, saved_alterations: Optional[dict],
@@ -158,9 +168,20 @@ class Outpost(Settlement):
                 self.set_altered()
         planet.terrain.add_platform(self.longitude, self.latitude)   # the ground is graded under the site
         self.quarry: Optional[quarry.Quarry] = None
+        self.poster: Optional[str] = None  # the billboard's poster today, chosen in prepare
         if self.size >= quarry.FROM_SIZE:
-            self.quarry = quarry.Quarry.place(planet.terrain, self.longitude, self.latitude, self.seed)
+            self.quarry = quarry.Quarry.place(planet.terrain, self.longitude, self.latitude, self.seed,
+                                              trench=self.size >= quarry.TRENCH_FROM_SIZE)
             planet.terrain.add_pit(self.quarry.pit)
+
+    def prepare(self) -> Settlement:
+        super().prepare()
+        import game_environment as gem  # local: the environment imports the galaxy
+        entity = self.stellar_system.political_entity
+        assert entity is not None, "Outposts exist only in systems with a political entity"
+        day = gem.current_environment.date_time.date().toordinal()
+        self.poster = poster.choose(self.seed, entity.name, day)
+        return self
 
     def get_max_maintenance(self) -> float:
         return 0.8
