@@ -88,7 +88,8 @@ class Rocks:
             Rocks._cast(shadow, cascade, ship, km2s, outposts, light)
 
         quarries = [o.quarry for o in outposts if o.quarry is not None] if world is not None else []
-        QuarryGl.mask(quarries, world, ship.position.x, ship.position.z)  # the pits are cut out of the ground
+        with frame_watch.timed('quarry cut'):
+            QuarryGl.mask(quarries, world, ship.position.x, ship.position.z)  # the pits are cut out of the ground
         if world is None or not TerrainGl.draw(world, ship, light, shadows, casters):  # relief draws its own ground
             Rocks._draw_ground(light)
         QuarryGl.unmask()
@@ -101,6 +102,7 @@ class Rocks:
             Outposts.draw(outposts, ship.position.x, ship.position.z, light)
             if world is not None:
                 QuarryGl.draw(quarries, world, ship.position.x, ship.position.z, light)
+                frame_watch.mark('quarries')
         QuarryGl.draw_unlit(quarries, ship.position.x, ship.position.z)
         frame_watch.mark('ore fields, mines, outposts')
 
@@ -147,9 +149,10 @@ class Rocks:
         GL.glLoadIdentity()
         GL.glTranslatef(0.0, -y, 0.0)
         if near_quarries:  # first: it erases the ground over the pits from the depth, what is cast in them comes after
-            QuarryGl.cast(near_quarries, world, x, z)
+            with frame_watch.timed('quarry shadows'):
+                QuarryGl.cast(near_quarries, world, x, z)
         RockBatches.cast(near_km2s, x, z, shadow.render_matrices[cascade], y)
-        Outposts.draw(near_outposts, x, z, light)
+        Outposts.cast(near_outposts, x, z)
         GL.glPopMatrix()
         GL.glMatrixMode(GL.GL_PROJECTION)
         GL.glPopMatrix()

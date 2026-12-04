@@ -100,18 +100,18 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-03 (9/13)
 
-> STARTED: Extra time: 214h00' + 4:15-
-
   * talk_: STEVEDORE
   * Dialog on outpost gives the reasons of the focus, extracted from the code.
   * Outposts Size 5 - present.
   * Outposts size 5 - structure.
-
-
-
-
   * Outposts Size 6 - present.
   * Outposts size 6 - structure.
+
+> STARTED: Extra time: 214h00' + 4:15-5:15 + 8:30 -
+
+
+
+
   * talk_: LIEUTENANT
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
 

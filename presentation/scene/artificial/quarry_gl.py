@@ -1,6 +1,6 @@
 """The quarry of an outpost, drawn in the frame of its pit (x along the axis from the head wall, y up from the floor, z
-across): the pit itself (floor and layered walls), the boulders left standing in it, the adit behind the head wall and its
-entrance.
+across): the pit itself (floor and layered walls), the boulders left standing in it (size 5), the adit behind the
+head wall and its entrance, and in a trench (size 6) the buildings, the street and the lamps.
 
 The ground is drawn as if there were no pit, because a height field cannot hold a vertical wall: `mask` cuts the pit's
 footprint out of it (the stencil), and the quarry draws everything below the rim itself. For the shadows the same cut is
@@ -14,13 +14,14 @@ axis) and draws a few buffers. The colours are lit on the CPU, as the outposts' 
 
 from __future__ import annotations
 import math
-from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 import numpy as np
 from OpenGL import GL
 
-from presentation.constants import SURFACE_STARLIGHT
-from universe.artifacts.settlements.quarry import ADIT_HEIGHT, ADIT_LENGTH, ADIT_WIDTH, BOULDERS, LENGTH, WIDTH
+from presentation.scene.artificial.static_mesh import Mesh, Quads
+from universe.artifacts.settlements.quarry import (
+    ADIT_HEIGHT, ADIT_LENGTH, ADIT_WIDTH, BOULDERS, FLOOR_HEIGHT, LENGTH, WIDTH)
 
 if TYPE_CHECKING:
     from presentation.scene.surface_light import SurfaceLight
@@ -53,6 +54,14 @@ STEEL = (150, 152, 158)
 ADIT_AMBIENT = 0.22
 NAME_PLATE = (40, 60, 90)
 LAMP_LIGHT = (255, 228, 160)
+ROOF_SHADE = 0.7            # the roof of a building is its facade's colour, this much darker
+DARK_WINDOW = (92, 98, 108)  # windows, unlit: nobody lives in them yet
+DOOR = (70, 60, 56)
+CAVITY = (58, 48, 38)        # the rock inside a carved hole, in its own shadow
+RECESS = (34, 30, 28)
+STREET = (168, 166, 160)
+LINE = (240, 240, 236)       # the street's white line
+POLE = (150, 150, 152)
 MASK_BIT = 0x80           # the stencil bit the pits' footprints are marked in: a Portal's window uses the others
 WHITE = np.array([255.0, 255.0, 255.0])
 
@@ -109,7 +118,8 @@ def _lump(centre: np.ndarray, radius: float, generator: np.random.Generator
         r = np.where(facing > 0, np.minimum(r, c / np.maximum(facing, 1e-9)), r)
     verts = centre + radius * np.maximum(r, 0.2)[..., None] * d * stretch
     following = np.roll(np.arange(nlon), -1)
-    quads = np.stack([verts[:-1, :], verts[1:, :], verts[1:, following], verts[:-1, following]], axis=2).reshape(-1, 4, 3)
+    quads = np.stack([verts[:-1, :], verts[1:, :], verts[1:, following], verts[:-1, following]],
+                     axis=2).reshape(-1, 4, 3)
     normals = np.cross(quads[:, 2] - quads[:, 0], quads[:, 3] - quads[:, 1])
     lengths = np.linalg.norm(normals, axis=1, keepdims=True)
     normals = np.where(lengths > 1e-9, normals / np.maximum(lengths, 1e-9), np.array([0.0, 1.0, 0.0]))
@@ -118,103 +128,112 @@ def _lump(centre: np.ndarray, radius: float, generator: np.random.Generator
     return quads, normals, 0.8 + 0.4 * generator.random(len(quads))
 
 
-def _upload(array: np.ndarray, usage: int = GL.GL_STATIC_DRAW) -> int:
-    buffer = int(GL.glGenBuffers(1))
-    GL.glBindBuffer(GL.GL_ARRAY_BUFFER, buffer)
-    GL.glBufferData(GL.GL_ARRAY_BUFFER, array.nbytes, np.ascontiguousarray(array), usage)
-    return buffer
+def _far_tunnel(geometry: Quads) -> None:
+    """The tunnel beyond the trench's far wall: dark concrete (lit only by its lamps), and black at its far end."""
+    half = ADIT_WIDTH / 2.0
+    end = LENGTH + ADIT_LENGTH
+    dark = tuple(c * ADIT_AMBIENT for c in CONCRETE)
+    floor, roof = 0.0, ADIT_HEIGHT
+    geometry.add([(LENGTH, floor, -half), (end, floor, -half), (end, floor, half), (LENGTH, floor, half)],
+                 normal=(0.0, 1.0, 0.0), colour=dark)
+    geometry.add([(LENGTH, roof, -half), (LENGTH, roof, half), (end, roof, half), (end, roof, -half)],
+                 normal=(0.0, -1.0, 0.0), colour=dark)
+    geometry.add([(LENGTH, floor, -half), (LENGTH, roof, -half), (end, roof, -half), (end, floor, -half)],
+                 normal=(0.0, 0.0, 1.0), colour=dark)
+    geometry.add([(LENGTH, floor, half), (end, floor, half), (end, roof, half), (LENGTH, roof, half)],
+                 normal=(0.0, 0.0, -1.0), colour=dark)
+    geometry.add([(end, floor, -half), (end, floor, half), (end, roof, half), (end, roof, -half)],
+                 normal=(-1.0, 0.0, 0.0), colour=(4, 4, 4))
+    for step in LAMP_STEPS:
+        along = LENGTH + step
+        geometry.add([(along + 0.5, roof - 0.05, -0.6), (along + 0.5, roof - 0.05, 0.6),
+                      (along - 0.5, roof - 0.05, 0.6), (along - 0.5, roof - 0.05, -0.6)],
+                     normal=(0.0, -1.0, 0.0), colour=LAMP_LIGHT)
 
 
-class _Mesh:
-    """Quads kept in GPU buffers. A lit mesh has normals and a material colour (0..255) and is lit on the CPU for the sun
-    (`light`); a baked one has the colours it is drawn with; a plain one has positions only."""
-
-    white: int = 0           # a texture of white, for what is not textured
-
-    def __init__(self, positions: np.ndarray, normals: Optional[np.ndarray] = None,
-                 colours: Optional[np.ndarray] = None, uvs: Optional[np.ndarray] = None, lit: bool = False) -> None:
-        self.count = len(positions)
-        self._position = _upload(positions.astype(np.float32))
-        self._uv = _upload(uvs.astype(np.float32)) if uvs is not None else 0
-        self._normals = normals.astype(np.float32) if lit and normals is not None else None
-        self._material = colours.astype(np.float32) / 255.0 if lit and colours is not None else None
-        self._lit_key: Optional[tuple] = None
-        if self._material is not None:
-            self._colour = _upload(np.zeros((self.count, 3), dtype=np.uint8), GL.GL_DYNAMIC_DRAW)
-        elif colours is not None:
-            self._colour = _upload(colours.astype(np.uint8))
-        else:
-            self._colour = 0
-
-    def light(self, sun: np.ndarray, tint: np.ndarray) -> None:
-        """Lights the mesh for `sun` (a unit vector in the mesh's frame) and a ground colour `tint` (0..255): the colours
-        the surface light would give each face. Skipped when neither has moved."""
-        if self._material is None or self._normals is None:
-            return
-        key = (round(float(sun[0]), 3), round(float(sun[1]), 3), round(float(sun[2]), 3), tuple(float(c) for c in tint))
-        if key == self._lit_key:
-            return
-        self._lit_key = key
-        brightness = SURFACE_STARLIGHT + (1.0 - SURFACE_STARLIGHT) * np.maximum(0.0, self._normals @ sun)
-        colours = np.clip(self._material * (tint * brightness[:, None]), 0, 255).astype(np.uint8)
-        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._colour)
-        GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, colours.nbytes, np.ascontiguousarray(colours))
-
-    def draw(self, texture: int = 0) -> None:
-        GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
-        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._position)
-        GL.glVertexPointer(3, GL.GL_FLOAT, 0, None)
-        if self._colour:
-            GL.glEnableClientState(GL.GL_COLOR_ARRAY)
-            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._colour)
-            GL.glColorPointer(3, GL.GL_UNSIGNED_BYTE, 0, None)
-        GL.glEnable(GL.GL_TEXTURE_2D)
-        GL.glBindTexture(GL.GL_TEXTURE_2D, texture if (texture and self._uv) else _Mesh.white)
-        if self._uv and texture:
-            GL.glEnableClientState(GL.GL_TEXTURE_COORD_ARRAY)
-            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._uv)
-            GL.glTexCoordPointer(2, GL.GL_FLOAT, 0, None)
-        GL.glDrawArrays(GL.GL_QUADS, 0, self.count)
-        self._end()
-
-    def draw_depth(self) -> None:
-        """The positions alone, for the depth passes."""
-        GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
-        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._position)
-        GL.glVertexPointer(3, GL.GL_FLOAT, 0, None)
-        GL.glDrawArrays(GL.GL_QUADS, 0, self.count)
-        self._end()
-
-    @staticmethod
-    def _end() -> None:
-        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
-        for state in (GL.GL_VERTEX_ARRAY, GL.GL_COLOR_ARRAY, GL.GL_TEXTURE_COORD_ARRAY):
-            GL.glDisableClientState(state)
-        GL.glDisable(GL.GL_TEXTURE_2D)
-
-
-class _Quads:
-    """Quads collected one by one, to be made into a mesh."""
-
-    def __init__(self) -> None:
-        self.positions: List[Sequence[float]] = []
-        self.normals: List[Sequence[float]] = []
-        self.colours: List[Sequence[float]] = []
-        self.uvs: List[Sequence[float]] = []
-
-    def add(self, points: Sequence[Sequence[float]], normal: Optional[Sequence[float]] = None,
-            colour: Optional[Sequence[float]] = None, uvs: Optional[Sequence[Sequence[float]]] = None) -> None:
-        self.positions.extend(points)
-        if normal is not None:
-            self.normals.extend([normal] * 4)
-        if colour is not None:
-            self.colours.extend([colour] * 4)
-        if uvs is not None:
-            self.uvs.extend(uvs)
-
-    def mesh(self, lit: bool = False) -> _Mesh:
-        return _Mesh(np.array(self.positions), np.array(self.normals) if self.normals else None,
-                     np.array(self.colours) if self.colours else None, np.array(self.uvs) if self.uvs else None, lit)
+def _build_trench(quarry: Quarry) -> Mesh:
+    """The trench's own geometry, in the pit's frame: the street and its white line, the lamps, the buildings (each in
+    carved hole, half of it in the rock, the hole's inside drawn here) and the far tunnel's mouth."""
+    geometry = Quads()
+    half = WIDTH / 2.0
+    geometry.add([(0.0, 0.05, -6.0), (LENGTH, 0.05, -6.0), (LENGTH, 0.05, 6.0), (0.0, 0.05, 6.0)],
+                 normal=(0.0, 1.0, 0.0),
+                 colour=STREET)
+    along = 4.0
+    while along < LENGTH - 4.0:  # the white line: 3 m dashes, 9 m apart, 0.12 m wide
+        geometry.add([(along, 0.07, -0.06), (along + 3.0, 0.07, -0.06), (along + 3.0, 0.07, 0.06), (along, 0.07, 0.06)],
+                     normal=(0.0, 1.0, 0.0), colour=LINE)
+        along += 12.0
+    _far_tunnel(geometry)
+    for along, across in quarry.lamps:  # the construction lamps: a pole, and a head that lights the ground
+        geometry.add([(along - 0.15, 0.0, across), (along + 0.15, 0.0, across), (along + 0.15, 7.0, across),
+                      (along - 0.15, 7.0, across)], normal=(0.0, 0.0, 1.0), colour=POLE)
+        geometry.add([(along, 0.0, across - 0.15), (along, 0.0, across + 0.15), (along, 7.0, across + 0.15),
+                      (along, 7.0, across - 0.15)], normal=(1.0, 0.0, 0.0), colour=POLE)
+        geometry.add([(along - 0.5, 7.2, across - 0.5), (along + 0.5, 7.2, across - 0.5),
+                      (along + 0.5, 7.2, across + 0.5),
+                      (along - 0.5, 7.2, across + 0.5)], normal=(0.0, 1.0, 0.0), colour=LAMP_LIGHT)
+    for building in quarry.buildings:
+        a0, a1 = building.along - building.width / 2.0, building.along + building.width / 2.0
+        wall = building.side * half
+        front = building.side * (half - building.depth / 2.0)
+        back = building.side * (half + building.depth / 2.0)
+        face = building.side * (half - 0.7)  # the hole's opening, just in front of the wall's surface
+        h = building.height
+        geometry.add([(a0, 0.0, face), (a1, 0.0, face), (a1, 0.0, back), (a0, 0.0, back)], normal=(0.0, 1.0, 0.0),
+                     colour=CAVITY)
+        geometry.add([(a0, h, face), (a0, h, back), (a1, h, back), (a1, h, face)], normal=(0.0, -1.0, 0.0),
+                     colour=CAVITY)
+        geometry.add([(a0, 0.0, face), (a0, 0.0, back), (a0, h, back), (a0, h, face)], normal=(1.0, 0.0, 0.0),
+                     colour=CAVITY)
+        geometry.add([(a1, 0.0, face), (a1, h, face), (a1, h, back), (a1, 0.0, back)], normal=(-1.0, 0.0, 0.0),
+                     colour=CAVITY)
+        geometry.add([(a0, 0.0, back), (a1, 0.0, back), (a1, h, back), (a0, h, back)],
+                     normal=(0.0, 0.0, -float(building.side)), colour=CAVITY)
+        if not building.built:
+            continue
+        floors = int(h // FLOOR_HEIGHT)
+        front_normal = (0.0, 0.0, -float(building.side))
+        for floor in range(floors):
+            y = FLOOR_HEIGHT * floor
+            geometry.add([(a0, y, front), (a1, y, front), (a1, y + FLOOR_HEIGHT, front), (a0, y + FLOOR_HEIGHT, front)],
+                         normal=front_normal, colour=building.colour)
+        roof = tuple(int(c * ROOF_SHADE) for c in building.colour)
+        geometry.add([(a0, h, front), (a1, h, front), (a1, h, wall), (a0, h, wall)], normal=(0.0, 1.0, 0.0),
+                     colour=roof)
+        geometry.add([(a0, 0.0, front), (a0, 0.0, wall), (a0, h, wall), (a0, h, front)], normal=(-1.0, 0.0, 0.0),
+                     colour=building.colour)
+        geometry.add([(a1, 0.0, front), (a1, h, front), (a1, h, wall), (a1, 0.0, wall)], normal=(1.0, 0.0, 0.0),
+                     colour=building.colour)
+        doors = max(1, round(building.width / 14.0))
+        door_width = 1.8 if building.width >= 20.0 else 0.9  # a double door for a wide front, a single one otherwise
+        centres = [a0 + (k + 0.5) * building.width / doors for k in range(doors)]
+        off = front - building.side * 0.05
+        for floor in range(floors):
+            if floor == floors - 1:  # the top floor: no windows
+                continue
+            sill = FLOOR_HEIGHT * floor + 1.0
+            if floor == 0:  # the ground floor: doors, and windows between them
+                for c in centres:
+                    geometry.add([(c - door_width / 2, 0.0, off), (c + door_width / 2, 0.0, off),
+                                  (c + door_width / 2, 2.1, off), (c - door_width / 2, 2.1, off)],
+                                 normal=front_normal, colour=DOOR)
+            a = a0 + 1.5
+            while a + building.window < a1 - 1.5:
+                clear = floor == 0 and any(abs(a + building.window / 2 - c) < door_width / 2 + 1.2 for c in centres)
+                if not clear:
+                    geometry.add([(a, sill, off), (a + building.window, sill, off),
+                                  (a + building.window, sill + 1.2, off), (a, sill + 1.2, off)],
+                                 normal=front_normal, colour=DARK_WINDOW)
+                a += building.window + 2.0
+            for end, normal in ((a0 - 0.05, (-1.0, 0.0, 0.0)), (a1 + 0.05, (1.0, 0.0, 0.0))):
+                c = front + building.side * 1.0
+                while c * building.side < wall * building.side - 1.5:
+                    geometry.add([(end, sill, c), (end, sill, c + building.side * building.window),
+                                  (end, sill + 1.2, c + building.side * building.window), (end, sill + 1.2, c)],
+                                 normal=normal, colour=DARK_WINDOW)
+                    c += building.side * (building.window + 2.5)
+    return geometry.mesh(lit=True)
 
 
 class _Shared:
@@ -222,7 +241,6 @@ class _Shared:
     textures."""
 
     def __init__(self) -> None:
-        _Mesh.white = _texture(np.ones((4, 4)))  # four wide: a row of RGB is then a multiple of 4 bytes
         generator = np.random.default_rng(5)
         rows = np.arange(256)[:, None]
         disp = (20.0 * (_value_noise(256, 256, 40, generator) - 0.5)
@@ -241,27 +259,35 @@ class _Shared:
         self.grain = _texture(0.8 + 0.2 * (0.6 * _value_noise(256, 256, 8, generator)
                                            + 0.4 * _value_noise(256, 256, 32, generator)))
         self.floor = self._floor()
-        self.boulders = self._boulders()
+        self._boulders_mesh: Optional[Mesh] = None
         self.adit = self._adit()
-        self.collar = self._ring(ADIT_WIDTH / 2.0 + BAND, ADIT_WIDTH / 2.0 + BAND + COLLAR, COLLAR_ALONG, CONCRETE, False)
+        self.collar = self._ring(ADIT_WIDTH / 2.0 + BAND, ADIT_WIDTH / 2.0 + BAND + COLLAR, COLLAR_ALONG, CONCRETE,
+                                 False)
         self.band = self._ring(ADIT_WIDTH / 2.0, ADIT_WIDTH / 2.0 + BAND, BAND_ALONG, STEEL, True)
         self.facade = self._facade()
         self.details = self._details()
         self.beacons = self._beacons()
 
     @staticmethod
-    def _floor() -> _Mesh:
+    def _floor() -> Mesh:
         """The pit's floor: the ground's grain, a little darker."""
         half = WIDTH / 2.0
-        quads = _Quads()
+        quads = Quads()
         quads.add([(0.0, 0.0, -half), (LENGTH, 0.0, -half), (LENGTH, 0.0, half), (0.0, 0.0, half)],
                   normal=(0.0, 1.0, 0.0), colour=(255 * FLOOR_TONE,) * 3,
                   uvs=[(0.0, -half / GRAIN_TILE), (LENGTH / GRAIN_TILE, -half / GRAIN_TILE),
                        (LENGTH / GRAIN_TILE, half / GRAIN_TILE), (0.0, half / GRAIN_TILE)])
         return quads.mesh(lit=True)
 
+    @property
+    def boulders(self) -> Mesh:
+        """The boulders, made when a quarry of size 5 first needs them (a trench has none)."""
+        if self._boulders_mesh is None:
+            self._boulders_mesh = self._make_boulders()
+        return self._boulders_mesh
+
     @staticmethod
-    def _boulders() -> _Mesh:
+    def _make_boulders() -> Mesh:
         """Every boulder of BOULDERS: two to four lumps fused together, each seeded by its boulder."""
         positions, normals, tones = [], [], []
         for boulder in BOULDERS:
@@ -276,15 +302,15 @@ class _Shared:
                 normals.append(np.repeat(quad_normals, 4, axis=0))
                 tones.append(np.repeat(quad_tones, 4))
         grey = np.clip(np.concatenate(tones) * BOULDER_GREY * 255.0, 0, 255)
-        return _Mesh(np.concatenate(positions), np.concatenate(normals), np.repeat(grey[:, None], 3, axis=1), lit=True)
+        return Mesh(np.concatenate(positions), np.concatenate(normals), np.repeat(grey[:, None], 3, axis=1), lit=True)
 
     @staticmethod
-    def _adit() -> _Mesh:
+    def _adit() -> Mesh:
         """The adit: dark concrete (baked, unlit) with the lamps by the entrance; its far end is black, out of sight."""
         half = ADIT_WIDTH / 2.0
         end = -ADIT_LENGTH
         dark = tuple(c * ADIT_AMBIENT for c in CONCRETE)
-        quads = _Quads()
+        quads = Quads()
         for points in (
                 [(0, 0, -half), (end, 0, -half), (end, 0, half), (0, 0, half)],
                 [(0, ADIT_HEIGHT, -half), (0, ADIT_HEIGHT, half), (end, ADIT_HEIGHT, half), (end, ADIT_HEIGHT, -half)],
@@ -322,10 +348,10 @@ class _Shared:
         return 0.7 + 0.55 * max(0.0, math.cos(angle - 1.9)) ** 6
 
     @staticmethod
-    def _ring(r0: float, r1: float, along: float, colour: Tuple[int, int, int], metal: bool) -> _Mesh:
+    def _ring(r0: float, r1: float, along: float, colour: Tuple[int, int, int], metal: bool) -> Mesh:
         """A ring of the entrance between two radii: its normal is the pit's, u runs round it, v across it."""
         outer, inner = _Shared._arch(r1, along), _Shared._arch(r0, along)
-        quads = _Quads()
+        quads = Quads()
         arc = 0.0
         for i in range(len(outer) - 1):
             seg = math.dist(outer[i], outer[i + 1])
@@ -339,24 +365,25 @@ class _Shared:
         return quads.mesh(lit=True)
 
     @staticmethod
-    def _facade() -> _Mesh:
+    def _facade() -> Mesh:
         """The concrete face round the entrance, which makes it read as a structure from afar: slabs across, the opening
         left out of the lower middle."""
-        quads = _Quads()
+        quads = Quads()
         edges = np.arange(-FACADE_HALF, FACADE_HALF + 1e-6, 2.0)
         for z0, z1 in zip(edges[:-1], edges[1:]):
             bottom = ADIT_HEIGHT if abs(0.5 * (z0 + z1)) < ADIT_WIDTH / 2.0 else 0.0
             quads.add([(FACADE_ALONG, bottom, z0), (FACADE_ALONG, bottom, z1), (FACADE_ALONG, FACADE_HEIGHT, z1),
                        (FACADE_ALONG, FACADE_HEIGHT, z0)], normal=(1.0, 0.0, 0.0), colour=CONCRETE,
                       uvs=[(z0 / GRAIN_TILE, bottom / GRAIN_TILE), (z1 / GRAIN_TILE, bottom / GRAIN_TILE),
-                           (z1 / GRAIN_TILE, FACADE_HEIGHT / GRAIN_TILE), (z0 / GRAIN_TILE, FACADE_HEIGHT / GRAIN_TILE)])
+                           (z1 / GRAIN_TILE, FACADE_HEIGHT / GRAIN_TILE),
+                           (z0 / GRAIN_TILE, FACADE_HEIGHT / GRAIN_TILE)])
         return quads.mesh(lit=True)
 
     @staticmethod
-    def _beacons() -> _Mesh:
+    def _beacons() -> Mesh:
         """The lamps of the entrance, unlit so that they show in the dark: a floodlight on each top corner of the face
         and a row of lamps round the arch."""
-        quads = _Quads()
+        quads = Quads()
         along = PLATE_ALONG + 0.1
         spots = [(FACADE_HEIGHT - 1.0, -FACADE_HALF + 3.0, 0.7), (FACADE_HEIGHT - 1.0, FACADE_HALF - 3.0, 0.7)]
         radius = ADIT_WIDTH / 2.0 + BAND + COLLAR + 0.9
@@ -369,11 +396,11 @@ class _Shared:
         return quads.mesh()
 
     @staticmethod
-    def _details() -> _Mesh:
+    def _details() -> Mesh:
         """The name plate above the entrance."""
         half = ADIT_WIDTH / 2.0
         top = ARCH_LIFT + half + BAND + COLLAR + 1.4
-        quads = _Quads()
+        quads = Quads()
         quads.add([(PLATE_ALONG, top, -3.5), (PLATE_ALONG, top, 3.5), (PLATE_ALONG, top + 1.4, 3.5),
                    (PLATE_ALONG, top + 1.4, -3.5)],
                   normal=(1.0, 0.0, 0.0), colour=NAME_PLATE)
@@ -383,7 +410,7 @@ class _Shared:
 class _Rim:
     """What follows the height of a pit's rim, made for each quarry: its walls, and the cap over it."""
 
-    def __init__(self, walls: _Mesh, cap: _Mesh) -> None:
+    def __init__(self, walls: Mesh, cap: Mesh) -> None:
         self.walls = walls
         self.cap = cap
 
@@ -393,13 +420,15 @@ class QuarryGl:
 
     _shared: Optional[_Shared] = None
     _rims: Dict[Pit, _Rim] = {}
+    _trench_mesh: Optional[Mesh] = None
     _masked: bool = False
 
     # region The ground's cut
     @staticmethod
     def mask(quarries: List[Quarry], world: World, player_x: float, player_z: float) -> None:
         """Before the ground is drawn: marks the pits' footprints in the stencil and leaves the stencil test on, so that
-        the ground is not drawn there. `unmask` after. Nothing happens if there is no stencil buffer or a Portal's window
+        the ground is not drawn there. `unmask` after. Nothing happens if there is no stencil buffer or a Portal's
+        window
         is using it (then the pits are not cut out, and the ground covers them)."""
         QuarryGl._masked = False
         if not quarries or GL.glGetIntegerv(GL.GL_STENCIL_BITS) == 0 or GL.glIsEnabled(GL.GL_STENCIL_TEST):
@@ -452,10 +481,21 @@ class QuarryGl:
             rim = QuarryGl._rim(quarry, world)
             GL.glPushMatrix()
             GL.glMultMatrixd(QuarryGl._matrix(quarry, player_x, player_z))
-            for mesh, texture, colour in ((shared.floor, shared.grain, tint), (rim.walls, shared.strata, tint),
-                                          (shared.boulders, 0, tint), (shared.collar, shared.strata, WHITE),
-                                          (shared.band, shared.steel, WHITE), (shared.facade, shared.grain, WHITE),
-                                          (shared.details, 0, WHITE)):
+            shared.floor.light(local_sun, tint)
+            shared.floor.draw(shared.grain)
+            if quarry.trench:
+                geometry = QuarryGl._trench(quarry)
+                rim.walls.light(local_sun, tint)
+                rim.walls.draw(shared.strata)
+                geometry.light(local_sun, WHITE)
+                geometry.draw()
+            else:
+                rim.walls.light(local_sun, tint)
+                rim.walls.draw(shared.strata)
+                shared.boulders.light(local_sun, tint)
+                shared.boulders.draw()
+            for mesh, texture, colour in ((shared.collar, shared.strata, WHITE), (shared.band, shared.steel, WHITE),
+                                          (shared.facade, shared.grain, WHITE), (shared.details, 0, WHITE)):
                 mesh.light(local_sun, colour)
                 mesh.draw(texture)
             GL.glPopMatrix()
@@ -476,7 +516,8 @@ class QuarryGl:
 
     @staticmethod
     def cast(quarries: List[Quarry], world: World, player_x: float, player_z: float) -> None:
-        """Into a shadow cascade (its matrices set by the caller, the ground drawn): the ground over each pit erased from
+        """Into a shadow cascade (its matrices set by the caller, the ground drawn): the ground over each pit erased
+            from
         its depth, then the walls and the boulders drawn in, which cast the pit's shadows."""
         shared = QuarryGl._ensure()
         for quarry in quarries:
@@ -489,7 +530,10 @@ class QuarryGl:
             GL.glDepthRange(0.0, 1.0)
             GL.glDepthFunc(GL.GL_LESS)
             rim.walls.draw_depth()
-            shared.boulders.draw_depth()
+            if quarry.trench:
+                QuarryGl._trench(quarry).draw_depth()
+            else:
+                shared.boulders.draw_depth()
             GL.glPopMatrix()
     # endregion
 
@@ -517,6 +561,14 @@ class QuarryGl:
                          -vector[0] * pit.sin + vector[2] * pit.cos])
 
     @staticmethod
+    def _trench(quarry: Quarry) -> Mesh:
+        """The trench's geometry, the same for every trench (in the pit's frame), made once."""
+        if QuarryGl._trench_mesh is None:
+            QuarryGl._ensure()
+            QuarryGl._trench_mesh = _build_trench(quarry)
+        return QuarryGl._trench_mesh
+
+    @staticmethod
     def _rim(quarry: Quarry, world: World) -> _Rim:
         """The walls and the cap of a pit, made once from the heights of the rim."""
         if quarry.pit not in QuarryGl._rims:
@@ -536,26 +588,39 @@ class QuarryGl:
             zs = pit.z - pit.sin * pit.half_length + pit.sin * along + pit.cos * across
             return world.ground_lids(xs.ravel(), zs.ravel()).reshape(np.shape(xs)) - pit.floor
 
-        quads = _Quads()
+        quads = Quads()
         steps = max(2, int(length // RIM_SAMPLE))
-        along = np.linspace(0.0, length, steps + 1)
+        holes = [(b.along - b.width / 2.0, b.along + b.width / 2.0, float(b.side), b.height) for b in quarry.buildings]
         for side in (1.0, -1.0):
+            # the wall is split where the carved holes are, and has no part below each hole's top
+            cuts = sorted({float(x) for x in np.linspace(0.0, length, steps + 1)}
+                          | {min(max(x, 0.0), length) for a0, a1, s_side, _ in holes if s_side == side
+                             for x in (a0, a1)})
+            along = np.array(cuts)
             top = tops(along, np.full_like(along, side * (half + 1.0)))
             normal = (0.0, 0.0, -side)
-            for k in range(steps):
+            for k in range(len(along) - 1):
                 a0, a1 = along[k], along[k + 1]
-                quads.add([(a0, 0.0, side * half), (a1, 0.0, side * half), (a1, top[k + 1], side * half),
+                middle = 0.5 * (a0 + a1)
+                bottom = next((h for h0, h1, s_side, h in holes if s_side == side and h0 <= middle <= h1), 0.0)
+                if top[k] <= bottom and top[k + 1] <= bottom:
+                    continue
+                quads.add([(a0, bottom, side * half), (a1, bottom, side * half), (a1, top[k + 1], side * half),
                            (a0, top[k], side * half)], normal=normal, colour=(255, 255, 255),
-                          uvs=[(a0 / TILE, 0.0), (a1 / TILE, 0.0), (a1 / TILE, top[k + 1] / TILE),
+                          uvs=[(a0 / TILE, bottom / TILE), (a1 / TILE, bottom / TILE), (a1 / TILE, top[k + 1] / TILE),
                                (a0 / TILE, top[k] / TILE)])
         strips = np.linspace(-half, half, int(2 * half // SLAB) + 1)
         far = tops(np.full_like(strips, length + 1.0), strips)
         for k in range(len(strips) - 1):
             z0, z1 = strips[k], strips[k + 1]
-            quads.add([(length - WALL_INSET, 0.0, z0), (length - WALL_INSET, 0.0, z1),
+            # a trench's far wall has the tunnel's mouth in it, from the floor to the tunnel's roof
+            bottom = ADIT_HEIGHT if quarry.trench and abs(0.5 * (z0 + z1)) < ADIT_WIDTH / 2.0 else 0.0
+            if far[k] <= bottom and far[k + 1] <= bottom:
+                continue
+            quads.add([(length - WALL_INSET, bottom, z0), (length - WALL_INSET, bottom, z1),
                        (length - WALL_INSET, far[k + 1], z1), (length - WALL_INSET, far[k], z0)],
                       normal=(-1.0, 0.0, 0.0), colour=(255, 255, 255),
-                      uvs=[(z0 / TILE, 0.0), (z1 / TILE, 0.0), (z1 / TILE, far[k + 1] / TILE),
+                      uvs=[(z0 / TILE, bottom / TILE), (z1 / TILE, bottom / TILE), (z1 / TILE, far[k + 1] / TILE),
                            (z0 / TILE, far[k] / TILE)])
         slabs = np.linspace(-pit.half_width, pit.half_width, int(2 * pit.half_width // SLAB) + 1)
         middle = 0.5 * (slabs[:-1] + slabs[1:])
@@ -574,5 +639,5 @@ class QuarryGl:
         grid_a, grid_z = np.meshgrid(cap_along, cap_across, indexing='ij')
         grid = np.stack([grid_a, tops(grid_a, grid_z), grid_z], axis=-1)
         cap_quads = np.stack([grid[:-1, :-1], grid[1:, :-1], grid[1:, 1:], grid[:-1, 1:]], axis=2).reshape(-1, 3)
-        return _Rim(quads.mesh(lit=True), _Mesh(cap_quads))
+        return _Rim(quads.mesh(lit=True), Mesh(cap_quads))
     # endregion

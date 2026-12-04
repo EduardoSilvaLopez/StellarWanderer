@@ -48,8 +48,8 @@ class Boulder:
 
 
 def _boulders() -> Tuple[Boulder, ...]:
-    """The rocks in the walls of every pit: most sunk partly into the floor, a few standing up to 6 m above it; each on a
-    side wall or the far wall, set in by a fraction of its radius. The same in every quarry, whatever its seed."""
+    """The rocks in the walls of every pit: most sunk partly into the floor, a few standing up to 6 m above it; each on
+    a side wall or the far wall, set in by a fraction of its radius. The same in every quarry, whatever its seed."""
     generator = random.Random(seeds.of_text('quarry boulders'))
     out = []
     for index in range(BOULDER_COUNT):
@@ -76,8 +76,9 @@ BOULDERS = _boulders()
 @dataclass(frozen=True)
 class TrenchBuilding:
     """A building of a trench, on the wall of its side (`side` 1 or -1, its wall at across = side * WIDTH / 2): standing
-    on the floor, half of its `depth` set into the rock, `height` high; `window` is the width of its windows, and `built`
-    tells whether it is built (its windows unlit, uninhabited) or only the hole in the wall."""
+    on the floor, half of its `depth` set into the rock, `height` high; `window` is the width of its windows, `built`
+    tells whether it is built (its windows unlit, uninhabited) or only the hole in the wall. `colour` is its facade's
+    pastel colour (FACADE_PALETTE)."""
     along: float
     side: int
     width: float
@@ -85,6 +86,11 @@ class TrenchBuilding:
     built: bool
     window: float
     depth: float
+    colour: Tuple[int, int, int]
+
+
+FACADE_PALETTE = ((236, 226, 206), (206, 226, 236), (214, 236, 220), (240, 214, 214), (240, 234, 200),
+                  (222, 214, 236), (226, 226, 222), (232, 214, 190))  # pastel: cream, blue, mint, pink, yellow, ...
 
 
 def _trench_buildings() -> Tuple[TrenchBuilding, ...]:
@@ -93,11 +99,13 @@ def _trench_buildings() -> Tuple[TrenchBuilding, ...]:
     for side in (1, -1):
         along = 10.0
         while along < LENGTH - 60.0:
-            width = generator.uniform(8.0, 60.0)
-            floors = generator.randint(1, 18)
+            width = generator.uniform(6.0, 40.0)
+            floors = generator.randint(1, 12)
             window = generator.uniform(1.0, 3.0)
-            depth = generator.uniform(10.0, 24.0)
-            out.append(TrenchBuilding(along, side, width, floors * FLOOR_HEIGHT, generator.random() < 0.6, window, depth))
+            depth = generator.uniform(6.0, 30.0)
+            colour = generator.choice(FACADE_PALETTE)
+            built = generator.random() < 0.6
+            out.append(TrenchBuilding(along, side, width, floors * FLOOR_HEIGHT, built, window, depth, colour))
             along += width + generator.uniform(3.0, 22.0)
     return tuple(out[::2])
 

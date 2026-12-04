@@ -52,12 +52,15 @@ class Km2:
         all_rocks_alterations: Optional[dict] = own.get('rocks')
         molten_rocks: Optional[dict] = own.get('molten_rocks')
         clearing = self._outposts_clearing_here()
+        trenches = [outpost.quarry.pit for outpost in clearing if outpost.quarry is not None and outpost.quarry.trench]
         rich_ore_count: int = 0
         for _ in range(rocks_count):
             rock_lon = self.longitude + my_random.randint(0, 999)
             rock_lat = self.latitude + my_random.randint(0, 999)
             if any(math.hypot(rock_lon - outpost.longitude, rock_lat - outpost.latitude) < outpost.clearing_radius
                    for outpost in clearing):
+                continue
+            if any(pit.contains(rock_lon, rock_lat) for pit in trenches):  # a trench has no rocks in it
                 continue
             rock_key = f"{rock_lon} {rock_lat}"
             if molten_rocks is not None and rock_key in molten_rocks:
@@ -92,10 +95,14 @@ class Km2:
         """The outposts of the world whose cleared ground reaches this Km2, which may be the ones of the Km2s around."""
         found: List[Outpost] = []
         for outpost in self.parent_world.outposts.values():
-            nearest_longitude = min(max(outpost.longitude, self.longitude), self.longitude + self.SIZE)
-            nearest_latitude = min(max(outpost.latitude, self.latitude), self.latitude + self.SIZE)
-            if math.hypot(outpost.longitude - nearest_longitude,
-                          outpost.latitude - nearest_latitude) < outpost.clearing_radius:
+            centre_longitude, centre_latitude, reach = outpost.longitude, outpost.latitude, outpost.clearing_radius
+            if outpost.quarry is not None and outpost.quarry.trench:  # its pit is much longer than the clearing
+                pit = outpost.quarry.pit
+                centre_longitude, centre_latitude = pit.x, pit.z
+                reach = pit.half_length + pit.half_width
+            nearest_longitude = min(max(centre_longitude, self.longitude), self.longitude + self.SIZE)
+            nearest_latitude = min(max(centre_latitude, self.latitude), self.latitude + self.SIZE)
+            if math.hypot(centre_longitude - nearest_longitude, centre_latitude - nearest_latitude) < reach:
                 found.append(outpost)
         return found
 

@@ -271,6 +271,8 @@ class Outpost(Settlement):
 
     @property
     def pad_count(self) -> int:
+        if self.size >= quarry.TRENCH_FROM_SIZE:  # four pads in a row on the landing area
+            return 4
         return 2 if self.has_second_pad else 1
 
     @property
