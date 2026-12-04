@@ -107,7 +107,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Outposts Size 6 - present.
   * Outposts size 6 - structure.
 
-> STARTED: Extra time: 214h00' + 4:15-5:15 + 8:30 -
+> STARTED: Extra time: 214h00' + 4:15-5:15 + 9:30 -
 
 
 
@@ -130,6 +130,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Open: contacts work somewhere... they should really.
   * City: Present.
   * Extra: Fellows.
+  * Extra: Polischool.
   * City: Enter.
   * Metropolis: Structure.
   * Metropolis: Present.

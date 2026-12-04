@@ -54,6 +54,12 @@ STEEL = (150, 152, 158)
 ADIT_AMBIENT = 0.22
 NAME_PLATE = (40, 60, 90)
 LAMP_LIGHT = (255, 228, 160)
+LAMP_HEIGHT = 7.2         # m, where a construction lamp's head is
+LAMP_HALO = 3.0           # m, half the size of the glow round a head
+LAMP_POOL = 12.0          # m, half the size of the pool of light on the ground under it
+POOL_HEIGHT = 0.15        # m, over the floor, so that the pool does not fight the street
+LAMP_GLOW = (205, 170, 110)         # the halo, added to what is behind it
+LAMP_POOL_LIGHT = (120, 92, 52)     # the pool of light, added to the ground
 ROOF_SHADE = 0.7            # the roof of a building is its facade's colour, this much darker
 DARK_WINDOW = (92, 98, 108)  # windows, unlit: nobody lives in them yet
 DOOR = (70, 60, 56)
@@ -128,6 +134,35 @@ def _lump(centre: np.ndarray, radius: float, generator: np.random.Generator
     return quads, normals, 0.8 + 0.4 * generator.random(len(quads))
 
 
+def _build_lamps(quarry: Quarry) -> Tuple[Mesh, Mesh]:
+    """The construction lamps' heads (bright lanterns, unlit) and their glow: two crossed halos round each head and a
+    soft pool of light on the ground under it, both drawn added to what is behind them (see QuarryGl.draw_unlit)."""
+    heads = Quads()
+    glow = Quads()
+    uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    for along, across in quarry.lamps:
+        low, high, half = LAMP_HEIGHT, LAMP_HEIGHT + 0.4, 0.5
+        corners = [(along - half, across - half), (along + half, across - half), (along + half, across + half),
+                   (along - half, across + half)]
+        heads.add([(x, low, z) for x, z in corners], colour=LAMP_LIGHT)
+        heads.add([(x, high, z) for x, z in corners], colour=LAMP_LIGHT)
+        for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
+            heads.add([(x0, low, z0), (x1, low, z1), (x1, high, z1), (x0, high, z0)], colour=LAMP_LIGHT)
+        centre = LAMP_HEIGHT + 0.2
+        halo = LAMP_HALO
+        glow.add([(along - halo, centre - halo, across), (along + halo, centre - halo, across),
+                  (along + halo, centre + halo, across), (along - halo, centre + halo, across)],
+                 colour=LAMP_GLOW, uvs=uvs)
+        glow.add([(along, centre - halo, across - halo), (along, centre - halo, across + halo),
+                  (along, centre + halo, across + halo), (along, centre + halo, across - halo)],
+                 colour=LAMP_GLOW, uvs=uvs)
+        pool = LAMP_POOL
+        glow.add([(along - pool, POOL_HEIGHT, across - pool), (along + pool, POOL_HEIGHT, across - pool),
+                  (along + pool, POOL_HEIGHT, across + pool), (along - pool, POOL_HEIGHT, across + pool)],
+                 colour=LAMP_POOL_LIGHT, uvs=uvs)
+    return heads.mesh(), glow.mesh()
+
+
 def _far_tunnel(geometry: Quads) -> None:
     """The tunnel beyond the trench's far wall: dark concrete (lit only by its lamps), and black at its far end."""
     half = ADIT_WIDTH / 2.0
@@ -165,14 +200,11 @@ def _build_trench(quarry: Quarry) -> Mesh:
                      normal=(0.0, 1.0, 0.0), colour=LINE)
         along += 12.0
     _far_tunnel(geometry)
-    for along, across in quarry.lamps:  # the construction lamps: a pole, and a head that lights the ground
+    for along, across in quarry.lamps:  # the construction lamps' poles (the heads glow: see _build_lamps)
         geometry.add([(along - 0.15, 0.0, across), (along + 0.15, 0.0, across), (along + 0.15, 7.0, across),
                       (along - 0.15, 7.0, across)], normal=(0.0, 0.0, 1.0), colour=POLE)
         geometry.add([(along, 0.0, across - 0.15), (along, 0.0, across + 0.15), (along, 7.0, across + 0.15),
                       (along, 7.0, across - 0.15)], normal=(1.0, 0.0, 0.0), colour=POLE)
-        geometry.add([(along - 0.5, 7.2, across - 0.5), (along + 0.5, 7.2, across - 0.5),
-                      (along + 0.5, 7.2, across + 0.5),
-                      (along - 0.5, 7.2, across + 0.5)], normal=(0.0, 1.0, 0.0), colour=LAMP_LIGHT)
     for building in quarry.buildings:
         a0, a1 = building.along - building.width / 2.0, building.along + building.width / 2.0
         wall = building.side * half
@@ -258,6 +290,8 @@ class _Shared:
         self.steel = _texture(np.repeat(steel_rows[:, None], 128, axis=1))
         self.grain = _texture(0.8 + 0.2 * (0.6 * _value_noise(256, 256, 8, generator)
                                            + 0.4 * _value_noise(256, 256, 32, generator)))
+        axis = (np.arange(64) - 31.5) / 31.5
+        self.glow = _texture(np.clip(1.0 - np.hypot(axis[:, None], axis[None, :]), 0.0, 1.0) ** 2)
         self.floor = self._floor()
         self._boulders_mesh: Optional[Mesh] = None
         self.adit = self._adit()
@@ -421,6 +455,7 @@ class QuarryGl:
     _shared: Optional[_Shared] = None
     _rims: Dict[Pit, _Rim] = {}
     _trench_mesh: Optional[Mesh] = None
+    _lamp_meshes: Optional[Tuple[Mesh, Mesh]] = None
     _masked: bool = False
 
     # region The ground's cut
@@ -502,7 +537,7 @@ class QuarryGl:
 
     @staticmethod
     def draw_unlit(quarries: List[Quarry], player_x: float, player_z: float) -> None:
-        """The adits, whose light is their own: draw them outside the shadows."""
+        """The adits and the trench's lamps, whose light is their own: draw them outside the shadows."""
         if not quarries:
             return
         shared = QuarryGl._ensure()
@@ -512,7 +547,23 @@ class QuarryGl:
             GL.glMultMatrixd(QuarryGl._matrix(quarry, player_x, player_z))
             shared.adit.draw()
             shared.beacons.draw()
+            if quarry.trench:
+                QuarryGl._draw_lamps(quarry, shared.glow)
             GL.glPopMatrix()
+
+    @staticmethod
+    def _draw_lamps(quarry: Quarry, glow_texture: int) -> None:
+        """The trench's lamps: the lanterns, then their halos and pools added over the scene (no depth writes)."""
+        if QuarryGl._lamp_meshes is None:
+            QuarryGl._lamp_meshes = _build_lamps(quarry)
+        heads, glow = QuarryGl._lamp_meshes
+        heads.draw()
+        GL.glEnable(GL.GL_BLEND)
+        GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE)
+        GL.glDepthMask(False)
+        glow.draw(glow_texture)
+        GL.glDepthMask(True)
+        GL.glDisable(GL.GL_BLEND)
 
     @staticmethod
     def cast(quarries: List[Quarry], world: World, player_x: float, player_z: float) -> None:

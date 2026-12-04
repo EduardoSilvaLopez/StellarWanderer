@@ -481,7 +481,7 @@ class Settlement(Updatable):
         """Whether `person` is listed for a chat at `now`: not on vacation (the substitute covers their shift), not
         working, and not resting (see _is_free). The one-shift role, on duty all the time, is always listed.
         Dependents and Students are listed like anybody else. TODO: nobody sent to the polischool (a soft prison for
-        adults whose reputation fell) is listed; that status does not exist yet."""
+        adults whose reputation fell) is listed; that status does not exist yet. Will be made with 'city'."""
         role = person.role
         if role.always_on_duty:
             return True
