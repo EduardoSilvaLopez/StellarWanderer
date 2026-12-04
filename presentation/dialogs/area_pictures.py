@@ -25,7 +25,7 @@ AREA_PICTURE_PREFIXES: Dict[SettlementKind, Dict[str, str]] = {
         'Cargo': 'outpost.cargo.',
         'Missions': 'outpost.mission.',
         'Offices': 'outpost.offices.',
-        'Stroll': 'outpost.chat.',
+        'Stroll': 'outpost.stroll.',
         'Leave': 'outpost.leave.',  # the Leave is being decided: its picture covers the right side
     },
     SettlementKind.PORTAL_BASE: {
@@ -33,7 +33,7 @@ AREA_PICTURE_PREFIXES: Dict[SettlementKind, Dict[str, str]] = {
         'Cargo': 'portal_base.cargo.',
         'Missions': 'portal_base.mission.',
         'Offices': 'portal_base.offices.',
-        'Stroll': 'portal_base.chat.',
+        'Stroll': 'portal_base.stroll.',
         'Leave': 'portal_base.leave.',
     },
 }

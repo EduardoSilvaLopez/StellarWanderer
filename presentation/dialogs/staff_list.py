@@ -1,4 +1,4 @@
-"""The people of an outpost that can be chatted with now, as a list of cards (the Chat of the settlement screen, see
+"""The people of an outpost that can be chatted with now, as a list of cards (the Stroll of the settlement screen, see
 settlement_screen.py). Who is listed is Settlement.chat_people, made when the settlement is prepared and kept while the
 staff and the hour do not change: not on vacation, not working and not resting, and not the holder of an office
 (Settlement.offices_at_size), who is met in Offices. An office that lists its people
@@ -46,7 +46,7 @@ SEARCH_LABELS = ('Role', 'Last time met')
 
 
 def chat_staff(settlement: Settlement) -> List[Person]:
-    """Who the Chat lists, as the settlement has them now (see Settlement.chat_people)."""
+    """Who the Stroll lists, as the settlement has them now (see Settlement.chat_people)."""
     return settlement.chat_people()
 
 

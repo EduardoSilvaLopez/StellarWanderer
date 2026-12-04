@@ -1,4 +1,4 @@
-"""The chat of the settlement screen (the Chat option): the conversation tags on the left, the chat log in the middle
+"""The chat of the settlement screen (the Stroll option): the conversation tags on the left, the chat log in the middle
 (see
 universe/society/people/chat_log.py for what it holds). Both are lists in the rectangle `place` gives, with a scroll bar
 beside them, scrolled with the wheel, Page Up and Page Down, and the scroll bar.

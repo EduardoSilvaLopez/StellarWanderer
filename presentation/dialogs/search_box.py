@@ -1,5 +1,6 @@
 """The search box of the people lists: the People dialog (beside its title, see knowledge_dialogs.py) and the people panel
-of the outpost's Chat (see staff_list.py). A box with the text typed in (or a grey 'Search' while empty), a cursor while
+of the outpost's Stroll (see staff_list.py). A box with the text typed in (or a grey 'Search' while empty), a cursor
+while
 focused, and a magnifier at its right. The text is `query`: what the list filters on (Person.matches_search).
 
 A focused box takes the typed text (`edit`) and the keys in KEYS, which do not press the buttons under it: the space is

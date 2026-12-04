@@ -9,7 +9,7 @@ main.draw_settlement_view).
 Left block: clock, settlement name and details, the knowledge buttons (the cockpit's, see main.open_knowledge) and a
 radio group of options, one always selected: Dockmaster (selected on opening, or Cargo if the ship is ready, see
 Settlement.is_ready), Cargo, Missions (only from the reputation the board needs on entering, or while a taken
-mission is open here), Offices, Chat, and the action Leave. Retire, the other action, sits apart at the bottom of the
+mission is open here), Offices, Stroll, and the action Leave. Retire, the other action, sits apart at the bottom of the
 block. Right block: the picture of the area on show (one per area, chosen from the settlement's seed, see
 area_pictures), faded dark, and what the option shows: the dockmaster's conversation, the cargo, the missions
 (OutpostMissions), the offices or the chat (chat_view.py).
@@ -85,7 +85,7 @@ ANSWER_HEIGHT_FRACTION = 0.034  # of the window's height
 CARGO_PICTURE_FRACTION = 0.36  # the ship's picture in the cargo view, as a share of the window's height
 ANSWER_SHADE = (0, 0, 0, 110)  # an answer is a translucent rectangle over the picture...
 ANSWER_HOVER_SHADE = (94, 234, 212, 90)  # ...tinted with the accent colour while the mouse is over it
-CHAT_PEOPLE_FRACTION = 0.42  # the width of Chat's people panel, as a share of the window's height
+CHAT_PEOPLE_FRACTION = 0.42  # the width of Stroll's people panel, as a share of the window's height
 CHAT_TAGS_SHARE = 0.35  # the tags' panel, as a share of the room left of the people (the chat takes the rest)
 NAME_TOP_FRACTION = 0.10  # the name's top, under the ship time display on the left, as a share of the window's height
 OFFICE_PORTRAIT_FRACTION = 0.15  # the portrait's box over the chat log of Offices, of the window's height
@@ -206,17 +206,19 @@ class SettlementScreenDialog(Dialog):
     Missions: the settlement's OutpostMissions. Backspace or a right-click goes back from a detail; the arrow keys
     still select options.
 
-    Chat: the people listed now (Settlement.available_staff, see StaffList) on the right, the conversation tags on the
+    Stroll: the people listed now (Settlement.available_staff, see StaffList) on the right, the conversation tags on the
     left, the log (ChatView) in the middle. A click on a tag starts a SettlementChat with the selected person in the
     same log; a log belongs to one person, so selecting another starts an empty one. Tags can be pinned (_toggle_pin)
-    and deleted by right-click (_delete_tag). Typing goes to a search box while it is focused. At a settlement with rings (Settlement.chat_rings), Chat first shows
+    and deleted by right-click (_delete_tag). Typing goes to a search box while it is focused. At a settlement with
+    rings (Settlement.chat_rings), Stroll first shows
     their map: the pilot chooses a ring, or a section of one (Settlement.chat_by_section), and the people listed are
     those the settlement places there (Settlement.chat_place_of, see _chat_people).
 
-    Offices: Chat with the settlement's offices (Settlement.offices_at_size) in place of the people, as a radio
+    Offices: Stroll with the settlement's offices (Settlement.offices_at_size) in place of the people, as a radio
     group with the first one selected on entering. The holder on duty of the office selected is the one chatted with: their
     profile is over the log, which starts with their welcome (OFFICE_WELCOME). An office that lists its people
-    (Settlement.office_lists_people, the Komisariat) has a list of them under the buttons instead, as Chat does: nothing
+    (Settlement.office_lists_people, the Komisariat) has a list of them under the buttons instead, as Stroll does:
+    nothing
     starts until a card is selected and a tag pressed."""
 
     OPEN_SOUND = 'ui_open'
@@ -269,17 +271,18 @@ class SettlementScreenDialog(Dialog):
         self._ship_image: Optional[pygame.Surface] = None  # it, scaled for the cargo view, made for _ship_image_size
         self._ship_image_size: Optional[Tuple[int, int]] = None
         self._missions: Optional[OutpostMissions] = None  # the list of the Missions option, made when it is selected
-        self._chat: Optional[StaffList] = None  # the people of the Chat option, made when it is selected
-        self._ring_map: Optional[RingMap] = None  # the rings Chat asks to choose from first, when the settlement has any
+        self._chat: Optional[StaffList] = None  # the people of the Stroll option, made when it is selected
+        self._ring_map: Optional[RingMap] = None  # the rings Stroll asks to choose from first, when the settlement has
+        any
         self._ring: Optional[str] = None  # the ring or section chosen on that map: the people listed are there
         # The people of the ring chosen, made from the list they were picked from (see _chat_people), kept with it.
         self._ring_people: List[Person] = []
         self._ring_people_of: Optional[Tuple[List[Person], str]] = None
-        self._chat_tags: Optional[ChatTags] = None  # the conversation tags, on the left of Chat
-        self._chat_view: Optional[ChatView] = None  # the chat log, in the middle of Chat
+        self._chat_tags: Optional[ChatTags] = None  # the conversation tags, on the left of Stroll
+        self._chat_view: Optional[ChatView] = None  # the chat log, in the middle of Stroll
         self._chat_log: Optional[ChatLog] = None  # the chat with the person selected (see _sync_chat_log)
         self._chat_conversation: Optional[SettlementChat] = None  # the conversation the last tag started
-        self._chat_areas: List[pygame.Rect] = []  # the three areas of Chat (tags, log, people), where last drawn
+        self._chat_areas: List[pygame.Rect] = []  # the three areas of Stroll (tags, log, people), where last drawn
         self._offices: Tuple[Role, ...] = settlement.offices_at_size(settlement.size)
         self._office: int = 0  # the radio group of Offices: the office selected
         # its holder on duty when it was selected, who stays the one chatted with while it is
@@ -528,7 +531,8 @@ class SettlementScreenDialog(Dialog):
             self._combo_option_rects.append((rect, option))
 
     def _draw_chat(self, surface: pygame.Surface, right: pygame.Rect, height: int) -> None:
-        """Chat: three areas in the block, inside its margin: the tags and the chat log share the left, in dark panels,
+        """Stroll: three areas in the block, inside its margin: the tags and the chat log share the left, in dark
+        panels,
         and the people are on the right, CHAT_PEOPLE_FRACTION of the height wide. Until a ring is chosen, the map of the
         rings is shown instead."""
         if self._awaiting_ring():
@@ -543,7 +547,7 @@ class SettlementScreenDialog(Dialog):
         self._chat.draw(surface, person_focus)
 
     def _draw_offices(self, surface: pygame.Surface, right: pygame.Rect, height: int) -> None:
-        """Offices: as Chat, with the office buttons in place of the people, and the profile of the one chatted with
+        """Offices: as Stroll, with the office buttons in place of the people, and the profile of the one chatted with
         over the chat log. An office that lists its people has the list under the buttons, and no profile."""
         _, conversation, offices = self._layout_chat(surface, right, height)
         margin = _margin(height)
@@ -579,7 +583,7 @@ class SettlementScreenDialog(Dialog):
 
     def _layout_chat(self, surface: pygame.Surface, right: pygame.Rect,
                      height: int) -> Tuple[pygame.Rect, pygame.Rect, pygame.Rect]:
-        """The three areas of Chat and Offices, inside the block's margin: the tags and the conversation share the
+        """The three areas of Stroll and Offices, inside the block's margin: the tags and the conversation share the
         left, and the people or the offices are on the right, CHAT_PEOPLE_FRACTION of the height wide. Draws the tags,
         and returns the three areas."""
         if self._chat_tags is None:
@@ -613,11 +617,11 @@ class SettlementScreenDialog(Dialog):
         self._chat_view.draw(surface, self._chat_log, reply_focus, self._chat_active())
 
     def _awaiting_ring(self) -> bool:
-        """Chat shows the map of the rings, not its panels, while the settlement has rings and none is chosen yet."""
+        """Stroll shows the map of the rings, not its panels, while the settlement has rings and none is chosen yet."""
         return self._shows_chat() and self._ring_map is not None and self._ring is None
 
     def _chat_people(self) -> List[Person]:
-        """The people the Chat lists: everyone it lists (see chat_staff), or, where the settlement has rings, those
+        """The people the Stroll lists: everyone it lists (see chat_staff), or, where the settlement has rings, those
         in the ring or section chosen (see Settlement.chat_place_of)."""
         people = chat_staff(self.settlement)
         if self._ring_map is None:
@@ -632,12 +636,12 @@ class SettlementScreenDialog(Dialog):
         return self._ring_people
 
     def _choose_ring(self, ring: str) -> None:
-        """Chooses a ring or a section on the map: the map goes, and the Chat lists the people there."""
+        """Chooses a ring or a section on the map: the map goes, and the Stroll lists the people there."""
         audio.play('ui_click')
         self._ring = ring
 
     def _back_to_rings(self, event: pygame.event.Event) -> bool:
-        """A right-click in the Chat, outside its tags (whose right-click deletes a tag), brings the map of the rings
+        """A right-click in the Stroll, outside its tags (whose right-click deletes a tag), brings the map of the rings
         back: the conversation ends and the pilot chooses a ring again. True if the event was used."""
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 3 or self._chat is None:
             return False
@@ -658,7 +662,7 @@ class SettlementScreenDialog(Dialog):
         return False
 
     def _draw_ring_map(self, surface: pygame.Surface, right: pygame.Rect, height: int) -> None:
-        """The map of the rings in the block, inside its margin: where the Chat's three areas would be."""
+        """The map of the rings in the block, inside its margin: where the Stroll's three areas would be."""
         if self._ring_map is None:
             raise Exception("The ring map is not made.")
         margin = _margin(height)
@@ -668,7 +672,7 @@ class SettlementScreenDialog(Dialog):
         self._ring_map.draw(surface, area, focus, mouse)
 
     def _listed_people(self) -> Optional[StaffList]:
-        """The list of people beside the chat: Chat's, or the one of the office selected when it lists them. None when
+        """The list of people beside the chat: Stroll's, or the one of the office selected when it lists them. None when
         no list is shown."""
         if BUTTON_LABELS[self.selected] == 'Stroll':
             if self._chat is None:
@@ -1190,7 +1194,8 @@ class SettlementScreenDialog(Dialog):
             self._open_chat()
 
     def _open_chat(self) -> None:
-        """Chat and Offices: the tags and an empty chat log, made when a person is selected; Chat's people listed now,
+        """Stroll and Offices: the tags and an empty chat log, made when a person is selected; Stroll's people listed
+        now,
         or the first office of Offices selected."""
         self._chat = StaffList(self.settlement, self._chat_people) if BUTTON_LABELS[self.selected] == 'Stroll' else None
         rings = self.settlement.chat_rings()
@@ -1418,7 +1423,7 @@ class SettlementScreenDialog(Dialog):
         return self._missions.handle_content_event(event)
 
     def _shows_chat(self) -> bool:
-        """Chat is the view while it is selected and no message is shown (see _shows_cargo)."""
+        """Stroll is the view while it is selected and no message is shown (see _shows_cargo)."""
         return BUTTON_LABELS[self.selected] == 'Stroll' and self._shown is None
 
     def _shows_offices(self) -> bool:
@@ -1426,7 +1431,7 @@ class SettlementScreenDialog(Dialog):
         return BUTTON_LABELS[self.selected] == 'Offices' and self._shown is None
 
     def _chat_event(self, event: pygame.event.Event) -> bool:
-        """The events of Chat's three lists: the tags, the log (its replies) and the people (in Offices, the office
+        """The events of Stroll's three lists: the tags, the log (its replies) and the people (in Offices, the office
         buttons). A click goes to the list it is in, the wheel to the list under the mouse, and Page Up and Page Down to
         all of them; the scroll bars drag on their own. The arrow keys stay with the options. The search boxes of the
         tags and the people take the typing first. True if a list took the event."""
@@ -1465,7 +1470,7 @@ class SettlementScreenDialog(Dialog):
     def _focus_targets(self) -> List[Tuple[Any, ...]]:
         """What Tab goes over, in order: the options (Leave among them) unless a message with more than one answer waits
         (_blocks_options), the equipment rows while Cargo is selected (their controls, left to right), the cargo rows'
-        controls (the −, + and ++, or the −− and − of a give-only row), the tags and the people listed while Chat is
+        controls (the −, + and ++, or the −− and − of a give-only row), the tags and the people listed while Stroll is
         selected or an office lists its people (the offices in Offices), the open replies, and the answers of the shown
         message. Then round again."""
         from universe.artifacts.spaceships.cargo_hold import CARGO  # local: as in _draw_cargo

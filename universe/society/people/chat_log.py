@@ -1,4 +1,4 @@
-"""The chat of an outpost: what has been said with the person selected in the Chat option, as data (the lines, and the
+"""The chat of an outpost: what has been said with the person selected in the Stroll option, as data (the lines, and the
 replies the player is offered). presentation/dialogs/chat_view.py draws it; settlement_chat.py writes into it.
 
 An expression of a text written for the chat is a conversation tag if, and only if, it is one of the known tags, present

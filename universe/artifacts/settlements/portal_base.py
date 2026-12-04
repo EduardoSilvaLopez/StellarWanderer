@@ -369,7 +369,7 @@ class PortalBase(Body, Settlement):
         size = self.size_at(when)
         return WORKPLACE_ADDRESSES[size - 1] if 1 <= size <= len(WORKPLACE_ADDRESSES) else None
 
-    CHAT_RINGS_FROM_SIZE = 3  # from it the Chat is by ring: the pilot chooses one, and lists the staff working in it
+    CHAT_RINGS_FROM_SIZE = 3  # from it the Stroll is by ring: the pilot chooses one, and lists the staff working in it
     RESIDENT_HOURS = (10, 18)  # the chat's hours for the retired and the Unemployed who live here: 10:00 to 18:00...
     YOUNG_HOURS = (8, 20)  # ...and for their children and the teens who study, awake: 8:00 to 20:00, but at school
 

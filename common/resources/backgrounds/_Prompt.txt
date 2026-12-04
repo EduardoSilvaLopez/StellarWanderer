@@ -18,4 +18,4 @@ RING BASE: Mission
 
 A gritty sci-fi setting. A dark picture. A big, rectangular burgundy-and-yellow spaceship. The spaceship is not aerodynamic, it looks bulky and heavy. There is an asteroid nearby. The background is pitch black, there are no stars.
 
-RING BASE: Chat
+RING BASE: Stroll

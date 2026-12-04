@@ -1,4 +1,4 @@
-"""A conversation of the settlement's chat (the Chat option of the settlement screen): started by a conversation tag,
+"""A conversation of the settlement's chat (the Stroll option of the settlement screen): started by a conversation tag,
 with the person selected in the list. It writes into the chat's log (chat_log.py), never into a dialog window.
 
 The texts are written with `say` (the person's line, whose expressions that are tags of `reactions` make new tags) and

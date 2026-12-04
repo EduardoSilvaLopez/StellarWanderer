@@ -1,4 +1,5 @@
-"""The map of the rings of a portal base, shown in place of the Chat until the pilot chooses one (see settlement_screen.py).
+"""The map of the rings of a portal base, shown in place of the Stroll until the pilot chooses one (see
+settlement_screen.py).
 
 Up to the third size the rings are drawn to scale, like a CAD plan, from universe/artifacts/settlements/portal_base_solid.py:
 the small ring A with its hangar in front, then the middle rings B and C with their chambers, hubs, spokes and rims, the
@@ -9,7 +10,8 @@ from the seed of the base: a row standing on the floor (blocks, towers, domes, t
 ones hanging from the ceiling, clear of the lifts. Every ring has its letter, and its sections between the lifts their
 names (A1, A2...), where the numbers are on its ceiling. From the fifth size (twin) the rings are the two large ones, A
 and E, side by side, and the pilot chooses a section of them rather than a ring: the one under the mouse is lit. A click
-on a drawing (or a section), or Enter with the keyboard on it, chooses it, and a right-click elsewhere in the Chat brings
+on a drawing (or a section), or Enter with the keyboard on it, chooses it, and a right-click elsewhere in the Stroll
+brings
 the map back.
 
 The arrangement of the rings is only schematic."""

@@ -132,7 +132,7 @@ class Settlement(Updatable):
         self._focus: SettlementFocus = SettlementFocus.RESOURCE_EXTRACTION  # default: a kind sets its own
         self.staffing: Staffing = Staffing(self)  # who works here, hired and retired through the game's history
         self.on_duty: Dict[Role, List[Person]] = {}  # the members on duty of each role, one for each team
-        # The people the Chat lists, as they stand: kept until the staff or the hour changes (see chat_people).
+        # The people the Stroll lists, as they stand: kept until the staff or the hour changes (see chat_people).
         self._chat_people: Optional[List[Person]] = None
         self._chat_refresh_at: Optional[datetime] = None
         self._covers: Dict[Tuple[str, int, datetime, int], bool] = {}  # the answers of _substitute_covers, kept
@@ -293,7 +293,7 @@ class Settlement(Updatable):
         return role.name
 
     def chat_rings(self) -> Tuple[Tuple[str, float], ...]:
-        """The rings the Chat asks the pilot to choose from before listing anyone (none for most settlements), as
+        """The rings the Stroll asks the pilot to choose from before listing anyone (none for most settlements), as
         (letter, outer radius in m), and whose people it then lists (see chat_place_of)."""
         return ()
 
@@ -337,7 +337,7 @@ class Settlement(Updatable):
         staff changed, the rota is made again."""
         now = now or gem.current_environment.date_time
         if self.staffing.advance(now):
-            self._chat_people = None  # the staff changed: the Chat's list is made again
+            self._chat_people = None  # the staff changed: the Stroll's list is made again
             if self.on_duty:
                 self._pick_all_on_duty(now)
         return self
@@ -521,7 +521,8 @@ class Settlement(Updatable):
         return [person for person in self.staff if self.is_available(person, now)]
 
     def chat_people(self) -> List[Person]:
-        """The people the Chat lists: the staff listed, except the offices' holders, and the residents without a job on
+        """The people the Stroll lists: the staff listed, except the offices' holders, and the residents without a job
+        on
         duty. Made by `prepare` and kept until the staff changes or the hour does (see update), so the screen reads it
         at no cost."""
         if self._chat_people is None:
@@ -529,7 +530,7 @@ class Settlement(Updatable):
         return self._chat_people
 
     def _refresh_chat_people(self, now: Optional[datetime] = None) -> List[Person]:
-        """Makes the Chat's list again for `now`, to hold until the next whole hour."""
+        """Makes the Stroll's list again for `now`, to hold until the next whole hour."""
         now = now or gem.current_environment.date_time
         offices = self.offices_at_size(self.size)
         staff = [person for person in self.available_staff(now) if person.role not in offices]
@@ -672,7 +673,7 @@ class Settlement(Updatable):
         return min(when for when in due if when is not None)
 
     def update(self, game_date_time: datetime) -> None:
-        """What is due: the end of the handling, the next employee on duty (the change of shift), and the Chat's list
+        """What is due: the end of the handling, the next employee on duty (the change of shift), and the Stroll's list
         when the hour turns or the staff has changed."""
         if self.handling_due_at is not None and self.handling_due_at <= game_date_time:
             import universe.society.people.player as gpp  # local: the player loads the world, which loads this module
