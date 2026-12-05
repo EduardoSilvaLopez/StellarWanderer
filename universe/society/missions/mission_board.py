@@ -1,4 +1,4 @@
-"""The mission board of an outpost, for a pilot whose reputation is MIN_REPUTATION or more. It is the Missions option of
+"""The mission board of an outpost, for a pilot whose reputation is MIN_REPUTATION or more. It is the Mission Board option of
 the settlement's screen (OutpostMissions, presentation/dialogs/mission_board_dialog.py), which updates its offers when
 it opens.
 The reputation that counts is the one the pilot had on entering the outpost (`Settlement.player_reputation_on_entering`),

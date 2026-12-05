@@ -4,10 +4,10 @@ From the project root:
     python -m tools.population_model            the window (or double-click population_model.bat)
     python -m tools.population_model world [--birth-rate R]   the whole population: growth, Family share, couples
     python -m tools.population_model calibrate                the birth rate that gives GROWTH
-    python -m tools.population_model base [--birth-rate R]    a portal base from size 4 on: its natural population
     python -m tools.population_model isolated [--population N] [--years Y] [--cap C] [--runs R] [--seed S]
-                                              [--set NAME=VALUE] [--chart PATH]
-                                              a closed population, as the window runs it
+                                              [--collective-house yes|no] [--set NAME=VALUE] [--chart PATH]
+                                              a settlement of size 7 on its own (school, university, work for all,
+                                              nobody comes or goes), as the window runs it (default: with a house)
 """
 
 import os

@@ -1,20 +1,20 @@
-DOCKMASTER
+DOCKS
 
 Inside a huge futuristic hangar in a space settlement on the moon. One small window shows the horizon and the surface of the moon outside. Inside, a mature Asian woman stands with a Soviet-style civil uniform and a notebook in her hands. She looks at the notebook. The room has metallic racks with small pressure bottles and many metallic rectangular boxes of different sizes and colours. There are more boxes laying around.
 
-CARGO
+HANGARS
 
 Inside a futuristic but a bit gritty warehouse with no windows. An asian man in Soviet-style uniform moves big boxes around. The room has big racks with big and small boxes and pressure bottles, which also lie around. The warehouse has no windows.
 
-RING BASE: Cargo
+RING BASE: Hangars
 
 A gritty sci-fi setting. A huge, enclosed warehouse with no windows whatsoever and burgundy walls, full of metallic boxes and metallic barrels and some pressure bottles. A mature slender black woman in red shorts, small in comparison, drives a futuristic full pallet jack.There is a communist-style propaganda poster on a wall with the face of a man.
 
-RING BASE: Dockmaster
+RING BASE: Docks
 
 A gritty sci-fi setting. The inside of a big space hangar. A big, rectangular spaceship is inside. The spaceship is not aerodynamic, it looks bulky and heavy. The hangar is burgundy with yellow details.
 
-RING BASE: Mission
+RING BASE: Mission Board
 
 A gritty sci-fi setting. A dark picture. A big, rectangular burgundy-and-yellow spaceship. The spaceship is not aerodynamic, it looks bulky and heavy. There is an asteroid nearby. The background is pitch black, there are no stars.
 

@@ -55,6 +55,7 @@ class Happening(Enum):
     LEFT_TO_STUDY = 'left to study'
     LEFT_JOBLESS = 'left jobless'
     QUIT_JOB = 'quit job'
+    ELECTED_MAJOR = 'elected major'
 
 @dataclass(frozen=True)
 class Event:
@@ -147,7 +148,7 @@ def _tiding_of(event: Event, system: StellarSystem, settlement: Optional[Settlem
                           event.settlement)
         case Happening.COUPLE | Happening.SEPARATION | Happening.BIRTH | Happening.DEATH | Happening.WIDOWED \
                 | Happening.NEW_JOB | Happening.RETURN | Happening.LEFT_TO_STUDY | Happening.LEFT_JOBLESS \
-                | Happening.QUIT_JOB:
+                | Happening.QUIT_JOB | Happening.ELECTED_MAJOR:
             return Tiding(event.happening, event.day, Scope.SETTLEMENT, _life_text(event), event.settlement)
         case _:
             return None
@@ -157,7 +158,7 @@ def _tiding_of(event: Event, system: StellarSystem, settlement: Optional[Settlem
 def _life_text(event: Event) -> str:
     """What a change in the life of residents (see staffing._lives) is told as."""
     names: List[str] = event.facts['names']
-    role: str = event.facts['role']
+    role_or_cause: str = event.facts['role_or_cause']
     match event.happening:
         case Happening.COUPLE:
             return f"{names[0]} and {names[1]} are a couple now."
@@ -170,13 +171,19 @@ def _life_text(event: Event) -> str:
         case Happening.WIDOWED:  # the dead first, then the one left
             return f"{names[0]} died, and {names[1]} is single again."
         case Happening.NEW_JOB:
-            return f"{names[0]} started working as {role}."
+            return f"{names[0]} started working as {role_or_cause}."
         case Happening.RETURN:
-            return f"{names[0]} came back to work as {role}."
+            return f"{names[0]} came back to work as {role_or_cause}."
         case Happening.LEFT_TO_STUDY:
             return f"{names[0]} left to study at a university."
         case Happening.QUIT_JOB:
-            return f"{names[0]} quit working as {role}, to look for something better."
+            return f"{names[0]} quit working as {role_or_cause}, to look for something better."
+        case Happening.ELECTED_MAJOR:
+            if role_or_cause == 're-elected':
+                return f"{names[0]} was re-elected a Major."
+            if role_or_cause:
+                return f"{names[0]} was elected a Major, after {names[1]} {role_or_cause}."
+            return f"{names[0]} was elected a Major."
         case _:
             return f"{names[0]} left to look for work elsewhere."
 

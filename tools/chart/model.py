@@ -293,19 +293,19 @@ class Chart:
             if kind == 'moved in':
                 events.append((when, f"{when.date().isoformat()}  {name} moved in."))
                 continue
-            if kind in ('job', 'return') and seeds_[0] == person.seed:
+            if kind in ('job', 'return', 'elected') and seeds_[0] == person.seed:
                 hired_by_chronicle = True
-            if kind in ('birth', 'widowed'):  # the child, or the dead, first: the same line for each of them
+            if kind in ('birth', 'widowed', 'elected'):  # the child, or the dead, or the elected, first: the same line for each of them
                 names = [residents.name_of(seed, when) for seed in seeds_]
             else:
                 names = [name] + [residents.name_of(seed, when) for seed in seeds_ if seed != person.seed]
             event = tidings.Event(when.date(), _CHRONICLED[kind], subject=name, settlement=settlement,
-                                  facts={'names': names, 'role': role})
+                                  facts={'names': names, 'role_or_cause': role})
             events.append((when, event))
         hired_here: bool = any(hired is person for hired in staffing.everyone)
         if not hired_by_chronicle and hired_here and person.hired_at <= now:
             event = tidings.Event(person.hired_at.date(), tidings.Happening.NEW_JOB, subject=name,
-                                  settlement=settlement, facts={'names': [name], 'role': person.role.name})
+                                  settlement=settlement, facts={'names': [name], 'role_or_cause': person.role.name})
             events.append((person.hired_at, event))
         for when, retired in staffing.retirements:
             if retired.seed == person.seed and when <= now:

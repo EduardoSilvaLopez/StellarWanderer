@@ -1,11 +1,14 @@
 """The household rules (household.py) run on synthetic populations, without the game's settlements: first to calibrate
 their numbers (common/design/population.md), then to see what they make of a people.
 
-    world, calibrate, base: every person a year at a time, the yearly chances standing for the dates the game draws once
-    per event. Jobs are not modelled: the base's departures for want of a job are left out (an upper bound).
-    isolated: household.py's own functions, event by event as residents.py runs them, on a population nobody leaves or
-    joins, every child staying whoever raises it: what the household rules alone make of a people. The constants of
-    household.py and person.py can be tried with other values without editing them (only those read when the rules
+    world, calibrate: every person a year at a time, the yearly chances standing for the dates the game draws once
+    per event, to calibrate the numbers of household.py.
+    isolated: household.py's own functions, event by event as residents.py runs them, on a settlement of size 7 (a
+    haven) taken as a world of its own: nobody comes or goes, everybody has a job, and it has all it needs, a school and
+    a university, so nobody leaves to study. What the household rules alone make of a people. With a collective house
+    every child stays whoever raises it; without one the children raised by the Community are relatives elsewhere, as in
+    a portal base (`Settlement.COLLECTIVE_HOUSE_FROM_SIZE` says where residents.py makes them residents). The constants
+    of household.py and person.py can be tried with other values without editing them (only those read when the rules
     run); window.py shows this mode.
 
 See __main__.py for how to run it.
@@ -36,9 +39,6 @@ from universe.structure import seeds
 FAMILY = GamePerson.Rising.FAMILY
 COMMUNITY = GamePerson.Rising.COMMUNITY
 GROWTH = 0.02  # the yearly growth `calibrate` aims at, and that of the age structure the runs start from
-STAFF = 159  # the staff of a size-4 portal base
-SCHOOLS_AFTER = 6.5  # years from size 4 to size 5, when the base gets schools (median of the histories)
-UNHAPPY_SHARE = 1 / 3  # of the separated partners, the share unhappy with their role (the game will know it)
 START_POPULATION = 2000
 YEARS = 140
 MEASURE_FROM = 90
@@ -83,19 +83,16 @@ def compatibility(a: Person, b: Person, year: float) -> float:
 
 
 class Society:
-    """The people of one place, a year at a time. A base keeps only its own: its couples form inside it, its Community
-    children and its students leave, and so may a separated partner."""
+    """The people of one place, a year at a time."""
 
-    def __init__(self, rng: random.Random, birth_rate: float, base: bool = False) -> None:
+    def __init__(self, rng: random.Random, birth_rate: float) -> None:
         self.rng: random.Random = rng
         self.birth_rate: float = birth_rate
-        self.base: bool = base
         self.people: List[Person] = []
         self.couples: List[Couple] = []
         self.ended: List[float] = []  # the durations of the couples that ended
         self.drawn: List[float] = []  # the durations drawn when the couples formed (a death may end them sooner)
         self.year: float = 0.0
-        self.base_start: float = 0.0
 
     def _single(self, person: Person, recovery: bool) -> None:
         person.couple = None
@@ -121,10 +118,6 @@ class Society:
         for couple in list(self.couples):
             if year >= couple.end:
                 self._end(couple)
-                if self.base:  # a partner unhappy with their role may leave: chance 100% - sociability
-                    for person in (couple.a, couple.b):
-                        if person.here and rng.random() < UNHAPPY_SHARE * (1 - person.sociability / 100):
-                            self._leave(person)
         born: List[Person] = []
         for couple in self.couples:
             older = max(couple.a.age(year), couple.b.age(year))
@@ -134,14 +127,8 @@ class Society:
                 couple.children += 1
                 couple.a.children += 1
                 couple.b.children += 1
-                if not self.base or child.rising is FAMILY:  # a base's Community children are raised elsewhere
-                    born.append(child)
+                born.append(child)
         self.people += born
-        if self.base and year - self.base_start < SCHOOLS_AFTER:
-            for person in self.people:
-                if person.here and STUDY_AGE <= person.age(year) < STUDY_AGE + 1 \
-                        and person.education >= UNIVERSITY_FROM:
-                    self._leave(person)
         self._match()
         self.people = [person for person in self.people if person.here]
         self.year += 1
@@ -217,47 +204,6 @@ def calibrate() -> float:
     return (low + high) / 2
 
 
-def run_base(birth_rate: float, seed: int = 1) -> None:
-    """A size-4 portal base: STAFF adults of 25 to 60 taken from a world at its stable state, with their partners,
-    their Family children not away to study, and the retired progenitors who come (chance: their empathy). Then the
-    base alone, nobody moving in."""
-    _, world = run_world(birth_rate, seed, years=100, verbose=False)
-    rng = random.Random(seed + 1)
-    year = world.year
-    adults = [p for p in world.people if 25 <= p.age(year) < 60]
-    staff = rng.sample(adults, STAFF)
-    members: set[Person] = set(staff)
-    members |= {p.couple.b if p.couple.a is p else p.couple.a for p in staff if p.couple is not None}
-    for person in world.people:
-        age = person.age(year)
-        if age < ADULT and person.rising is FAMILY and any(parent in members for parent in person.parents) \
-                and not (age >= STUDY_AGE and person.education >= UNIVERSITY_FROM):
-            members.add(person)
-    for person in list(members):
-        for parent in person.parents:
-            if parent.here and parent.age(year) >= 65 and rng.random() < parent.empathy / 100:
-                members.add(parent)
-    base = Society(rng, birth_rate, base=True)
-    base.year = base.base_start = year
-    base.people = list(members)
-    for couple in world.couples:  # the couples of the base are those with both partners here
-        if couple.a in members and couple.b in members:
-            base.couples.append(couple)
-    for person in members:
-        if person.couple is not None and person.couple not in base.couples:
-            person.couple = None
-    marks = {0: 'size 4', 7: 'size 5 (median 6.5 years)', 47: 'size 6 (median 47 years)', 100: ''}
-    for elapsed in range(101):
-        if elapsed in marks:
-            people = base.people
-            children = sum(p.age(base.year) < ADULT for p in people)
-            retirees = sum(p.age(base.year) >= 65 for p in people)
-            adults = len(people) - children - retirees
-            print(f"year {elapsed:3d}: {len(people):5d} people ({children} children, {adults}"
-                  f" adults, {retirees} retirees)  {marks[elapsed]}")
-        base.step()
-
-
 # region Isolated
 ISOLATED_START = datetime(2300, 1, 1)  # any date: only the spans count
 ISOLATED_POPULATION = 1000
@@ -294,10 +240,12 @@ class Islander:
 
 class Island:
     """A closed population under the game's household rules, replayed as residents.py replays a settlement's residents,
-    with the same seeds: nobody leaves but by death, and every child stays."""
+    with the same seeds: nobody leaves but by death. A child raised by the Community stays only with a collective
+    house; without one it is born elsewhere (still a child of its parents, but not of the population)."""
 
-    def __init__(self, seed: int, population: int) -> None:
+    def __init__(self, seed: int, population: int, house: bool = True) -> None:
         rng = random.Random(seed)
+        self.house: bool = house
         self.now: datetime = ISOLATED_START
         self.events: List[Tuple[datetime, int, str, Any]] = []
         self.order: int = 0  # breaks the ties of the heap
@@ -375,11 +323,12 @@ class Island:
         partners = self._partners(couple)
         if len(partners) < 2:
             return
-        self._arrive(Islander(birth.child, native=True))
-        self.births += 1
         self.couple_children[couple.seed] += 1
         for islander in partners:
             islander.children += 1
+        if self.house or birth.child.rising is FAMILY:
+            self._arrive(Islander(birth.child, native=True))
+            self.births += 1
 
     def _die(self, me: Islander) -> None:
         me.alive = False
@@ -446,9 +395,9 @@ class IslandRun:
 
 
 def run_isolated(seed: int, population: int, span: int, cap: int,
-                 progress: Optional[Callable[[int, int], None]] = None) -> IslandRun:
+                 progress: Optional[Callable[[int, int], None]] = None, house: bool = True) -> IslandRun:
     """One run; `progress` is told each year done and the population."""
-    island = Island(seed, population)
+    island = Island(seed, population, house)
     result = IslandRun(seed)
     result.sizes.append(len(island.alive))
     for year in range(1, span + 1):
@@ -673,18 +622,20 @@ def set_constant(name: str, value: Any) -> None:
     setattr(module, name, value)
 
 
-def header(population: int, span: int, cap: int, runs: int) -> str:
+def header(population: int, span: int, cap: int, runs: int, house: bool = True) -> str:
     changed = [f"{name} {getattr(module, name)!r} (game {GAME_VALUES[name]!r})" for module, name in TUNABLE
                if getattr(module, name) != GAME_VALUES[name]]
-    return (f"a closed population of {population}, {span} years, cap {cap:,}, {runs} runs; "
+    return (f"a settlement of size 7 as a world of its own (a school, a university, a job for all), {population} people, "
+            f"{span} years, cap {cap:,}, {runs} runs, "
+            f"{'with' if house else 'without'} a collective house; "
             + (f"changed: {', '.join(changed)}" if changed else "the game's constants"))
 
 
-def isolated(population: int, span: int, cap: int, runs: int, seed: int, chart: str) -> None:
-    print(header(population, span, cap, runs))
+def isolated(population: int, span: int, cap: int, runs: int, seed: int, chart: str, house: bool = True) -> None:
+    print(header(population, span, cap, runs, house))
     results: List[IslandRun] = []
     for index in range(runs):
-        result = run_isolated(seed + index, population, span, cap)
+        result = run_isolated(seed + index, population, span, cap, house=house)
         print('\n' + report_isolated(result))
         results.append(result)
     chart_isolated(results, cap, chart)
@@ -694,7 +645,7 @@ def isolated(population: int, span: int, cap: int, runs: int, seed: int, chart: 
 
 def main_command() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('mode', choices=('world', 'calibrate', 'base', 'isolated'))
+    parser.add_argument('mode', choices=('world', 'calibrate', 'isolated'))
     parser.add_argument('--birth-rate', type=float, default=BIRTH_RATE)
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--population', type=int, default=ISOLATED_POPULATION)
@@ -702,6 +653,9 @@ def main_command() -> None:
     parser.add_argument('--cap', type=int, default=ISOLATED_CAP)
     parser.add_argument('--runs', type=int, default=ISOLATED_RUNS)
     parser.add_argument('--chart', default=CHART)
+    parser.add_argument('--collective-house', choices=('yes', 'no'), default=None,
+                        help='isolated: whether the Community children stay, as in a haven (default yes) or are born '
+                             'elsewhere, as in a portal base')
     parser.add_argument('--set', action='append', default=[], metavar='NAME=VALUE',
                         help='isolated: a constant of household.py or person.py, e.g. --set BIRTH_RATE=0.3')
     arguments = parser.parse_args()
@@ -709,13 +663,11 @@ def main_command() -> None:
         for setting in arguments.set:
             name, _, literal = setting.partition('=')
             set_constant(name, ast.literal_eval(literal))
-        isolated(arguments.population, arguments.years, arguments.cap, arguments.runs, arguments.seed, arguments.chart)
+        isolated(arguments.population, arguments.years, arguments.cap, arguments.runs, arguments.seed, arguments.chart,
+                 arguments.collective_house != 'no')
     elif arguments.mode == 'world':
         run_world(arguments.birth_rate, arguments.seed)
-    elif arguments.mode == 'calibrate':
+    else:
         rate = calibrate()
         print(f"birth rate for {100 * GROWTH:.1f}%: {rate:.3f}")
         run_world(rate, arguments.seed)
-    else:
-        run_base(arguments.birth_rate, arguments.seed)
-

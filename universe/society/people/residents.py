@@ -7,13 +7,17 @@ the rules): a single looks for a partner among the singles here, a couple forms 
 comes of age at 16 and is an adult at 20. From 16, one who does not study and finds no job is Unemployed, as an adult
 is. Those who leave: before the settlement has a university, a teen who goes to study; an Unemployed whose reputation
 falls to a fifth of their loyalty; a separated partner unhappy with their role (an Unemployed one is); each taking the
-minors they are the Main Progenitor of. A child
+minors they are the Main Progenitor of.
 
 An Unemployed whose partner works here and who has a minor here is held by the family: they stay until their
 reputation falls below 0, and then leave alone, the couple ended and the minors left with the partner. A couple both
 Unemployed leave together, with their minors, when the first of them would leave. Each 1 January, a parent in a couple
 who is not happy with their job may quit it (QUIT_CHANCE): Unemployed from then, they may take any job, as the others.
-raised by the Community is a relative elsewhere: known (for the names), never a resident.
+
+A child raised by the Community is a resident only where there is a collective house
+(`Settlement.COLLECTIVE_HOUSE_FROM_SIZE`): it has no Main Progenitor, so it follows nobody and belongs to no household
+(the State holds two thirds of its custody; the third of a progenitor is `Birth.main_progenitor`). Elsewhere it is a
+relative elsewhere: known (for the names), never a resident.
 
 Who left to study or for want of a job may come back when a job here is free for them (see returner), with the
 household they made outside: the longer away, the less willing.
@@ -44,6 +48,7 @@ UNEMPLOYED_UNTIL = 65
 LEAVES_AT_LOYALTY = 0.2  # ...who leaves when it falls to this share of their loyalty (at least 1): about 6% at once,
 # half within 6 years (common/design/population.md)
 HELD_UNTIL = 0.0  # the reputation below which one held by their family leaves all the same
+WEIGHT_FLOOR = 1e-3  # added to the weights of the draws by reputation, so that nobody's is ever zero
 QUIT_CHANCE = 0.1  # a year, of quitting a job at the edge of not happy (CONTENT_MAX_DIST); in proportion beyond it
 
 RETURN_HALF_LIFE = 5.0  # years away after which a former resident is half as willing to come back for a job...
@@ -243,16 +248,20 @@ class Residents:
         return person.retirement_at > when and person.how_happy_with_role() == 0
 
     def _birth(self, couple: Couple, birth: Birth, when: datetime) -> None:
-        """A child is born to a couple that is still here: a resident if raised in a Family, else a relative
-        elsewhere."""
+        """A child is born to a couple that is still here: a resident if raised in a Family, or by the Community where
+        there is a collective house (it follows nobody), else a relative elsewhere."""
         from universe.society.people.person import Person  # local: see _schedule_look
         if not self._together(couple):
             return
         self._lives[birth.child.seed] = birth.child
         self.chronicle.append((when, 'birth', (birth.child.seed, couple.first.seed, couple.second.seed), ''))
         self.born_here.add(birth.child.seed)
+        settlement = self.staffing.settlement
+        house: Optional[int] = settlement.COLLECTIVE_HOUSE_FROM_SIZE
         if birth.child.rising is Person.Rising.FAMILY:
             self._arrive(Resident(birth.child, main_progenitor=birth.main_progenitor), when)
+        elif house is not None and settlement.size_at(when) >= house:
+            self._arrive(Resident(birth.child), when)
     # endregion
 
     # region Jobs and departures
@@ -391,11 +400,48 @@ class Residents:
         draw = random.Random(seeds.derive(resident.life.seed, 'quit', when.year))
         if draw.random() >= QUIT_CHANCE * distance / CONTENT_MAX_DIST:
             return
+        self.drop_job(resident)
+        self.chronicle.append((when, 'quit', (resident.life.seed,), person.role.name))
+        self._become_unemployed(resident, when, person.reputation)
+
+    def drop_job(self, resident: Resident) -> Person:
+        """The resident leaves their job here and stays; returns the Person they were as staff."""
+        person: Optional[Person] = resident.person
+        assert person is not None, "Only who works here has a job to leave"
         self.staffing.free_job(resident)
         resident.person, resident.hire_index = None, None
         self._shown.pop(resident.life.seed, None)
-        self.chronicle.append((when, 'quit', (resident.life.seed,), person.role.name))
-        self._become_unemployed(resident, when, person.reputation)
+        return person
+
+    def step_down(self, resident: Resident, when: datetime) -> None:
+        """A resident loses their job (the Major, at an election): Unemployed from then, with the reputation they
+        had."""
+        self._become_unemployed(resident, when, self.drop_job(resident).reputation)
+
+    def reputation_now(self, resident: Resident, when: datetime) -> float:
+        """The reputation of a resident at `when`, which a job given to them keeps (see Staffing._hire_resident): the
+        one they have as staff, or an Unemployed's after it fell (one who left, as when they left), else the one drawn
+        for them when they were made."""
+        if resident.person is not None:
+            return resident.person.reputation
+        if resident.jobless_since is not None:
+            return self.reputation_of(resident, resident.left_at if resident.gone and resident.left_at else when)
+        return self.name_giver(resident.life.seed).reputation
+
+    def electable(self, role: Role, when: datetime) -> List[Tuple[Resident, float]]:
+        """The residents an election for `role` may choose (the ages it hires, a degree if it asks for one; not the
+        retired), each with their weight in it: sociability times reputation."""
+        electable: List[Tuple[Resident, float]] = []
+        for resident in self.by_seed.values():
+            if resident.gone or resident.life.dob > when \
+                    or not role.accepts(resident.life.age_at(when), resident.life.education):
+                continue
+            person: Person = self.person_of(resident, when)
+            if resident.person is not None and person.retirement_at <= when:
+                continue
+            electable.append((resident, (person.sociability100 + WEIGHT_FLOOR)
+                              * (max(person.reputation, 0.0) + WEIGHT_FLOOR)))
+        return electable
 
     def _leave(self, resident: Resident, when: datetime, why: str) -> None:
         """A resident leaves the settlement, with the minors they are the Main Progenitor of."""
@@ -538,6 +584,26 @@ class Residents:
         if role is UNEMPLOYED and resident.jobless_since is not None:
             person.reputation = self.reputation_of(resident, when)
         return person
+
+    def household_seed(self, seed: int) -> int:
+        """The seed that names the household of the resident with `seed`, shared by all of it: a minor's is their Main
+        Progenitor's; else the seed of the job at their home (see home_of) when someone there works; else their
+        couple's, or their Main Progenitor's."""
+        import game_environment as gem  # local: the environment imports the galaxy
+        resident = self.by_seed.get(seed)
+        if resident is None:
+            return seed
+        progenitor_known = resident.main_progenitor is not None and resident.main_progenitor in self.by_seed
+        if progenitor_known and resident.life.age_at(gem.current_environment.date_time) < COMING_OF_AGE:
+            return self.household_seed(resident.main_progenitor)
+        home = self.home_of(resident)
+        if home is not None:
+            return home.seed
+        if resident.couple is not None:
+            return resident.couple.seed
+        if progenitor_known:
+            return self.household_seed(resident.main_progenitor)
+        return seed
 
     def home_of(self, resident: Resident) -> Optional[Person]:
         """The job whose place is the resident's home. Someone who works does not live with their parents: they live at

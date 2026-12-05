@@ -105,7 +105,8 @@ class Couple:
 
 @dataclass(frozen=True)
 class Birth:
-    """The `order`th child of a couple, with the seed of its Main Progenitor, who keeps it if the couple separates."""
+    """The `order`th child of a couple, with the seed of its Main Progenitor, who keeps it if the couple separates. A
+    child raised by the Community has none: the one drawn holds one third of its custody, the State the other two."""
     child: Life
     couple_seed: int
     order: int

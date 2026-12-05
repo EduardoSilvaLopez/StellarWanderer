@@ -57,7 +57,7 @@ GIVE_AWAY_REPUTATION_SHARE = 0.8  # of a mine's reputational cost, what the pilo
 OWNER_FLAG = "owner of the ship"  # a flag of the pilot (Player.flags) once the ship is bought from the Ringmaster
 NOOBIE_UNTIL = datetime(year=700, month=4, day=1)  # from then on the pilot is no longer new: nobody calls them noobie
 # The chiefs of a settlement: who hears the traitor's story, takes the mines and sells the ship (the traitor's path).
-SETTLEMENT_CHIEFS: Tuple[Role, ...] = (roles.RINGMASTER, roles.MAJOR, roles.CHIEF_COMMANDER)
+SETTLEMENT_CHIEFS: Tuple[Role, ...] = (roles.RINGMASTER, roles.MAJOR, roles.CHIEF_COMMANDER, roles.COORDINATOR)
 
 def pretty_date(dt: datetime) -> str:
     ordinal: str = ''
@@ -879,7 +879,8 @@ class SettlementChat(Conversation):
         elif how_happy_with_role == 1:
             text = f"Being {self.interlocutor.role.name} is ok."
         elif how_happy_with_role == 2:
-            text = "I really like my job."
+            job: str = self.interlocutor.role.name.lower()
+            text = f"I am {'an' if job[0] in 'aeiou' else 'a'} {job}. I really like my job."
         else:
             text = "A job's a job."
 
@@ -2334,9 +2335,10 @@ class SettlementChat(Conversation):
             if not progenitors:
                 lines.append("My parents are not here.")
             elif len(progenitors) == 1:
-                lines.append(f"I live with my parent, {progenitors[0].name}.")
+                lines.append(f"I live with my parent, {progenitors[0].name} {progenitors[0].surname}.")
             else:
-                lines.append(f"I live with my parents, {progenitors[0].name} and {progenitors[1].name}.")
+                lines.append(f"I live with my parents, {progenitors[0].name} {progenitors[0].surname} "
+                             f"and {progenitors[1].name}.")
         if status == 'none':
             partner_line = "I am on my own."
         elif partner is not None:
@@ -3155,7 +3157,7 @@ class SettlementChat(Conversation):
     def talk_give_away_the_mine_codes(self) -> str:
         """The pilot gives the control of all their mines in this system to the Community. Only the Coordinator and the
         chief are responsible for that; anybody else, the Komisar included, sends the pilot to them."""
-        if self.interlocutor.role not in (roles.COORDINATOR,) + SETTLEMENT_CHIEFS:
+        if self.interlocutor.role not in (roles.COORDINATOR, roles.KOMISAR, roles.CHIEF_KOMISAR) + SETTLEMENT_CHIEFS:
             return "Talk to the authorities for that."
         count: int = sum(world.count_own_mines() for world in self.place.stellar_system.get_all_worlds()
                          if isinstance(world, RockyWorld))

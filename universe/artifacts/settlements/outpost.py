@@ -12,8 +12,8 @@ from universe.structure import seeds
 from universe.artifacts.settlements.focus_weights import FocusReason, focus_reasons, focus_weights
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
-    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, ENGINEER, FARMER, CHIEF_KOMISAR, \
-    JANITOR, RESEARCHER, SECURITY, SMITH, STEVEDORE, TEACHER, Role
+    BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COORDINATOR, ENGINEER, FARMER, CHIEF_KOMISAR, \
+    JANITOR, MAJOR, RESEARCHER, SECURITY, SMITH, STEVEDORE, TEACHER, Role
 from universe.bodies.rocky_world import RockyWorld
 from universe.artifacts.settlements import poster, excavation
 from universe.artifacts.settlements.settlement_kind import SettlementKind
@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 
+# The sections of a haven's map (presentation/dialogs/haven_map.py): Docks1 to Docks6, Vault1 to Vault8.
+HAVEN_SECTIONS: Tuple[str, ...] = (tuple(f"Docks{number}" for number in range(1, 7))
+                                   + tuple(f"Vault{number}" for number in range(1, 9)))
 FOCUS_INTENSITY = 10.0  # a haven's specialists of its focus weigh this many times their frequency in its ideal staff
 
 
@@ -65,6 +68,7 @@ class Outpost(Settlement):
     TBD_FROM_SIZE = 7
     HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
+    COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
     DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 30}  # about 4 of the families' Unemployed for each team
     HEIGHT = 6.0
     WIDTH = 24.0
@@ -102,6 +106,9 @@ class Outpost(Settlement):
         6: {BUILDER: 4, BUREAUCRAT: 1, JANITOR: 2},
         7: {TEACHER: 2},
     }
+    # From size 7 the haven elects its Major (see staffing.py) and the Coordinator, who is a job of the outposts, goes
+    # to be one somewhere else.
+    SIZE_REPLACES: Dict[int, Dict[Role, Role]] = {HAVEN_FROM_SIZE: {COORDINATOR: MAJOR}}
     # The offices a size adds: the Komisar has one, in the Offices of the settlement screen, not a place in the chat.
     SIZE_OFFICES: Dict[int, Role] = {3: CHIEF_KOMISAR}
     # The tiding of each growth (see Settlement.ENLARGED_TEXTS).
@@ -262,6 +269,25 @@ class Outpost(Settlement):
     def needs_water(self) -> bool:
         return self.planet.surface_type is not SurfaceType.ICE
 
+    def chat_sections(self) -> Tuple[str, ...]:
+        """The haven's sections, from the size of a haven on: the Stroll then shows its map and lists the people of the
+        section the pilot chooses (see chat_place_of)."""
+        return HAVEN_SECTIONS if self.size >= self.HAVEN_FROM_SIZE else ()
+
+    def chat_place_of(self, person: Person) -> Optional[str]:
+        """Where a person lives and works, for the haven's map (see haven_section_of); the base's rule elsewhere."""
+        if not self.chat_sections():
+            return super().chat_place_of(person)
+        return self.haven_section_of(person.seed)
+
+    def haven_section_of(self, seed: int) -> str:
+        """The section of the household of the resident with `seed`: every household has one, all its members share
+        it. It is drawn from the household's seed (Residents.household_seed), every section alike."""
+        self.generate_staff()
+        household = self.staffing.residents.household_seed(seed)
+        draw = random.Random(seeds.derive(household, 'haven section'))
+        return HAVEN_SECTIONS[draw.randrange(len(HAVEN_SECTIONS))]
+
     def residency_line(self, person: Person) -> str:
         return (f"Outpost {self.name}, planet {self.planet.name}"
                 f", {self.planet.parent_orbit.parent_stellar_system.name}")
@@ -336,7 +362,7 @@ class Outpost(Settlement):
         return self._structure_solid if self.has_annex else self._building_solid
 
     def teams_at_size(self, size: int) -> Dict[Role, int]:
-        teams = dict(self.roles)
+        teams: Dict[Role, int] = {self._role_at_size(role, size): count for role, count in self.roles.items()}
         for from_size, added in self.SIZE_GENERIC_TEAMS.items():
             if size >= from_size:
                 for role, count in added.items():
@@ -348,7 +374,8 @@ class Outpost(Settlement):
         return teams
 
     def offices_at_size(self, size: int) -> Tuple[Role, ...]:
-        return self.offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
+        offices = tuple(self._role_at_size(role, size) for role in self.offices)
+        return offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
     # endregion
 
     # region Place

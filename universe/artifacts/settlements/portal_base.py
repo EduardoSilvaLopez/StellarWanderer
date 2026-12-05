@@ -106,13 +106,6 @@ class PortalBase(Body, Settlement):
     def has_settlements(self) -> bool:
         return True
 
-    def _role_at_size(self, role: Role, size: int) -> Role:
-        """The role that `role` is at `size` (see SIZE_REPLACES)."""
-        for from_size, replaced in self.SIZE_REPLACES.items():
-            if size >= from_size and role in replaced:
-                role = replaced[role]
-        return role
-
     @property
     def focus(self) -> SettlementFocus:
         return self.focus_at_size(self.size) if self.is_grand else SettlementFocus.ADMINISTRATION
@@ -125,10 +118,6 @@ class PortalBase(Body, Settlement):
         if size >= self.TWIN_FROM_SIZE:
             return self.TWIN_TEAMS_A_MONTH
         return super().drawn_teams_on(size, when)
-
-    def roles_leaving_at_size(self, size: int) -> Tuple[Role, ...]:
-        return tuple(role for from_size, replaced in self.SIZE_REPLACES.items() if size >= from_size
-                     for role in replaced)
 
     def teams_at_size(self, size: int) -> Dict[Role, int]:
         teams: Dict[Role, int] = {}

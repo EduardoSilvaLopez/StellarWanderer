@@ -697,10 +697,13 @@ class Person:
             result.append(('Residency', self.residency))
         return result
 
-    def yearly_reputation_gain(self) -> float:
-        """What this person gains of reputation each 1 January while they work: 5% of 20 plus the role's reputation
-        bonus, times how well they fit the role (see reputation_factor)."""
-        return 0.05 * (20 + self.role.reputation_bonus) * reputation_factor(self.ideal_role_dimensions, self.role)
+    def yearly_reputation_gain(self, city: bool) -> float:
+        """What this person gains of reputation each 1 January while they work (in a city or not): 5% of 20 plus
+        the role's reputation bonus (more in a city), times how well they fit the role (see reputation_factor)."""
+        bonus: float = self.role.reputation_bonus
+        if city:
+            bonus *= self.role.city_bonus_multiple
+        return 0.05 * (20 + bonus) * reputation_factor(self.ideal_role_dimensions, self.role)
 
     def how_happy_with_role(self) -> int:
         '''Returns 0, 1 or 2 for not happy, content, really happy.'''

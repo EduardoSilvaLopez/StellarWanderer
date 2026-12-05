@@ -34,9 +34,11 @@ class Role:
     age_raise: int = 0  # years added to both ends of the age range
     degree_required: bool = False  # University degree required.
     reputation_bonus: float = 0.0  # added to the reputation of each person if positive, multiplied if negative
+    city_bonus_multiple: float = 1.0  # times the bonus in a city (see Settlement.CITY_FROM_SIZE)
     portrait: str = 'uniform'  # the part of the portrait file names (common/resources/portraits) that the role uses
     frequency: float = 0.0  # Just a number to compare with others, no real probability.
     shift_starts: tuple = ()  # the hour of the day each shift starts at; empty: one after the other from 00:00
+    elected: bool = False  # filled by an election among the residents (staffing.py), never by a vacancy's hiring
 
     @property
     def hiring_ages(self) -> tuple[int, int]:
@@ -269,7 +271,7 @@ CHIEF_CAPTAIN = Role(
     )
 CHIEF_KOMISAR = Role(
     'chief_komisar',
-        'Chief Komisar',
+    'Chief Komisar',
     degree_required = True,
     age_raise=5,
     reputation_bonus=60,
@@ -295,12 +297,14 @@ MAJOR = Role(
     'major',
     'Major',
     age_raise=15,
-    reputation_bonus=500,
+    reputation_bonus=100, # Haven
+    city_bonus_multiple=2.0,
     personality_bonus=(10, 5, 10),  #loy, emp, soc
     ideal_for=(80, 50, 65),
     shifts=1,
     vacation=0.0,
     frequency=0.05,
+    elected=True,
     )
 RINGMASTER = Role(
     'ringmaster',

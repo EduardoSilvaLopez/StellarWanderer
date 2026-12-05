@@ -3,7 +3,7 @@ the seed of the place, so the same place always shows the same picture.
 
 Each kind of settlement has its own set of files (AREA_PICTURE_PREFIXES): the outpost's are outpost.<area>.*, the
 portal base's portal_base.<area>.*. An area with no file has no picture: the screen then falls back to what its kind
-of settlement says (the outpost keeps its Dockmaster picture, the portal base shows black). A file is kept as it is;
+of settlement says (the outpost keeps its Docks picture, the portal base shows black). A file is kept as it is;
 `cover` and `darken` make it fit the screen and fade it.
 """
 
@@ -21,17 +21,17 @@ from universe.artifacts.settlements.settlement_kind import SettlementKind
 # exists.
 AREA_PICTURE_PREFIXES: Dict[SettlementKind, Dict[str, str]] = {
     SettlementKind.OUTPOST: {
-        'Dockmaster': 'outpost.dockmaster.',
-        'Cargo': 'outpost.cargo.',
-        'Missions': 'outpost.mission.',
+        'Docks': 'outpost.docks.',
+        'Hangars': 'outpost.hangars.',
+        'Mission Board': 'outpost.mission_board.',
         'Offices': 'outpost.offices.',
         'Stroll': 'outpost.stroll.',
         'Leave': 'outpost.leave.',  # the Leave is being decided: its picture covers the right side
     },
     SettlementKind.PORTAL_BASE: {
-        'Dockmaster': 'portal_base.dockmaster.',
-        'Cargo': 'portal_base.cargo.',
-        'Missions': 'portal_base.mission.',
+        'Docks': 'portal_base.docks.',
+        'Hangars': 'portal_base.hangars.',
+        'Mission Board': 'portal_base.mission_board.',
         'Offices': 'portal_base.offices.',
         'Stroll': 'portal_base.stroll.',
         'Leave': 'portal_base.leave.',

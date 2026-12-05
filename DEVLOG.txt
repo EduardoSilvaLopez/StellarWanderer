@@ -110,21 +110,23 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Havens 7: Present the Vault.
   * "Chat" => "Stroll"
 
-> STARTED: Extra time: 214h00' + 4:15-5:15 + 9:30 - 10:30 + 13:15 - 17:30 - 
+> STARTED: Extra time: 220h15' + 10:45 - 11:45 + 12:45-
 
 
 
 
-  * Extra: Places like shops, schools and so on.
-  * Extra: NPCs cycle of activities between the places - where to find them.
-  * Havens 7: Enter.
+  * Havens 7: Enter. Major. Sectors. Community school is there, so non-familiy children remain.
   * Haven 8: Present. Eight pads.
   * Haven 9: Present. Eight pads, a more consistent building between them.
   * Haven 10: Present. The surface of the platform of the main dome is in concrete, a pit shows the metro station.
   * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
   * Haven 12: Present. Advanced construction of the center of the main dome.
   * talk_: LIEUTENANT
+  * talk_: TEACHER
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
+  * Extra: Places like shops, schools and so on.
+  * Extra: NPCs cycle of activities between the places - where to find them.
+
 
 
 

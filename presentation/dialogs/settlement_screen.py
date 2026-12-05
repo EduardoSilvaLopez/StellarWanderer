@@ -7,8 +7,8 @@ starting dialog over it, as over the cockpit. The cockpit's notification bar is 
 main.draw_settlement_view).
 
 Left block: clock, settlement name and details, the knowledge buttons (the cockpit's, see main.open_knowledge) and a
-radio group of options, one always selected: Dockmaster (selected on opening, or Cargo if the ship is ready, see
-Settlement.is_ready), Cargo, Missions (only from the reputation the board needs on entering, or while a taken
+radio group of options, one always selected: Docks (selected on opening, or Hangars if the ship is ready, see
+Settlement.is_ready), Hangars, Mission Board (only from the reputation the board needs on entering, or while a taken
 mission is open here), Offices, Stroll, and the action Leave. Retire, the other action, sits apart at the bottom of the
 block. Right block: the picture of the area on show (one per area, chosen from the settlement's seed, see
 area_pictures), faded dark, and what the option shows: the dockmaster's conversation, the cargo, the missions
@@ -22,7 +22,7 @@ another option, or leaving, closes the conversation.
 """
 
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 import math
 import pygame
 
@@ -44,6 +44,7 @@ from .chat_view import ChatTags, ChatView
 from .mission_board_dialog import OutpostMissions, PAGE_KEYS, SCROLL_BAR_GAP
 from .scroll_bar import ScrollBar
 from .staff_list import StaffList, chat_staff
+from .haven_map import HavenMap
 from .ring_map import RingMap
 
 if TYPE_CHECKING:
@@ -55,7 +56,7 @@ if TYPE_CHECKING:
     from universe.artifacts.spaceships.cargo_hold import Supply
 
 NOMINAL_SIZE = 800  # the base class wants a logical size; this dialog lays out at the window's size instead
-BUTTON_LABELS = ('Dockmaster', 'Cargo', 'Missions', 'Stroll', 'Offices', 'Leave', 'Retire')
+BUTTON_LABELS = ('Docks', 'Hangars', 'Mission Board', 'Stroll', 'Offices', 'Leave', 'Retire')
 ACTION_LABELS = ('Retire', 'Leave')  # the buttons that do something instead of staying selected
 EQUIPMENT = ('Mines', 'Scoop', 'Heat Shield', 'Solar Panels')  # the equipment rows under the levels, in this order
 HEAT_SHIELD_OPTIONS = ('None', 'Heat Shield I', 'Heat Shield II')  # the combo box, in order: Ship.HeatShield's values
@@ -190,20 +191,20 @@ class SettlementScreenDialog(Dialog):
     game (Player.game_over).
     While the pilot is inside, the ship is docked (Ship.dock): nothing of it is consumed.
 
-    Keyboard: Tab (Shift+Tab back) moves the focus over the options, the answers and, in Cargo, the rows' controls;
+    Keyboard: Tab (Shift+Tab back) moves the focus over the options, the answers and, in Hangars, the rows' controls;
     Enter or Space press the focused one, Up and Down select the options, the number keys answer. The focus is drawn
     only while the keyboard is in use.
 
-    Cargo: the ship's picture, the levels and the equipment rows (EQUIPMENT: Mines, as a supply of the hold, then Scoop,
-    Heat Shield and Solar Panels, the last two not on the Shabby TWS miner); on the right, the room left and a row
-    for each supply (CARGO). The settlement's stock is not limited. A refused take shows a notification (the Community's
-    when a mine goes over the reputation limit, else the ship's); a + that asks for more than the room turns the room
-    line red until a - or leaving Cargo. An attachment costs reputation, charged at once and refunded when given back;
+    Hangars: the ship's picture, the levels and the equipment rows (EQUIPMENT: Mines, as a supply of the hold, then
+    Scoop, Heat Shield and Solar Panels, the last two not on the Shabby TWS miner); on the right, the room left and a
+    row for each supply (CARGO). The settlement's stock is not limited. A refused take shows a notification (the
+    Community's when a mine goes over the reputation limit, else the ship's); a + that asks for more than the room
+    turns the room line red until a - or leaving Hangars. An attachment costs reputation, charged at once and refunded when given back;
     one that costs more than the pilot has over the floor of the title held on entering is refused. Game time passes
     with the work (see _spend and the *_SECONDS constants) and the clock runs on, as the screen is not modal; air,
     water, food, sealing packs and repair kits cost none.
 
-    Missions: the settlement's OutpostMissions. Backspace or a right-click goes back from a detail; the arrow keys
+    Mission Board: the settlement's OutpostMissions. Backspace or a right-click goes back from a detail; the arrow keys
     still select options.
 
     Stroll: the people listed now (Settlement.available_staff, see StaffList) on the right, the conversation tags on the
@@ -238,12 +239,12 @@ class SettlementScreenDialog(Dialog):
         self._frame_texture: Optional[pygame.Surface] = None  # textures/bezel.png, loaded at the first draw
         self._frame_image: Optional[pygame.Surface] = None  # the frame made for _frame_key
         self._frame_key: Optional[Tuple[Tuple[int, int], int]] = None
-        self.selected: int = 0  # the radio group: exactly one button is selected, Dockmaster at first (Cargo if ready)
+        self.selected: int = 0  # the radio group: exactly one button is selected, Docks at first (Hangars if ready)
         self._button_rects: List[Tuple[int, pygame.Rect]] = []  # the options shown: index and where they were drawn
         self._knowledge_rects: List[Tuple[str, pygame.Rect]] = []  # the knowledge buttons shown: name and where drawn
         # one picture per area, chosen from the settlement's seed among the files of its kind's prefix for the area
         self._area_pictures: Dict[str, Optional[str]] = _choose(AREA_PICTURE_PREFIXES[settlement.kind], settlement.seed)
-        self._fallback: Optional[str] = 'Dockmaster' if settlement.kind is SettlementKind.OUTPOST else None
+        self._fallback: Optional[str] = 'Docks' if settlement.kind is SettlementKind.OUTPOST else None
         self._picture: Optional[pygame.Surface] = None  # the faded picture, made for _picture_key
         # the file (None: black) and the size it was made from
         self._picture_key: Optional[Tuple[Optional[str], Tuple[int, int]]] = None
@@ -270,9 +271,10 @@ class SettlementScreenDialog(Dialog):
         self._ship_source: Optional[pygame.Surface] = None  # the ship's picture, loaded once
         self._ship_image: Optional[pygame.Surface] = None  # it, scaled for the cargo view, made for _ship_image_size
         self._ship_image_size: Optional[Tuple[int, int]] = None
-        self._missions: Optional[OutpostMissions] = None  # the list of the Missions option, made when it is selected
+        self._missions: Optional[OutpostMissions] = None  # the Mission Board's list, made when it is selected
         self._chat: Optional[StaffList] = None  # the people of the Stroll option, made when it is selected
-        self._ring_map: Optional[RingMap] = None  # the rings Stroll asks to choose from first, when the settlement has
+        # the rings (or the sections of a haven) Stroll asks to choose from first, when the settlement has any
+        self._ring_map: Optional[Union[RingMap, HavenMap]] = None
         any
         self._ring: Optional[str] = None  # the ring or section chosen on that map: the people listed are there
         # The people of the ring chosen, made from the list they were picked from (see _chat_people), kept with it.
@@ -300,7 +302,7 @@ class SettlementScreenDialog(Dialog):
             self.settlement.player_reputation_on_entering = current_player.reputation
             self.settlement.set_altered()  # a save made inside must keep it: the leaving conversation needs it
         if self.settlement.is_ready(self.ship):  # no offer from the Dockmaster: the screen goes to the cargo
-            self.selected = BUTTON_LABELS.index('Cargo')
+            self.selected = BUTTON_LABELS.index('Hangars')
             self._focus = ('option', self.selected)
         self._open_option(True)
 
@@ -319,11 +321,11 @@ class SettlementScreenDialog(Dialog):
 
     def _faded_picture(self, size: Tuple[int, int]) -> Optional[pygame.Surface]:
         """The picture of the area on show (the Leave while it is being decided, else the selected option), covering
-        `size`, darkened, made once per file and size. An area with no picture file keeps the Dockmaster's."""
+        `size`, darkened, made once per file and size. An area with no picture file keeps the Docks's."""
         area = 'Leave' if self._leave_conversation is not None else BUTTON_LABELS[self.selected]
         file = self._area_pictures[area] or (self._area_pictures[self._fallback] if self._fallback else None)
         if size[0] <= 0 or size[1] <= 0 or (file is None and self._fallback is not None):
-            return None  # a settlement's area with no picture, not even the Dockmaster's: none is drawn
+            return None  # a settlement's area with no picture, not even the Docks's: none is drawn
         if self._picture is None or self._picture_key != (file, size):
             self._picture = _faded(file, size, PICTURE_FADE)  # black, when the base has no file for the area
             self._picture_key = (file, size)
@@ -543,7 +545,14 @@ class SettlementScreenDialog(Dialog):
         _, conversation, people = self._layout_chat(surface, right, height)
         person_focus = self._focus[1] if self._focus_visible and self._focus[0] == 'person' else None
         self._draw_chat_log(surface, conversation, height)
-        self._chat.place(_list_in_panel(surface, people, _margin(height)))
+        listing = _list_in_panel(surface, people, _margin(height))
+        if self._ring is not None and (self.settlement.chat_sections() or self.settlement.chat_by_section()):
+            font = body_font(max(13, height // 50))
+            caption = font.render(f"Sector: {self._ring}", True, TEXT_COLOR)
+            surface.blit(caption, (listing.left, listing.top))
+            line = caption.get_height() + _margin(height) // 2
+            listing = pygame.Rect(listing.left, listing.top + line, listing.width, listing.height - line)
+        self._chat.place(listing)
         self._chat.draw(surface, person_focus)
 
     def _draw_offices(self, surface: pygame.Surface, right: pygame.Rect, height: int) -> None:
@@ -851,7 +860,7 @@ class SettlementScreenDialog(Dialog):
         """`units` of the supply `key` given (delta < 0) or taken (delta > 0), within the hold's limits and the supply's
         limit (_supply_limit); the reputation follows what actually moved, and the game time it takes is spent (see
         _seconds_of). A take that asked for more than the room left turns the room red (_hold_full), until a give or
-        leaving Cargo. A take that gets less than it asked for is refused, with a notification and the sound of the
+        leaving Hangars. A take that gets less than it asked for is refused, with a notification and the sound of the
         refusal (failed for a mine, the click for the others): the Community's message when a mine goes over the
         reputation limit (_reputation_limit), else the ship's. A take that goes through plays the click."""
         from universe.artifacts.spaceships.cargo_hold import SUPPLIES  # local: as in _draw_cargo
@@ -1005,7 +1014,7 @@ class SettlementScreenDialog(Dialog):
 
     def _draw_knowledge(self, surface: pygame.Surface, left: pygame.Rect, height: int, top: int) -> int:
         """The knowledge buttons (KNOWLEDGE_ORDER) in one row across the left block, from `top`, each square and as wide
-        as its share of the row; Missions only where the cockpit shows it (shows_missions). Returns the y under the
+        as its share of the row; Mission Board only where the cockpit shows it (shows_missions). Returns the y under the
         row."""
         from presentation.cockpit.instruments.cockpit_buttons import (
             KNOWLEDGE_ORDER, MISSIONS, CockpitButtons, shows_missions,
@@ -1173,9 +1182,9 @@ class SettlementScreenDialog(Dialog):
 
     # region Conversations
     def _open_option(self, first_time: bool) -> None:
-        """Starts what the selected option shows: Dockmaster starts the report conversation, Cargo first brings the
+        """Starts what the selected option shows: Docks starts the report conversation, Hangars first brings the
         handling up to date (so the levels are current), the others show nothing yet."""
-        if BUTTON_LABELS[self.selected] == 'Dockmaster' and self.officer is not None:
+        if BUTTON_LABELS[self.selected] == 'Docks' and self.officer is not None:
             # local: the conversation needs the settlement and the people, which need the dialogs
             from universe.society.people.conversations.outpost_report_further import OutpostReportFurther
             from universe.society.people.conversations.outpost_report_first import OutpostReportFirst
@@ -1185,9 +1194,9 @@ class SettlementScreenDialog(Dialog):
             else:
                 self.conversation = OutpostReportFurther(current_player, self.officer, self.settlement, self._show)
             self.conversation.start()
-        elif BUTTON_LABELS[self.selected] == 'Missions':
+        elif BUTTON_LABELS[self.selected] == 'Mission Board':
             self._open_missions()
-        elif BUTTON_LABELS[self.selected] == 'Cargo':
+        elif BUTTON_LABELS[self.selected] == 'Hangars':
             import game_environment as gem  # local: as in _open_missions
             self.settlement.update_handle(self.ship, gem.current_environment.date_time)
         elif BUTTON_LABELS[self.selected] in ('Stroll', 'Offices'):
@@ -1199,9 +1208,14 @@ class SettlementScreenDialog(Dialog):
         or the first office of Offices selected."""
         self._chat = StaffList(self.settlement, self._chat_people) if BUTTON_LABELS[self.selected] == 'Stroll' else None
         rings = self.settlement.chat_rings()
+        sections = self.settlement.chat_sections()
         self._ring = None
-        self._ring_map = RingMap(rings, self.settlement.chat_plan_seed(), self.settlement.chat_by_section()) \
-            if rings and BUTTON_LABELS[self.selected] == 'Stroll' else None
+        self._ring_map = None
+        if BUTTON_LABELS[self.selected] == 'Stroll':
+            if sections:
+                self._ring_map = HavenMap(self.settlement.seed)
+            elif rings:
+                self._ring_map = RingMap(rings, self.settlement.chat_plan_seed(), self.settlement.chat_by_section())
         self._chat_tags = ChatTags(self._start_tag, self._delete_tag, self._toggle_pin)
         self._chat_view = ChatView(self._choose_reply, self._start_tag)
         self._chat_log = None
@@ -1220,11 +1234,11 @@ class SettlementScreenDialog(Dialog):
         self._missions = OutpostMissions(self.settlement.mission_board)
 
     def _after_conversation(self) -> None:
-        """When the report is over (its conversation has closed, see OutpostReport._finish), Cargo is selected: the
+        """When the report is over (its conversation has closed, see OutpostReport._finish), Hangars is selected: the
         pilot goes on to the cargo. Nothing is shown for it yet."""
         if self.conversation is not None and self.conversation.is_closed:
             self.conversation = None
-            self._select(BUTTON_LABELS.index('Cargo'))
+            self._select(BUTTON_LABELS.index('Hangars'))
 
     def _close_option(self) -> None:
         """Ends the conversation of the option, if one is going, and clears the messages of the panel. The chat's
@@ -1384,28 +1398,28 @@ class SettlementScreenDialog(Dialog):
         return self._shown is not None and len(self._shown[0].buttons) > 1
 
     def _shows_cargo(self) -> bool:
-        """Cargo is the view while it is selected and no message is shown: a message (the question of leaving, which
+        """Hangars is the view while it is selected and no message is shown: a message (the question of leaving, which
         any option can ask) takes the right side in its place."""
-        return BUTTON_LABELS[self.selected] == 'Cargo' and self._shown is None
+        return BUTTON_LABELS[self.selected] == 'Hangars' and self._shown is None
 
     def _shows_option(self, index: int) -> bool:
-        """Every option is there, except Missions below the reputation the board needs on entering
+        """Every option is there, except Mission Board below the reputation the board needs on entering
         (MissionBoard.is_open_to_pilot), unless a mission the pilot has taken is open here to deliver: then the Taken
         missions are there, without any offer. A screen that is closing has no option: the entry is cleared by then."""
-        if BUTTON_LABELS[index] != 'Missions':
+        if BUTTON_LABELS[index] != 'Mission Board':
             return True
         if self._leaving:
             return False
         return self.settlement.mission_board.is_open_to_pilot() or bool(self.settlement.mission_board.mine())
 
     def _leave_hidden_option(self) -> None:
-        """If the reputation fell below what Missions needs while it was selected, Dockmaster is selected instead."""
+        """If the reputation fell below what Mission Board needs while it was selected, Docks is selected instead."""
         if not self._shows_option(self.selected):
-            self._select(BUTTON_LABELS.index('Dockmaster'))
+            self._select(BUTTON_LABELS.index('Docks'))
 
     def _shows_missions(self) -> bool:
-        """The missions' list is the view while Missions is selected and no message is shown (see _shows_cargo)."""
-        return BUTTON_LABELS[self.selected] == 'Missions' and self._shown is None
+        """The missions' list is the view while Mission Board is selected and no message is shown (see _shows_cargo)."""
+        return BUTTON_LABELS[self.selected] == 'Mission Board' and self._shown is None
 
     def _missions_event(self, event: pygame.event.Event) -> bool:
         """The events the missions' list takes: its clicks, its scroll (the wheel, the scroll bar, Page Up and Page
@@ -1469,7 +1483,7 @@ class SettlementScreenDialog(Dialog):
 
     def _focus_targets(self) -> List[Tuple[Any, ...]]:
         """What Tab goes over, in order: the options (Leave among them) unless a message with more than one answer waits
-        (_blocks_options), the equipment rows while Cargo is selected (their controls, left to right), the cargo rows'
+        (_blocks_options), the equipment rows while Hangars is selected (their controls, left to right), the cargo rows'
         controls (the −, + and ++, or the −− and − of a give-only row), the tags and the people listed while Stroll is
         selected or an office lists its people (the offices in Offices), the open replies, and the answers of the shown
         message. Then round again."""

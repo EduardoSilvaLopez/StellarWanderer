@@ -1,4 +1,4 @@
-"""The report to the outpost's dockmaster (the Dockmaster button of the settlement screen, which shows its messages in
+"""The report to the outpost's dockmaster (the Docks button of the settlement screen, which shows its messages in
 its own panel). The handling of the ship starts with the Ok: a pilot who walks away from the dockmaster without it
 leaves the ship as it is. A stub: what is said is still to be written."""
 

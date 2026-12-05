@@ -99,8 +99,12 @@ class Settlement(Updatable):
     # The roles the pilot can call on in their office (the Offices of the settlement screen), in the order shown. A kind
     # whose offices depend on its size overrides `offices_at_size`.
     offices: Tuple[Role, ...] = (COORDINATOR,)
+    # The roles a size takes the place of: from that size on the people of the first leave the settlement, and the
+    # second has the teams and the office (see the portal base's Commander, the haven's Major).
+    SIZE_REPLACES: Dict[int, Dict[Role, Role]] = {}
     # The size from which a kind's effects are not made yet: a visit then shows a message (see prepare).
     TBD_FROM_SIZE: int
+    CITY_FROM_SIZE = 13  # the size from which a settlement is a city, not a haven
     # The size from which people live here with their families (see staffing.py); None: never, the staff only.
     FAMILIES_FROM_SIZE: Optional[int] = None
     # The size from which it opens new teams over time, toward its ideal staff (see staffing.py, drawn_teams_on); None:
@@ -117,6 +121,9 @@ class Settlement(Updatable):
     # What its people tell the pilot in it when it grows to each size; the others in the system hear "X was enlarged."
     # (see tidings.py). Each kind lists its sizes.
     ENLARGED_TEXTS: Dict[int, str] = {}
+    # The size from which it has a collective house, where its children raised by the Community live (see residents.py);
+    # None: never, they are relatives elsewhere.
+    COLLECTIVE_HOUSE_FROM_SIZE: Optional[int] = None
     # The size from which it has a university: before it, its children who would study leave at 16 (residents.py).
     UNIVERSITY_FROM_SIZE: Optional[int] = None
     # The kind of settlement: what the missions' terms are looked up by (see settlement_kind.py).
@@ -279,10 +286,17 @@ class Settlement(Updatable):
         its frequency, and what the focus at that size makes of it."""
         return role.frequency * self.FOCUS_WEIGHTS.get(self.focus_at_size(size), {}).get(role, 1.0)
 
+    def _role_at_size(self, role: Role, size: int) -> Role:
+        """The role that `role` is at `size` (see SIZE_REPLACES)."""
+        for from_size, replaced in self.SIZE_REPLACES.items():
+            if size >= from_size and role in replaced:
+                role = replaced[role]
+        return role
+
     def roles_leaving_at_size(self, size: int) -> Tuple[Role, ...]:
-        """The roles whose people leave the settlement, at once, when it has grown to `size` (none for most settlements;
-        see PortalBase.SIZE_REPLACES)."""
-        return ()
+        """The roles whose people leave the settlement, at once, when it has grown to `size` (see SIZE_REPLACES)."""
+        return tuple(role for from_size, replaced in self.SIZE_REPLACES.items() if size >= from_size
+                     for role in replaced)
 
     def offices_at_size(self, size: int) -> Tuple[Role, ...]:
         """The roles with an office here when the settlement has grown to `size` (see `offices`)."""
@@ -295,6 +309,10 @@ class Settlement(Updatable):
     def chat_rings(self) -> Tuple[Tuple[str, float], ...]:
         """The rings the Stroll asks the pilot to choose from before listing anyone (none for most settlements), as
         (letter, outer radius in m), and whose people it then lists (see chat_place_of)."""
+        return ()
+
+    def chat_sections(self) -> Tuple[str, ...]:
+        """The sections of the map the Stroll shows instead of its rings, when the settlement has one (see Outpost)."""
         return ()
 
     def chat_by_section(self) -> bool:
@@ -381,8 +399,9 @@ class Settlement(Updatable):
 
     @property
     def officer_for_leaving(self) -> Optional[Person]:
-        """The one who has the say when a pilot wants to leave (see SettlementOnLeaving): the coordinator."""
-        return self.coordinator
+        """The one who has the say when a pilot wants to leave (see SettlementOnLeaving): the coordinator, or whoever
+        replaced them at this size."""
+        return self.first_on_duty(self._role_at_size(COORDINATOR, self.size))
 
     def person_with_seed(self, seed: int) -> Optional[Person]:
         """The person of this settlement with that seed, hired here or a resident, one who left included, or None if

@@ -81,6 +81,7 @@ class PopulationWindow:
         self.worker: Optional[threading.Thread] = None
         self.stop_asked: bool = False
         self.years: int = model.ISOLATED_YEARS  # of each run going on
+        self.collective_house: bool = True  # of the runs going on
         self.chart_picture: Optional[tk.PhotoImage] = None  # kept, or Tk forgets the picture
         self.chart_path: Optional[str] = None
         self._resize_pending: Optional[str] = None
@@ -93,7 +94,7 @@ class PopulationWindow:
     def _build_controls(self) -> None:
         panel = ttk.Frame(self.root)
         panel.pack(side=tk.LEFT, fill=tk.Y, padx=8, pady=6)
-        population = ttk.LabelFrame(panel, text="Closed population")
+        population = ttk.LabelFrame(panel, text="Settlement of size 7, on its own")
         population.pack(side=tk.TOP, fill=tk.X)
         self.parameters: dict[str, tk.StringVar] = {}
         for row, (label, key, default, low, high, tip) in enumerate(PARAMETERS):
@@ -105,6 +106,12 @@ class PopulationWindow:
             Tooltip(name, tip)
             Tooltip(field, tip)
             self.parameters[key] = variable
+
+        self.house = tk.BooleanVar(value=True)
+        house = ttk.Checkbutton(population, text="Collective house", variable=self.house)
+        house.grid(row=len(PARAMETERS), column=0, columnspan=2, sticky=tk.W, padx=6, pady=2)
+        Tooltip(house, "With a collective house (a haven has one) the children raised by the Community stay, as residents. "
+                       "Without one (a portal base) they are born elsewhere and are not part of the population.")
 
         constants = ttk.LabelFrame(panel, text="Constants of the rules (household.py, person.py)")
         constants.pack(side=tk.TOP, fill=tk.X, pady=(10, 0))
@@ -133,8 +140,9 @@ class PopulationWindow:
         self.progress.pack(side=tk.TOP, fill=tk.X, pady=(10, 0))
         self.status = ttk.Label(panel, text="", wraplength=360, justify=tk.LEFT)
         self.status.pack(side=tk.TOP, anchor=tk.W, pady=(6, 0))
-        ttk.Label(panel, text="Nobody leaves or comes, every child stays. The runs use the seeds from the first seed "
-                              "on. A run stops at the cap.", wraplength=360, justify=tk.LEFT,
+        ttk.Label(panel, text="A settlement of size 7 with a school and a university: a job for all, nobody leaves or "
+                              "comes, every child stays (without a house, not the Community's). The runs use the seeds from the first "
+                              "seed on. A run stops at the cap.", wraplength=360, justify=tk.LEFT,
                   foreground="#666666").pack(side=tk.BOTTOM, anchor=tk.W)
 
     def _build_results(self) -> None:
@@ -192,11 +200,13 @@ class PopulationWindow:
         if values is None:
             return
         self.stop_asked = False
+        self.collective_house = self.house.get()  # read here: the worker thread must not touch Tk
         self.years = values['years']
         self.run_button.configure(state=tk.DISABLED)
         self.stop_button.configure(state=tk.NORMAL)
         self.progress.configure(maximum=values['runs'] * values['years'], value=0)
-        self._write(model.header(values['population'], values['years'], values['cap'], values['runs']) + "\n")
+        self._write(model.header(values['population'], values['years'], values['cap'], values['runs'],
+                                       self.house.get()) + "\n")
         self.worker = threading.Thread(target=self._work, args=(values,), daemon=True)
         self.worker.start()
 
@@ -214,7 +224,7 @@ class PopulationWindow:
                         raise Stopped()
                     self.messages.put(('progress', (index, year, size)))
                 result = model.run_isolated(values['seed'] + index, values['population'], values['years'],
-                                            values['cap'], progress)
+                                            values['cap'], progress, self.collective_house)
                 results.append(result)
                 self.messages.put(('run', result))
             self.messages.put(('done', (results, values['cap'], False)))

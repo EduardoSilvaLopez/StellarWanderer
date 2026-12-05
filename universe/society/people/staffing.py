@@ -11,13 +11,20 @@ enlargements, and the hires follow, role by role.
 
 From the size at which people live in a settlement with their families (`Settlement.FAMILIES_FROM_SIZE`), the staff
 are residents too (residents.py has their lives): the families of the staff present then move in (household.py
-replays their past), a free job goes first to the jobless resident who fits it best (any job is better than none),
-then to a former resident who comes back for it, and only when nobody here can take it does a newcomer come, whose
-household moves in and competes at once. Everybody hired has the role's ages and, where it asks for one, a degree. The
+replays their past), a free job goes first to a jobless resident drawn for it, the likelier the higher their
+reputation and the better they fit (any job is better than none), then to a former resident who comes back for it,
+and only when nobody here can take it does a newcomer come, whose household moves in and competes at once.
+Everybody hired has the role's ages and, where it asks for one, a degree. The
 newcomers alone count in N, so the people hired before keep their seeds. A resident who retires stays until their
 death; one who is arrested leaves, their household stays.
 
 A retirement or an arrest is told as a tiding of its settlement only (the source at the end of this module).
+
+A haven has a Major where the outposts had a Coordinator, and a Major is elected, not hired (`Role.elected`): on
+reaching the size, then every MAJOR_TERM, and at once, with the term starting again, when the post is free
+(retirement, death, arrest, a quit). The SHORTLIST residents of highest sociability times reputation stand, one is
+drawn by those weights, and the one in office may be drawn again. An elected resident leaves their job, if they had
+one; a Major who is not re-elected is Unemployed, with their reputation. The Coordinator leaves, told by nobody.
 
 Each 1 January, the people working here gain their reputation for the year (Person.yearly_reputation_gain), so the
 reputation of a person is their hire's plus what the raises have added since: the replay keeps it in the cache.
@@ -38,14 +45,14 @@ from __future__ import annotations
 import heapq
 import logging
 import random
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
 
 import time
 
 from universe.society.people import staffing_cache
-from universe.society.people.residents import DEATH, LIFE, Resident, Residents
-from universe.society.people.role import ROLES_BY_NAME, TEAM_ROLES
+from universe.society.people.residents import DEATH, LIFE, WEIGHT_FLOOR, Resident, Residents
+from universe.society.people.role import MAJOR, ROLES_BY_NAME, TEAM_ROLES
 from universe.society.politics import tidings
 from universe.structure import seeds
 
@@ -63,6 +70,9 @@ _DEPARTURE = 1  # the kinds of event, in the order they are handled at the same 
 _ENLARGEMENT = 2
 _RAISE = 4  # each 1 January: the people working here gain their reputation for the year (see _raise_staff)
 _TEAMS = 5  # the 1st of each month: the new teams the settlement opens then (see _monthly_teams)
+_ELECTION = 6  # the date the Major's term ends: its order is the number of elections held, so a stale one is skipped
+MAJOR_TERM = timedelta(days=round(6 * 365.2425))
+SHORTLIST = 5  # the candidates of an election: the ones of highest sociability times reputation
 TEAMS_GUARD = 2000  # more teams than this at once is a bug: the opening stops, with a warning
 
 
@@ -87,6 +97,8 @@ class Staffing:
         self.arrests: List[tuple[datetime, Person]] = []  # the same for the departures by an arrest
         self.families: bool = False  # from FAMILIES_FROM_SIZE on
         self.residents: Residents = Residents(self)
+        self._elections: int = 0  # the elections held so far: the key of the next draw
+        self._last_major: Optional[Person] = None  # the last one elected, who may have left since
         self._newcomers: int = 0  # the people hired from outside: N of the seed of the next one
         self._arranged: Dict[Role, List[Person]] = {}  # cache of arranged(), cleared at every change
         # (date, kind, order): order is the hire index of a departure, the position in the dates of an enlargement, and
@@ -164,6 +176,9 @@ class Staffing:
                     self._raise_staff(when)
                 elif kind == _TEAMS:
                     self._monthly_teams(when)
+                elif kind == _ELECTION:
+                    if order == self._elections:
+                        self._elect(when)
                 else:
                     self.teams = dict(self.settlement.teams_at_size(order + 1))
                     for role, count in self.drawn.items():
@@ -189,15 +204,19 @@ class Staffing:
     def _raise_staff(self, when: datetime) -> None:
         """The reputation of the people working here grows each 1 January (see Person.yearly_reputation_gain), and the
         next raise is booked."""
+        city: bool = self.settlement.size_at(when) >= self.settlement.CITY_FROM_SIZE
         for people in self._present.values():
             for person in people:
-                person.reputation += person.yearly_reputation_gain()
+                person.reputation += person.yearly_reputation_gain(city)
         heapq.heappush(self.events, (when.replace(year=when.year + 1), _RAISE, 0))
         if self.families:
             self.residents.yearly(when)
 
     def _settle(self, when: datetime) -> None:
-        """Every free job given, and what follows for those left without one (see Residents.after_fill)."""
+        """Every free job given, and what follows for those left without one (see Residents.after_fill). A haven with
+        no Major elects one first."""
+        if self.families and self.teams.get(MAJOR, 0) and not self._present.get(MAJOR):
+            self._elect(when)
         self._fill(when)
         while self.families and self.residents.after_fill(when):
             self._fill(when)
@@ -263,6 +282,7 @@ class Staffing:
             'events': [self._event_without_arrest(event, until) for event in self.events],
             'families': self.families,
             'newcomers': self._newcomers,
+            'elections': self._elections,
             'residents': self.residents.snapshot(),
         }
 
@@ -311,6 +331,8 @@ class Staffing:
         heapq.heapify(self.events)
         self.families = data['families']
         self._newcomers = data['newcomers']
+        self._elections = data['elections']
+        self._last_major = next((person for person in reversed(self.everyone) if person.role is MAJOR), None)
 
     def depart(self, person: Person, when: datetime) -> None:
         """Schedules the departure of `person` at `when` (an arrest); the next `advance` to that date carries it out."""
@@ -369,6 +391,8 @@ class Staffing:
         self.everyone.append(person)
         self._from_life.append(from_life)
         self._present.setdefault(person.role, []).append(person)
+        if person.role is MAJOR:
+            self._last_major = person
         heapq.heappush(self.events, (person.departure_at, _DEPARTURE, index))
         return index
 
@@ -383,18 +407,65 @@ class Staffing:
                 life = Life(core_of(person.seed, degree=degree), person.dob, degree=degree)
                 self.residents.move_in(past(life, when), person, index, when)
 
-    def _best_pair(self, free: List[Role], when: datetime) -> Optional[Tuple[Resident, Role]]:
-        """The jobless resident and free role that fit each other best, of the ones the role accepts."""
-        from universe.society.people.person import role_distance  # local: the people load the world
-        best: Optional[Tuple[float, Resident, Role]] = None
-        for resident in self.residents.jobless(when):
-            age: float = resident.life.age_at(when)
-            for role in free:
-                if role.accepts(age, resident.life.education):
-                    distance: float = role_distance(resident.life.core.ideal_role_dimensions, role)
-                    if best is None or distance < best[0]:
-                        best = (distance, resident, role)
-        return None if best is None else (best[1], best[2])
+    def _applicant(self, role: Role, when: datetime) -> Optional[Resident]:
+        """The jobless resident who gets the vacancy of `role`, drawn among those the role accepts, each with the
+        weight of their reputation times how well they fit it: the better known and the better suited have the better
+        chance, and a long Unemployed, whose reputation has fallen, the worst. None if nobody here can take it."""
+        from universe.society.people.person import reputation_factor  # local: the people load the world
+        applicants: List[Resident] = [resident for resident in self.residents.jobless(when)
+                                      if role.accepts(resident.life.age_at(when), resident.life.education)]
+        if not applicants:
+            return None
+        weights: List[float] = [
+            (max(self.residents.reputation_now(resident, when), 0.0) + WEIGHT_FLOOR)
+            * reputation_factor(resident.life.core.ideal_role_dimensions, role) for resident in applicants]
+        draw = random.Random(seeds.derive(self.settlement.seed, 'vacancy', role.name, when.isoformat(),
+                                          len(self._present.get(role, []))))
+        return draw.choices(applicants, weights=weights)[0]
+
+    def _elect(self, when: datetime) -> None:
+        """The Major is elected, among the SHORTLIST residents of highest sociability times reputation, drawn with
+        those weights. Whoever is elected leaves their job, if they had one; the Major in office, if somebody else is
+        elected, is Unemployed from then, with their reputation (and may be elected again). The next election is
+        MAJOR_TERM from now, whatever date was booked."""
+        from universe.society.people.person import Person  # local: the people load the world
+        pool: List[Tuple[Resident, float]] = self.residents.electable(MAJOR, when)
+        if not pool:
+            return
+        sitting: Optional[Person] = next(iter(self._present.get(MAJOR, [])), None)
+        shortlist: List[Tuple[Resident, float]] = sorted(pool, key=lambda entry: -entry[1])[:SHORTLIST]
+        draw = random.Random(seeds.derive(self.settlement.seed, 'election', self._elections))
+        winner: Resident = draw.choices([entry[0] for entry in shortlist], weights=[entry[1] for entry in shortlist])[0]
+        self._elections += 1
+        heapq.heappush(self.events, (when + MAJOR_TERM, _ELECTION, self._elections))
+        seed: int = winner.life.seed
+        if sitting is not None and winner.person is sitting:
+            self.residents.chronicle.append((when, 'elected', (seed,), 're-elected'))
+            return
+        left: Optional[Person] = None if sitting is not None or self._last_major is None \
+            or self._last_major.seed == seed else self._last_major
+        if sitting is not None:
+            self.residents.step_down(self.residents.by_seed[sitting.seed], when)
+        reputation: float = self.residents.reputation_now(winner, when)
+        if winner.person is not None:
+            self.residents.drop_job(winner)
+        person = Person.from_life(winner.life, self.settlement, MAJOR, when, self.residents.name_giver,
+                                  born_here=seed in self.residents.born_here)
+        person.reputation = reputation
+        self.residents.hired(winner, person, self._employ(person))
+        self.residents.chronicle.append((when, 'elected', (seed,) if left is None else (seed, left.seed),
+                                         '' if left is None else self._why_vacant(left, when)))
+
+    def _why_vacant(self, major: Person, when: datetime) -> str:
+        """Why the Major's post was free at `when`, as the phrase the election's tiding gives."""
+        resident: Optional[Resident] = self.residents.by_seed.get(major.seed)
+        if resident is not None and resident.life.death <= when:
+            return 'died'
+        if any(person is major for _, person in self.arrests):
+            return 'was arrested'
+        if major.retirement_at <= when:
+            return 'retired'
+        return 'left the haven' if resident is not None and resident.gone else 'quit'
 
     def _fill_from_residents(self, when: datetime) -> None:
         """Every free job, to the resident who fits it best; when nobody here can take one, to a newcomer, whose
@@ -402,11 +473,17 @@ class Staffing:
         from universe.society.people.household import Life, past  # local: the people load the world
         from universe.society.people.person import core_of
         while True:
-            free: List[Role] = [role for role, teams in self.teams.items()
+            free: List[Role] = [role for role, teams in self.teams.items() if not role.elected
                                 if len(self._present.setdefault(role, [])) < teams * role.team_size]
             if not free:
                 return
-            pair = self._best_pair(free, when) or self.residents.returner(free, when)
+            pair: Optional[Tuple[Resident, Role]] = None
+            for role in free:
+                applicant: Optional[Resident] = self._applicant(role, when)
+                if applicant is not None:
+                    pair = (applicant, role)
+                    break
+            pair = pair or self.residents.returner(free, when)
             if pair is not None and pair[0].gone:
                 self._hire_returner(pair[0], pair[1], when)
             elif pair is not None:
@@ -420,8 +497,10 @@ class Staffing:
 
     def _hire_resident(self, resident: Resident, role: Role, when: datetime) -> None:
         from universe.society.people.person import Person  # local: the people load the world
+        reputation: float = self.residents.reputation_now(resident, when)
         person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver,
                                   born_here=resident.life.seed in self.residents.born_here)
+        person.reputation = reputation  # the one they had: the role gives its raises from now on, not a bonus
         index: int = self._employ(person)
         self.residents.hired(resident, person, index)
         self.residents.chronicle.append((when, 'job', (resident.life.seed,), role.name))
@@ -429,8 +508,10 @@ class Staffing:
     def _hire_returner(self, resident: Resident, role: Role, when: datetime) -> None:
         from universe.society.people.household import past  # local: the people load the world
         from universe.society.people.person import Person
+        reputation: float = self.residents.reputation_now(resident, when)
         person = Person.from_life(resident.life, self.settlement, role, when, self.residents.name_giver,
                                   born_here=resident.life.seed in self.residents.born_here)
+        person.reputation = reputation
         index: int = self._employ(person)
         self.residents.come_back(resident, past(resident.life, when, since=resident.left_at), person, index, when)
 
@@ -470,21 +551,23 @@ _CHRONICLED: dict[str, tidings.Happening] = {
     'job': tidings.Happening.NEW_JOB,
     'return': tidings.Happening.RETURN, 'university': tidings.Happening.LEFT_TO_STUDY,
     'unemployed': tidings.Happening.LEFT_JOBLESS, 'quit': tidings.Happening.QUIT_JOB,
+    'elected': tidings.Happening.ELECTED_MAJOR,
 }
 
 
 @tidings.source
 def _lives(system: StellarSystem, first: date, last: date) -> Iterator[tidings.Event]:
     """What happened in the lives of the residents of a settlement of this system is a tiding of that settlement only:
-    the names (`facts['names']`, in the order of the chronicle's seeds) and the role, if any (`facts['role']`)."""
+    the names (`facts['names']`, in the order of the chronicle's seeds) and the role, or the cause, if any
+    (`facts['role_or_cause']`)."""
     for settlement in system.settlements():
         settlement.generate_staff()
         residents = settlement.staffing.residents
-        for when, kind, people, role in residents.chronicle:
+        for when, kind, people, role_or_cause in residents.chronicle:
             if first <= when.date() <= last:
                 names = [residents.name_of(seed, when) for seed in people]
                 yield tidings.Event(when.date(), _CHRONICLED[kind], system, subject=names[0], settlement=settlement,
-                                    facts={'names': names, 'role': role})
+                                    facts={'names': names, 'role_or_cause': role_or_cause})
 
 
 @tidings.source

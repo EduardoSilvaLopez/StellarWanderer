@@ -16,6 +16,12 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
   teams are added and `DRAWN_TEAMS_ON_REACHING` (30) teams are drawn at once, about 4 of the arrivals' Unemployed for
   each team (per 100 families: about 209 people, 33 children up to 15, about 119 Unemployed). The drawn teams use the
   portal base's method, with the specialists of the outpost's focus at x20 (`Outpost.FOCUS_WEIGHTS`) instead of its x50.
+- A haven has a Major instead of the outposts' Coordinator, elected and not hired (`Role.elected`, `Staffing._elect`):
+  on reaching size 7, every 6 years, and at once (the 6 years start again) when the post is free. The 5 residents of
+  highest sociability x reputation stand, one is drawn by those weights, and the Major in office may be drawn again. The
+  elected leave their job; a Major not re-elected is Unemployed with their reputation. The Coordinator emigrates.
+- A vacancy goes to a jobless resident drawn among those the role accepts, with weight reputation x fit
+  (`Staffing._applicant`): the Unemployed lose chances as their reputation falls, which is intended.
 - Nothing about people is saved except what the pilot changed. Everyone else is replayed from the seeds.
 
 ## Who lives where
@@ -55,7 +61,11 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
   The Main Progenitor keeps the child if the couple separates.
 - **Rising** (who raises the child): the share raised in a Family is 2/3. Couples of one Rising keep their own way at
   90% (`SAME_RISING_KEEPS`); a mixed couple raises the child in a Family with 0.575 (`MIXED_FAMILY`). A child raised by
-  the Community is a relative elsewhere, never a resident.
+  the Community is a resident only where there is a collective house (`COLLECTIVE_HOUSE_FROM_SIZE`: a haven from the
+  start, a portal base never): it has no Main Progenitor, follows nobody and belongs to no household. Its custody is in
+  thirds: the State holds two, and the progenitor drawn as the Main one would be (lower physiology, 75%) holds one.
+  Where there is no collective house it is a relative elsewhere, never a resident, as are the Community children who
+  arrive with a household from outside.
 - **Inheritance** (`Heritage`):
   - Surname: the Main Progenitor's at 60%, the other's at 20%, else a new one.
   - Ethnicity: one parent's, drawn evenly, whoever is Main.
@@ -117,10 +127,15 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
 
 ## Numbers measured
 
-- **Closed population** (nobody leaves or comes, tools/population_model, 1,000 people, the constants above): growth about
-  1.2% a year, doubling about every 58 years. Median age 31, stable. About 19.5 births and 7.5 deaths per 1,000 a year.
-  About 2.9 children per person over a lifetime, 0.84 per couple, and 67% of couples without children (most couples are
-  short). About 67% of adults in a couple.
+- **Size-7 settlement on its own, with a collective house** (tools/population_model: a school and a university, a job
+  for all, nobody leaves or comes, 1,000 people, the constants above; checked again 2026-12-05, the rules unchanged): growth about 1.2% a year, doubling about every
+  58 years.
+  Median age 31, stable. About 19.5 births and 7.5 deaths per 1,000 a year. About 2.9 children per person over a
+  lifetime, 0.84 per couple, and 67% of couples without children (most couples are short). About 67% of adults in a
+  couple.
+- **The same without a collective house** (`--collective-house no`, the Community's children are born elsewhere): growth
+  about 0.8% a year after the first decades, doubling about every 85 years. About 17 births and 9 deaths per 1,000 a
+  year. Couples are the same (67% of adults), with 0.75 children per couple.
 - **A portal base** (seeds 1, 2, 3, 5, the game's own code, cache off): about 250 people at size 4 (159 staff); about 400
   just before size 5 (about 280 staff); about 800 on reaching size 5; about 935 a year later; about 1,470 after 5 years;
   about 2,100 after 10 years; about 3,500 after 20 years. The four seeds differ by a few percent.
