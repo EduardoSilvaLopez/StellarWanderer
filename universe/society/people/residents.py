@@ -55,6 +55,9 @@ RETURN_HALF_LIFE = 5.0  # years away after which a former resident is half as wi
 RETURN_UNTIL = 20.0  # ...and after which they never do
 RETURNING = ('university', 'no job', 'unemployed')  # the reasons to leave of the ones who may come back
 DAYS_PER_YEAR = 365.2425
+# The margin of the dates of birth that tell an age for sure without working it out (see _born_between): far wider than
+# any rounding of the dates
+SURE_MARGIN = timedelta(days=2)
 DEATH = 0  # the kinds of the staffing's events that are the residents': a death before anything else at its instant
 LIFE = 3  # the rest, after the jobs have changed
 
@@ -84,11 +87,16 @@ class Residents:
     def __init__(self, staffing: Staffing) -> None:
         self.staffing: Staffing = staffing
         self.by_seed: Dict[int, Resident] = {}  # the gone included
+        # The ones not gone, and of them the ones without a job here, in the order of by_seed: the draws read them in
+        # that order, and a settlement keeps far more of the gone than it has residents (see _reindex)
+        self.here: Dict[int, Resident] = {}
+        self._unhired: Dict[int, Resident] = {}
         self.departures: List[Tuple[datetime, Resident, str]] = []  # who left, when, and why
         self.deaths: List[Tuple[datetime, Resident]] = []
         self.returns: List[Tuple[datetime, Resident]] = []  # who came back, when
         # What happened to whom, as (when, kind, seeds, role): a couple, a separation, a birth (the child, then the
         # progenitors), a death, a job, a return or a quit (with the role), a departure to study or for want of a job.
+        # (when, kind, the seeds involved, the role's seed_kind for a job, a return and a quit, else a cause or '')
         self.chronicle: List[Tuple[datetime, str, Tuple[int, ...], str]] = []
         self.history: List[Tuple[datetime, str, Tuple[int, ...], str]] = []  # what happened before the arrivals
         self.born_here: set[int] = set()  # the seeds of those born into a household here: it is their birthplace
@@ -98,6 +106,11 @@ class Residents:
         self._lives: Dict[int, Life] = {}  # every Life the households know of, for the names children take
         self._name_givers: Dict[int, Person] = {}  # people made only to read their names and reputation
         self._happenings: List[Tuple[str, Any]] = []  # what each event of the staffing's heap does, by its order
+
+    def _reindex(self) -> None:
+        """`here` and `_unhired` made again from by_seed: after a change that would put somebody back out of order."""
+        self.here = {seed: resident for seed, resident in self.by_seed.items() if not resident.gone}
+        self._unhired = {seed: resident for seed, resident in self.here.items() if resident.person is None}
 
     # region Events
     def _schedule(self, when: datetime, what: str, subject: Any) -> None:
@@ -173,6 +186,10 @@ class Residents:
         assert life.seed not in self.by_seed, "Every resident has a seed of their own"
         self._lives.setdefault(life.seed, life)
         self.by_seed[life.seed] = resident
+        if not resident.gone:
+            self.here[life.seed] = resident
+            if resident.person is None:
+                self._unhired[life.seed] = resident
         self._schedule(life.death, 'death', resident)
         age: float = life.age_at(when)
         if age < COMING_OF_AGE:
@@ -193,15 +210,18 @@ class Residents:
     def _look(self, resident: Resident, when: datetime) -> None:
         """A single looks for a partner among the singles here both ways compatible, and pairs with one drawn by
         compatibility (not always the best); with nobody, they look again later."""
-        from universe.society.people.household import compatibility, compatible, form  # local: see _schedule_look
+        from universe.society.people.household import compatibility, form  # local: see _schedule_look
         if resident.gone or resident.couple is not None:
             return
         rng = random.Random(seeds.derive(resident.life.seed, 'meeting here', resident.looks))
         resident.looks += 1
-        met: List[Resident] = [other for other in self.by_seed.values()
-                               if other is not resident and not other.gone and other.couple is None
-                               and other.life.age_at(when) >= STUDENT_AGE_MAX
-                               and compatible(resident.life.core, other.life.core)]
+        adult_before: datetime = _born_between(when, STUDENT_AGE_MAX, STUDENT_AGE_MAX)[1]
+        physiology, attraction = resident.life.core.appearance
+        wanted: Tuple[str, str] = (attraction, physiology)  # both ways compatible (household.compatible)
+        met: List[Resident] = [other for other in self.here.values()
+                               if other.couple is None and other.life.core.appearance == wanted
+                               and other is not resident and other.life.dob <= adult_before
+                               and other.life.age_at(when) >= STUDENT_AGE_MAX]
         if not met:
             self._schedule_look(resident, when, after_couple=False)
             return
@@ -265,16 +285,18 @@ class Residents:
     # endregion
 
     # region Jobs and departures
-    def jobless(self, when: datetime) -> List[Resident]:
-        """The residents who could take a job: alive, never hired here, of a working age and not studying."""
-        return [resident for resident in self.by_seed.values()
-                if not resident.gone and resident.person is None
+    def jobless(self, when: datetime, among: Optional[List[Resident]] = None) -> List[Resident]:
+        """The residents who could take a job: alive, never hired here, of a working age and not studying (of `among`,
+        if given, else of all)."""
+        born_after, born_before = _born_between(when, COMING_OF_AGE, UNEMPLOYED_UNTIL)
+        return [resident for resident in (self._unhired.values() if among is None else among)
+                if born_after <= resident.life.dob <= born_before
                 and COMING_OF_AGE <= resident.life.age_at(when) < UNEMPLOYED_UNTIL
                 and not self._studying(resident, when)]
 
     @staticmethod
     def _studying(resident: Resident, when: datetime) -> bool:
-        return resident.life.age_at(when) < STUDENT_AGE_MAX and resident.life.education >= UNIVERSITY_FROM
+        return resident.life.education >= UNIVERSITY_FROM and resident.life.age_at(when) < STUDENT_AGE_MAX
 
     def _come_of_age(self, resident: Resident, when: datetime) -> None:
         """At 16: one who would go to a university leaves while the settlement has none; the others look for a job
@@ -288,9 +310,9 @@ class Residents:
         """Those still without a job once the jobs are given, teens who do not study as adults, become Unemployed (see
         _become_unemployed). Returns whether a job is free again (a teen who worked followed a progenitor who left)."""
         self._freed = False
-        for resident in self.jobless(when):
-            if resident.jobless_since is None:
-                self._become_unemployed(resident, when, self.name_giver(resident.life.seed).reputation)
+        never: List[Resident] = [resident for resident in self._unhired.values() if resident.jobless_since is None]
+        for resident in self.jobless(when, never):
+            self._become_unemployed(resident, when, self.name_giver(resident.life.seed).reputation)
         return self._freed
 
     def _become_unemployed(self, resident: Resident, when: datetime, reputation: float) -> None:
@@ -311,7 +333,9 @@ class Residents:
         """An Unemployed's reputation at `when`: it stops falling at UNEMPLOYED_UNTIL."""
         assert resident.jobless_since is not None and resident.unemployed_from is not None, "Only the Unemployed"
         until: datetime = min(when, resident.life.dob + _years(UNEMPLOYED_UNTIL))
-        years_jobless: float = max(0.0, (until - resident.jobless_since).days / DAYS_PER_YEAR)
+        # To the second, as _when_reputation: in whole days, a check rescheduled within the day would find the
+        # reputation still above its value and schedule itself again at the same instant, forever.
+        years_jobless: float = max(0.0, (until - resident.jobless_since).total_seconds() / 86400 / DAYS_PER_YEAR)
         return resident.unemployed_from - REPUTATION_LOSS * years_jobless
 
     def _when_reputation(self, resident: Resident, value: float) -> datetime:
@@ -359,8 +383,8 @@ class Residents:
 
     def _parents(self, when: datetime) -> set[int]:
         """The seeds of the Main Progenitors of the minors here."""
-        return {minor.main_progenitor for minor in self.by_seed.values()
-                if minor.main_progenitor is not None and not minor.gone and minor.life.dob <= when
+        return {minor.main_progenitor for minor in self.here.values()
+                if minor.main_progenitor is not None and minor.life.dob <= when
                 and minor.life.age_at(when) < STUDENT_AGE_MAX}
 
     def _held(self, resident: Resident, when: datetime, parents: Optional[set[int]] = None) -> bool:
@@ -375,9 +399,9 @@ class Residents:
         """Each 1 January: the quits (see _quits), then the Unemployed past their limit whom their family no longer
         holds leave."""
         parents: set[int] = self._parents(when)
-        for resident in list(self.by_seed.values()):
+        for resident in list(self.here.values()):
             self._quits(resident, when, parents)
-        for resident in list(self.by_seed.values()):
+        for resident in list(self.here.values()):
             if not resident.gone and resident.person is None and resident.jobless_since is not None \
                     and resident.life.age_at(when) < UNEMPLOYED_UNTIL \
                     and self.reputation_of(resident, when) <= self._limit(resident) + 1e-6 \
@@ -401,7 +425,7 @@ class Residents:
         if draw.random() >= QUIT_CHANCE * distance / CONTENT_MAX_DIST:
             return
         self.drop_job(resident)
-        self.chronicle.append((when, 'quit', (resident.life.seed,), person.role.name))
+        self.chronicle.append((when, 'quit', (resident.life.seed,), person.role.seed_kind))
         self._become_unemployed(resident, when, person.reputation)
 
     def drop_job(self, resident: Resident) -> Person:
@@ -411,6 +435,7 @@ class Residents:
         self.staffing.free_job(resident)
         resident.person, resident.hire_index = None, None
         self._shown.pop(resident.life.seed, None)
+        self._reindex()
         return person
 
     def step_down(self, resident: Resident, when: datetime) -> None:
@@ -432,8 +457,8 @@ class Residents:
         """The residents an election for `role` may choose (the ages it hires, a degree if it asks for one; not the
         retired), each with their weight in it: sociability times reputation."""
         electable: List[Tuple[Resident, float]] = []
-        for resident in self.by_seed.values():
-            if resident.gone or resident.life.dob > when \
+        for resident in self.here.values():
+            if resident.life.dob > when \
                     or not role.accepts(resident.life.age_at(when), resident.life.education):
                 continue
             person: Person = self.person_of(resident, when)
@@ -451,7 +476,7 @@ class Residents:
             self.chronicle.append((when, 'university' if why == 'university' else 'unemployed', (resident.life.seed,),
                                    ''))
         followers: List[Resident] = []
-        for child in self.by_seed.values():
+        for child in list(self.here.values()):
             if child.main_progenitor == resident.life.seed and not child.gone \
                     and child.life.age_at(when) < STUDENT_AGE_MAX:
                 self.remove(child, when)
@@ -480,7 +505,7 @@ class Residents:
             for role in free:
                 if not role.accepts(age, resident.life.education):
                     continue
-                rng = random.Random(seeds.derive(resident.life.seed, 'return', role.name, when.isoformat()))
+                rng = random.Random(seeds.derive(resident.life.seed, 'return', role.seed_kind, when.isoformat()))
                 if rng.random() >= 0.5 ** (away / RETURN_HALF_LIFE):
                     continue
                 key = (0 if resident.graduate and role.degree_required else 1,
@@ -501,13 +526,16 @@ class Residents:
             if when < child.life.death and child.life.age_at(when) < STUDENT_AGE_MAX:
                 child.gone, child.jobless_since, child.unemployed_from = False, None, None
         self.returns.append((when, resident))
-        self.chronicle.append((when, 'return', (resident.life.seed,), person.role.name))
+        self.chronicle.append((when, 'return', (resident.life.seed,), person.role.seed_kind))
         self.move_in(household, person, hire_index, when)
+        self._reindex()
 
     def remove(self, resident: Resident, when: datetime, ended: str = 'separation') -> None:
         """A resident is no longer here (dead, arrested, gone): their partner is single again, their job free. Their
         couple ends then, which the chronicle tells as `ended` (a death: 'widowed')."""
         resident.gone = True
+        self.here.pop(resident.life.seed, None)
+        self._unhired.pop(resident.life.seed, None)
         couple: Optional[Couple] = resident.couple
         if couple is not None:
             resident.couple = None
@@ -549,14 +577,15 @@ class Residents:
 
     def hired(self, resident: Resident, person: Person, hire_index: int) -> None:
         resident.person, resident.hire_index = person, hire_index
+        self._unhired.pop(person.seed, None)
         self._name_givers.pop(person.seed, None)
         self._shown.pop(person.seed, None)
 
     # region Shown
     def at_home(self, when: datetime) -> List[Resident]:
         """The residents who live here at `when` and do not work: born, not gone, never hired or retired."""
-        return [resident for resident in self.by_seed.values()
-                if not resident.gone and resident.life.dob <= when
+        return [resident for resident in self.here.values()
+                if resident.life.dob <= when
                 and (resident.person is None or resident.person.retirement_at <= when)]
 
     def person_of(self, resident: Resident, when: datetime) -> Person:
@@ -721,6 +750,7 @@ class Residents:
         self.born_here = {people[0] for _, kind, people, _ in self.chronicle if kind == 'birth'}
         self._may_return = [self.by_seed[seed] for seed in data['may_return']]
         self._name_givers = {}
+        self._reindex()  # nobody is hired yet: the staffing gives the Persons (see hired)
         return hires
     # endregion
 
@@ -729,15 +759,21 @@ def _life_row(life: Life) -> tuple:
     heritage = life.heritage
     inherited = None if heritage is None else (heritage.rising.name, heritage.race_of, heritage.name_language_of,
                                                 heritage.surname_of, heritage.surname_language_of, heritage.education)
-    return life.seed, life.dob, inherited, life.looks, life.degree
+    return life.seed, life.dob, inherited, life.looks, life.degree, life.core  # the Core kept: drawing it again is slow
 
 
 def _life_from(row: tuple) -> Life:
     from universe.society.people.household import Heritage, Life  # local: see Residents._schedule_look
-    from universe.society.people.person import Person, core_of
-    seed, dob, inherited, looks, degree = row
+    from universe.society.people.person import Person
+    _, dob, inherited, looks, degree, core = row
     heritage = None if inherited is None else Heritage(Person.Rising[inherited[0]], *inherited[1:])
-    return Life(core_of(seed, looks, degree), dob, heritage, looks, degree)
+    return Life(core, dob, heritage, looks, degree)
+
+
+def _born_between(when: datetime, youngest: float, oldest: float) -> Tuple[datetime, datetime]:
+    """The dates of birth outside which an age at `when` is surely under `youngest` (born after the second) or not
+    under `oldest` (born before the first): a cheap test before the exact one."""
+    return when - _years(oldest) - SURE_MARGIN, when - _years(youngest) + SURE_MARGIN
 
 
 def _years(span: float) -> timedelta:

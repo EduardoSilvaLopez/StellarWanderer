@@ -22,13 +22,14 @@ another option, or leaving, closes the conversation.
 """
 
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 import math
 import pygame
 
 from universe.society.politics import political_entity
 from universe.artifacts.settlements.settlement_kind import SettlementKind
 from presentation import audio
+from common.frame_watch import frame_watch
 from common.paths import resource_path
 from presentation.dialogs.area_pictures import (
     AREA_PICTURE_PREFIXES, choose as _choose, cover as _cover, darken as _darken, faded as _faded,
@@ -199,8 +200,9 @@ class SettlementScreenDialog(Dialog):
     Scoop, Heat Shield and Solar Panels, the last two not on the Shabby TWS miner); on the right, the room left and a
     row for each supply (CARGO). The settlement's stock is not limited. A refused take shows a notification (the
     Community's when a mine goes over the reputation limit, else the ship's); a + that asks for more than the room
-    turns the room line red until a - or leaving Hangars. An attachment costs reputation, charged at once and refunded when given back;
-    one that costs more than the pilot has over the floor of the title held on entering is refused. Game time passes
+    turns the room line red until a - or leaving Hangars. An attachment costs reputation, charged at once and refunded
+    when given back; one that costs more than the pilot has over the floor of the title held on entering is refused.
+    Game time passes
     with the work (see _spend and the *_SECONDS constants) and the clock runs on, as the screen is not modal; air,
     water, food, sealing packs and repair kits cost none.
 
@@ -216,8 +218,8 @@ class SettlementScreenDialog(Dialog):
     those the settlement places there (Settlement.chat_place_of, see _chat_people).
 
     Offices: Stroll with the settlement's offices (Settlement.offices_at_size) in place of the people, as a radio
-    group with the first one selected on entering. The holder on duty of the office selected is the one chatted with: their
-    profile is over the log, which starts with their welcome (OFFICE_WELCOME). An office that lists its people
+    group with the first one selected on entering. The holder on duty of the office selected is the one chatted with:
+    their profile is over the log, which starts with their welcome (OFFICE_WELCOME). An office that lists its people
     (Settlement.office_lists_people, the Komisariat) has a list of them under the buttons instead, as Stroll does:
     nothing
     starts until a card is selected and a tag pressed."""
@@ -274,8 +276,7 @@ class SettlementScreenDialog(Dialog):
         self._missions: Optional[OutpostMissions] = None  # the Mission Board's list, made when it is selected
         self._chat: Optional[StaffList] = None  # the people of the Stroll option, made when it is selected
         # the rings (or the sections of a haven) Stroll asks to choose from first, when the settlement has any
-        self._ring_map: Optional[Union[RingMap, HavenMap]] = None
-        any
+        self._ring_map: Optional[RingMap | HavenMap] = None
         self._ring: Optional[str] = None  # the ring or section chosen on that map: the people listed are there
         # The people of the ring chosen, made from the list they were picked from (see _chat_people), kept with it.
         self._ring_people: List[Person] = []
@@ -585,7 +586,8 @@ class SettlementScreenDialog(Dialog):
             focused = self._focus_visible and self._focus == ('office', index)
             _draw_radio_button(surface, rect, self.settlement.office_name(role), index == self._office, focused, font)
         if self._office_list is not None:
-            below = pygame.Rect(offices.left, panel.bottom + margin, offices.width, offices.bottom - panel.bottom - margin)
+            below = pygame.Rect(offices.left, panel.bottom + margin, offices.width,
+                                offices.bottom - panel.bottom - margin)
             self._office_list.place(_list_in_panel(surface, below, margin))
             person_focus = self._focus[1] if self._focus_visible and self._focus[0] == 'person' else None
             self._office_list.draw(surface, person_focus)
@@ -1230,7 +1232,8 @@ class SettlementScreenDialog(Dialog):
         """Missions: the board's offers are brought up to date, and their list is made (see OutpostMissions). The list
         is made again each time the option is selected, so it starts at the top."""
         import game_environment as gem  # local: the game's environment, not needed by the rest of this module
-        self.settlement.mission_board.update_missions(gem.current_environment.date_time)
+        with frame_watch.timed('mission board update'):
+            self.settlement.mission_board.update_missions(gem.current_environment.date_time)
         self._missions = OutpostMissions(self.settlement.mission_board)
 
     def _after_conversation(self) -> None:

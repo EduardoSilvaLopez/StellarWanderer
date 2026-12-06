@@ -249,10 +249,19 @@ class OpenGLGui:
         world = environment.fixed_world
         if not world.outposts:
             return []
-        return [
-            outpost for outpost in world.outposts.values()
-            if math.hypot(outpost.longitude - ship.position.x, outpost.latitude - ship.position.z) < MAX_DEPTH
-        ]
+        return [outpost for outpost in world.outposts.values() if self._is_near(outpost, ship)]
+
+    @staticmethod
+    def _is_near(outpost: Outpost, ship: Ship) -> bool:
+        """Whether an outpost is drawn in detail: its place is within MAX_DEPTH, or, for a haven, any of its Vault, which
+        is long (the far model, far_outposts.py, shows the rest)."""
+        if math.hypot(outpost.longitude - ship.position.x, outpost.latitude - ship.position.z) < MAX_DEPTH:
+            return True
+        excavation = outpost.excavation
+        if excavation is None or not excavation.haven:
+            return False
+        pit = excavation.pit
+        return math.hypot(pit.x - ship.position.x, pit.z - ship.position.z) < MAX_DEPTH + pit.half_length + pit.half_width
     # endregion
 
     def _tint_and_vignette(self, overlay: pygame.Surface, environment: GameEnvironment, ship: Ship, width: int,

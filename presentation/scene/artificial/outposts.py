@@ -33,6 +33,9 @@ From Outpost.SECOND_PAD_FROM_SIZE there are two pads side by side on a longer co
 annex (outpost_yard.py): two groups of small metal crates and cages on the concrete's edges, antenna masts on the old
 roof, and a billboard standing at the back of the concrete, behind the pads and facing them: 8 m high, 2 m over the
 ground, with a poster of the entity (outpost_poster.py, a texture of its own) or a plain grey board.
+From Outpost.REAR_PADS_FROM_SIZE (the haven of size 8) the pads are eight, four behind the building, and the concrete
+lies under all of them and the annex; the crates are two groups in the open concrete (haven_yard_faces), and there are
+two billboards: the one behind the rear pads, and one standing on its edge beside the annex (_billboards).
 
 Each outpost is built once into GPU buffers (static_mesh.py), in its own frame, and a frame only places and draws
 it; the same buffers are drawn into the shadow cascades. Drawing it vertex by vertex every frame, and again for each
@@ -53,7 +56,7 @@ from common.paths import resource_path
 from .static_mesh import Mesh, Quads
 from .annex_dish import dish_faces
 from .outpost_poster import board_width
-from .outpost_yard import billboard_faces, mast_faces, poster_quad, yard_faces
+from .outpost_yard import billboard_faces, haven_yard_faces, mast_faces, poster_quad, yard_faces
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.outpost import Outpost
@@ -89,6 +92,16 @@ ANNEX_CRATE = (1280, 992, 128, 128)  # a metal crate's side
 ANNEX_CAGE = (1416, 992, 128, 128)  # a cage's side
 YARD_REGIONS = {'dish': ANNEX_DISH, 'steel': ANNEX_STEEL, 'crate': ANNEX_CRATE, 'cage': ANNEX_CAGE}
 BILLBOARD_FROM_BACK = 3.0  # m, from the back edge of the concrete to the billboard
+
+
+def _billboards(outpost: Outpost) -> List[Tuple[float, float, float]]:
+    """Where the billboards of an outpost with a second pad stand, as (x, z, yaw). Below the haven size, one behind the
+    far pad; a haven of size 8 and up has two: one behind the rear pads, and one standing on its edge beside the annex,
+    its face (yaw 90) turned away from the building."""
+    _, _, back, _ = outpost.concrete_box()
+    if outpost.size < outpost.REAR_PADS_FROM_SIZE:
+        return [(outpost.pad_centres()[-1][0], back + BILLBOARD_FROM_BACK, 0.0)]
+    return [(-56.0, back + BILLBOARD_FROM_BACK, 0.0), (19.0, -22.25, 90.0)]
 
 # The flagpole stands on the front left corner of the roof and rises above it. It is only drawn: the
 # outpost's HEIGHT, its box for the scanner and the cleared ground do not include it.
@@ -205,14 +218,12 @@ class Outposts:
         replace the rings: see _lift_mesh). The texture coordinates are the metres from the square's corner, over the
         tile."""
         quads = Quads()
-        left = -outpost.WIDTH / 2.0 - outpost.PAD_MARGIN
-        back = -outpost.DEPTH / 2.0 - outpost.PAD_MARGIN
-        width, depth = outpost.square_width, outpost.PAD_SQUARE
+        x0, x1, z0, z1 = outpost.concrete_box()
 
         def uv(lx: float, lz: float) -> Tuple[float, float]:
-            return (lx - left) / CONCRETE_TILE_METRES, (lz - back) / CONCRETE_TILE_METRES
+            return (lx - x0) / CONCRETE_TILE_METRES, (lz - z0) / CONCRETE_TILE_METRES
 
-        corners = ((left, back), (left + width, back), (left + width, back + depth), (left, back + depth))
+        corners = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
         quads.add([(lx, SQUARE_LIFT, lz) for lx, lz in corners], normal=(0.0, 1.0, 0.0), colour=(255, 255, 255),
                   uvs=[uv(lx, lz) for lx, lz in corners])
         if not outpost.has_annex:
@@ -341,28 +352,28 @@ class Outposts:
                 quad(YARD_REGIONS[kind], normal, [(x, lift + y, shift_z + z) for x, y, z in points], face_uvs)
 
         faces(dish_faces(), height, outpost.ANNEX_CENTRE_Z)  # the dish in the middle of the roof (annex_dish.py)
-        if outpost.has_second_pad:  # crates, masts and the billboard's stand (outpost_yard.py)
-            left = -outpost.WIDTH / 2.0 - outpost.PAD_MARGIN
-            yard_back = -outpost.DEPTH / 2.0 - outpost.PAD_MARGIN
-            faces(yard_faces(outpost.seed, left, left + outpost.square_width, yard_back,
-                             yard_back + outpost.PAD_SQUARE))
+        if outpost.has_second_pad:  # crates, masts and the billboards' stands (outpost_yard.py)
+            if outpost.size >= outpost.REAR_PADS_FROM_SIZE:
+                faces(haven_yard_faces(outpost.seed))
+            else:
+                x0, x1, z0, z1 = outpost.concrete_box()
+                faces(yard_faces(outpost.seed, x0, x1, z0, z1))
             faces(mast_faces(outpost.HEIGHT))
             board = board_width(outpost.poster)
-            board_x, board_z = outpost.pad_centres()[-1][0], yard_back + BILLBOARD_FROM_BACK
-            faces(billboard_faces(board_x, board_z, board))
-            if outpost.poster is None:  # an entity without a poster: a plain grey board
-                points, face_uvs, normal = poster_quad(board_x, board_z, board)
-                quad(ANNEX_STEEL, normal, list(points), face_uvs)
+            for board_x, board_z, yaw in _billboards(outpost):
+                faces(billboard_faces(board_x, board_z, board, yaw))
+                if outpost.poster is None:  # an entity without a poster: a plain grey board
+                    points, face_uvs, normal = poster_quad(board_x, board_z, board, yaw)
+                    quad(ANNEX_STEEL, normal, list(points), face_uvs)
         return quads.mesh(lit=True)
 
     @staticmethod
     def _poster_mesh(outpost: Outpost) -> Mesh:
-        """The billboard's poster, with a texture of its own (the whole of it)."""
+        """The billboards' posters, each with the whole of the texture."""
         quads = Quads()
-        board_x = outpost.pad_centres()[-1][0]
-        board_z = -outpost.DEPTH / 2.0 - outpost.PAD_MARGIN + BILLBOARD_FROM_BACK
-        points, face_uvs, normal = poster_quad(board_x, board_z, board_width(outpost.poster))
-        Outposts._atlas_quad(quads, (0, 0, 1, 1), (1, 1), normal, list(points), face_uvs)
+        for board_x, board_z, yaw in _billboards(outpost):
+            points, face_uvs, normal = poster_quad(board_x, board_z, board_width(outpost.poster), yaw)
+            Outposts._atlas_quad(quads, (0, 0, 1, 1), (1, 1), normal, list(points), face_uvs)
         return quads.mesh(lit=True)
 
     @staticmethod

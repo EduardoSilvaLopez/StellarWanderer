@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, List, Mapping, Optional
 
+from common.frame_watch import frame_watch
 from universe.structure import seeds
 
 if TYPE_CHECKING:
@@ -213,15 +214,16 @@ class Tidings:
         # Every source is asked for the widest window: the scope, so the window that applies, is decided afterwards.
         first = today - max(MAX_AGE.values())
         last = today - min(MIN_AGE.values())
-        for events in [self._history_events(system, first, last), _incidents(system, first, last)] + [
-                each(system, first, last) for each in _SOURCES]:
-            for event in events:
-                tiding = _tiding_of(event, system, settlement)
-                if tiding is None or not _is_current(tiding, today):
-                    continue
-                if tiding.scope is Scope.SETTLEMENT and tiding.settlement is not settlement:
-                    continue  # told only in its own settlement
-                result.append(tiding)
+        with frame_watch.timed('tidings'):
+            for events in [self._history_events(system, first, last), _incidents(system, first, last)] + [
+                    each(system, first, last) for each in _SOURCES]:
+                for event in events:
+                    tiding = _tiding_of(event, system, settlement)
+                    if tiding is None or not _is_current(tiding, today):
+                        continue
+                    if tiding.scope is Scope.SETTLEMENT and tiding.settlement is not settlement:
+                        continue  # told only in its own settlement
+                    result.append(tiding)
 
         self._cached_key = key
         self._cached = result

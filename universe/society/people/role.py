@@ -69,7 +69,7 @@ class Role:
 
 
 BUILDER = Role(
-    'person',
+    'builder',
     'Builder',
     age_raise=-4,
     reputation_bonus=5,
@@ -93,7 +93,7 @@ BUREAUCRAT = Role(
     frequency=20,
     )
 COM_OFFICER = Role(
-    'person',
+    'com_officer',
     'Communication Officer',
     age_raise=-4,
     reputation_bonus=10,
@@ -271,7 +271,7 @@ CHIEF_CAPTAIN = Role(
     )
 CHIEF_KOMISAR = Role(
     'chief_komisar',
-    'Chief Komisar',
+    'Komisar',
     degree_required = True,
     age_raise=5,
     reputation_bonus=60,
@@ -353,8 +353,11 @@ UNEMPLOYED = Role(
     portrait="street",
     )
 
-# Every role by its title, unique: how the cache of the staffing (staffing_cache.py) names them.
-ROLES_BY_NAME: dict[str, Role] = {role.name: role for role in list(globals().values()) if isinstance(role, Role)}
+# Every role by its seed_kind, which is unique and never changes: how the cache of the staffing (staffing_cache.py) and
+# the chronicle of the residents name them. The name is only for the screens, and may be shared or changed freely.
+_ALL_ROLES: list[Role] = [role for role in list(globals().values()) if isinstance(role, Role)]
+ROLES_BY_SEED_KIND: dict[str, Role] = {role.seed_kind: role for role in _ALL_ROLES}
+assert len(ROLES_BY_SEED_KIND) == len(_ALL_ROLES), "two roles share a seed_kind"
 
 # The roles an adult may have, drawn by their frequencies.
 WORKING_ROLES: tuple[Role, ...] = (

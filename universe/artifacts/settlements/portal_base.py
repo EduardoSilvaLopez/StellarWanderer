@@ -16,7 +16,7 @@ it is, how big, its name and its entry in the knowledge base."""
 
 from __future__ import annotations
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 import random
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
@@ -44,11 +44,12 @@ if TYPE_CHECKING:
 
 WORKPLACE_ADDRESSES = ('A', 'B', 'C')  # the address of the staff, by the size of the base they were hired for
 GRAND_RINGS = ('A', 'B', 'C')  # the rings of a base from its grand size on: the two middle ones, then the large one
-# From the grand size on, where each person works: the letter of their old ring is now that of another ring, except the
-# people of the small ring, who moved to the large one. The people hired since work in the large ring.
+# From the grand size on, where each person works: the letter of their old ring is now that of another ring, except
+# the people of the small ring, who moved to the large one. The people hired since work in the large ring.
 GRAND_MOVES: dict[Optional[str], str] = {'A': 'C', 'B': 'A', 'C': 'B', None: 'C'}
 TWIN_RINGS = ('A', 'E')  # the two large rings of the fifth size: the large ring of the fourth, and the new one behind it
-# From the fifth size on: the people of the large ring stay in it, now A, and those of the middle rings, gone, live in E.
+# From the fifth size on: the people of the large ring stay in it, now A, and those of the middle rings, gone, live
+# in E.
 # The people hired since are in either, by their seed.
 TWIN_MOVES: dict[str, str] = {'A': 'E', 'B': 'E', 'C': 'A'}
 VOWELS = 'aeiouy'  # for the joining of the short name; a "y" ends a part as a vowel (Roy)
@@ -71,7 +72,7 @@ class PortalBase(Body, Settlement):
         CHIEF_KOMISAR: 1,
         RINGMASTER: 1
         }
-    offices = (RINGMASTER, CHIEF_KOMISAR)  # the order shown: the chief of the base, then the Komisariat, then the rest
+    offices = (RINGMASTER, CHIEF_KOMISAR)  # the order shown: the chief of the base, then the Komisar, then the rest
     # The teams a size adds from that size on: a size 2 base has one more team of stevedores, janitors, security and
     # Komisars (the standard team, not the chief), three of builders and one of engineers; a size 3 base one more of
     # builders, bureaucrats, com. officers, dockmasters, farmers, janitors, security and stevedores, and a Captain.
@@ -98,7 +99,7 @@ class PortalBase(Body, Settlement):
     # The offices that list the people working in them (see Settlement.people_in_office) instead of one holder: the
     # name of each, the roles listed besides its chief, and the size it starts at.
     LISTING_OFFICES: Dict[Role, Tuple[str, Tuple[Role, ...], int]] = {
-        CHIEF_KOMISAR: ('Komisariat', (KOMISAR,), 2),
+        CHIEF_KOMISAR: ('Chief Komisar', (KOMISAR,), 2),
         CHIEF_CAPTAIN: ('Protection', (SECURITY, GUNNER), 3),
         CHIEF_COMMANDER: ('Officers', (LIEUTENANT,), 4),
     }
@@ -286,9 +287,11 @@ class PortalBase(Body, Settlement):
         import game_environment as gem  # local: the environment imports the galaxy
         from universe.society.people.person import first_part  # local: the people import the settlements
         grown = self.enlargement_dates[self.GRAND_FROM_SIZE - 1]
-        # The history up to then at least, for the Ringmasters hired before it: up to now, so that the replay is one
-        # (and the cache of the staffing serves it), not one to then and another after it.
-        self.staffing.advance(max(grown, gem.current_environment.date_time))
+        # The Ringmasters hired before then: the cache of a later date serves if there is one, else the history is
+        # replayed only up to then, before the families came, which is quick. The background preparation
+        # (staffing_warm_up.py) goes on from there.
+        self.staffing.resume(gem.current_environment.date_time)
+        self.staffing.advance(grown - timedelta(microseconds=1))
         ringmasters = [person for person in self.staffing.everyone
                        if person.role is RINGMASTER and person.hired_at < grown]
         worthy = next((person for person in reversed(ringmasters)

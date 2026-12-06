@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
-from functools import cache
+from functools import cache, cached_property
 import logging
 import math
 import os
@@ -214,12 +214,17 @@ FIT_SAMPLE = 50_000  # the people a role's average is taken over, drawn with a f
 
 
 @cache
+def _fit_sample() -> list[tuple]:
+    """The ideals of the population every role's average is taken over: one sample for all of them."""
+    rng = random.Random(0)
+    return [tuple(rng.random() * 100 + rng.gauss(0, 10) for _ in range(3)) for _ in range(FIT_SAMPLE)]
+
+
+@cache
 def _fit_average(role: Role) -> tuple[float, float]:
     """The mean distance from `role` of a population drawn as the ideals are (see _roll_core), and the mean of the
     unnormalised factor over it."""
-    rng = random.Random(0)
-    distances = [role_distance(tuple(rng.random() * 100 + rng.gauss(0, 10) for _ in range(3)), role)
-                 for _ in range(FIT_SAMPLE)]
+    distances = [math.dist(ideal, role.ideal_for) for ideal in _fit_sample()]
     mean = sum(distances) / FIT_SAMPLE
     return mean, sum(math.exp(-(d - mean) / FIT_SPREAD) for d in distances) / FIT_SAMPLE
 
@@ -791,6 +796,7 @@ class Person:
 
     # region Record
     def serialize(self) -> dict:
+        from universe.artifacts.settlements.settlement import Settlement  # local: the settlements load the people
         interactions_dict: dict = {
             int_date_time.strftime("%Y-%m-%d %H:%M:%S"): int_lines for int_date_time,
             int_lines in self.interactions.items()
@@ -798,6 +804,8 @@ class Person:
 
         # The name is written for whoever reads the savefile: loading generates it again from the seed and ignores it.
         result: dict = {'seed': self.seed, 'name': self.get_full_name(), 'first_met_at': self.first_met_at}
+        if isinstance(self.residency, Settlement):  # where to find them again, without asking every settlement
+            result['residency'] = self.residency.full_keys()
         if self.comment:
             result['comment'] = self.comment
         if self.last_communication_at:
@@ -862,6 +870,11 @@ class Core:
     rising: Person.Rising  # drawn: a child born in a known household has it from its parents (household.py)
     ideal_role_dimensions: tuple  # the loyalty, empathy and sociability of the role they would be happiest in
 
+    @cached_property
+    def appearance(self) -> Looks:
+        """The physiognomies of their physiology and of their attraction (see physiognomy)."""
+        return physiognomy(self.physiology), physiognomy(self.attracted_to)
+
     @property
     def lifespan(self) -> float:
         return _lifespan(self.longevity)
@@ -870,25 +883,57 @@ class Core:
 Looks = Tuple[str, str]  # the physiognomies of a physiology and of an attraction (see physiognomy)
 
 
+PRONOUN_SHARES: tuple = ((Person.Pronoun.SHE, 0.45), (Person.Pronoun.THEY, 0.10), (Person.Pronoun.HE, 0.45))
+_BANDS: dict = {'female': (0.0, FEMALE_BELOW), 'androgyne': (FEMALE_BELOW, MALE_ABOVE), 'male': (MALE_ABOVE, 100.0)}
+
+
+def _band_share(centre: Optional[float], band: Tuple[float, float]) -> float:
+    """The share of the values of a pole (see _pole; no centre: uniform, a they's) that fall in `band`."""
+    if centre is None:
+        return (band[1] - band[0]) / 100
+    curve = NormalDist(centre, POLE_SPREAD)
+    return (curve.cdf(band[1]) - curve.cdf(band[0])) / (curve.cdf(100.0) - curve.cdf(0.0))
+
+
+def _in_band(centre: Optional[float], band: Tuple[float, float], my_random: random.Random) -> float:
+    """A value of a pole drawn within `band` at once, by the inverse of its curve: what draws of _pole kept only when
+    they fall there would give."""
+    if centre is None:
+        return my_random.uniform(*band)
+    curve = NormalDist(centre, POLE_SPREAD)
+    low, high = curve.cdf(band[0]), curve.cdf(band[1])
+    return min(max(curve.inv_cdf(low + (high - low) * my_random.random()), band[0]), band[1])
+
+
+@cache
+def _pronoun_weights(looks: Looks) -> Tuple[float, ...]:
+    """How likely each pronoun (PRONOUN_SHARES) is among the people who have `looks`."""
+    return tuple(share * _band_share(Person.PHYSIOLOGY_CENTRE.get(pronoun), _BANDS[looks[0]])
+                 * _band_share(Person.ATTRACTION_CENTRE.get(pronoun), _BANDS[looks[1]])
+                 for pronoun, share in PRONOUN_SHARES)
+
+
 def _roll_core(seed: int, my_random: random.Random, looks: Optional[Looks] = None, degree: bool = False) -> Core:
     """The first draws of every person. Longevity first, so that lifespan_of reads it alone; education second, which the
     contacts' role depends on, and a university's with `degree` (somebody hired from outside for a role that requires
-    one). With `looks`, the pronoun, physiology and attraction are drawn again until they have them: a person drawn to
-    be compatible with somebody (household.py), without drawing and rejecting whole people."""
+    one). With `looks`, the pronoun, physiology and attraction are drawn among those who have them, as common as they
+    are among everybody: a person drawn to be compatible with somebody (household.py), without drawing and rejecting."""
     longevity: float = my_random.random()
     education: float = my_random.uniform(UNIVERSITY_FROM if degree else 0, 100)
-    while True:
+    if looks is not None:
+        pronoun: Person.Pronoun = my_random.choices([each for each, _ in PRONOUN_SHARES],
+                                                    weights=_pronoun_weights(looks))[0]
+        physiology: float = _in_band(Person.PHYSIOLOGY_CENTRE.get(pronoun), _BANDS[looks[0]], my_random)
+        attracted_to: float = _in_band(Person.ATTRACTION_CENTRE.get(pronoun), _BANDS[looks[1]], my_random)
+    else:
         rnd: float = my_random.random()
-        pronoun: Person.Pronoun = Person.Pronoun.SHE if rnd < 0.45 else Person.Pronoun.THEY if rnd < 0.55 \
-            else Person.Pronoun.HE
+        pronoun = Person.Pronoun.SHE if rnd < 0.45 else Person.Pronoun.THEY if rnd < 0.55 else Person.Pronoun.HE
         if pronoun is Person.Pronoun.THEY:  # no centre: physiology and attraction are each uniform, independent
-            physiology: float = my_random.uniform(0.0, 100.0)
-            attracted_to: float = my_random.uniform(0.0, 100.0)
+            physiology = my_random.uniform(0.0, 100.0)
+            attracted_to = my_random.uniform(0.0, 100.0)
         else:
             physiology = _pole(Person.PHYSIOLOGY_CENTRE[pronoun], my_random)
             attracted_to = _pole(Person.ATTRACTION_CENTRE[pronoun], my_random)
-        if looks is None or looks == (physiognomy(physiology), physiognomy(attracted_to)):
-            break
     sexuality: float = my_random.uniform(0, 100)
     empathy: float = my_random.random() * 100
     sociability: float = my_random.random() * 100

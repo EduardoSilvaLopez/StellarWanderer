@@ -76,7 +76,6 @@ def pretty_date(dt: datetime) -> str:
 
     return f"{dt.strftime('%B')} {ordinal}"
 
-
 def founding_when(founded: datetime, now: datetime) -> str:
     """How long ago a settlement was founded, as a talk says it: 'this year', 'last year', 'two years ago'... up to four
     years, and the year itself from five years on."""
@@ -170,6 +169,7 @@ class SettlementChat(Conversation):
             'credits for the ship': self.traitor_credits_for_the_ship,
             'custodian thirds': self.talk_custodian_thirds,
             'dockmaster': self.talk_dockmaster,
+            'Earthean Armed Forces, EAF': self.talk_eaf,
             'engineer': self.talk_engineer,
             'family, families': self.talk_family,
             'farmer, farmers': self.talk_farmer,
@@ -194,6 +194,7 @@ class SettlementChat(Conversation):
             'portal, portals': self.talk_portal,
             'researcher': self.talk_researcher,
             'ringmaster': self.talk_ringmaster,
+            'Reeturn': self.talk_riturn,
             'security': self.talk_protection,
             'Sikh': self.talk_sikh,
             'smith': self.talk_smith,
@@ -655,6 +656,42 @@ class SettlementChat(Conversation):
                 " And other places organise them differently. But even in The Shining Throne thirds are chosen on"
                 " time, one way or another. It's human nature."
             )
+
+    def talk_eaf(self) -> str:
+        # TODO: the talk of the Earthean Armed Forces, from the wiki (United Diversity, ideologies, the past). Stump
+        # only: the replies are a first draft, the talk is still to be finished. The Forces are respected and well
+        # paid, and never used against other humans. Empathy below 20: the generic brush-off.
+        soc: float = self.interlocutor.sociability100
+        emp: float = self.interlocutor.empathy100
+        if emp < 20:
+            return random.choice(self.unfriendly_rejections(soc))
+        if soc < 20:
+            replies: tuple[str, ...] = (
+                "The Forces. Against a Reeturn.",
+                "The Forces. Not for civil wars.",
+                "We share with them.",
+                "They are for us too.",
+            )
+        elif soc < 80:
+            replies = (
+                "The Earthean Armed Forces are respected. That's the one part where we rely on UniDiv.",
+                "Many Sikhs serve in them, as in our Security.",
+                "We still trust they will never participate in civil wars, no matter what some people think.",
+                "There is a reason why we send them our top tech. It is not generosity. It is dependence.",
+            )
+        else:
+            replies = (
+                "The Earthean Armed Forces exist against the ET threat, and never against other humans, that would"
+                " be 'the Horror', said good old Saganists. With UniDiv crumbling, some there are falling in it.",
+                "You know the slogan, yes? 'Never Against Humans'. I know they take it seriously, that's why we share"
+                " with them our best technology. But there are those so-called neomilitarists...",
+                "Militarism started with E. Sagan, centuries ago, and the EAF are still heavily influenced by it."
+                " That's good... in a sense, the The Aspects are its continuation. And their job is to think the"
+                " unthinkable.",
+                "Yes, them. Oh, yes, we share them our nukes. But it is not out of generosity, this time. They only"
+                " work if we want. And they have none of their own.",
+            )
+        return random.choice(replies)
 
     def talk_founders(self) -> str:
         # Sympathy: a brush-off below 20. Sociability: the length of the answer.
@@ -1148,124 +1185,6 @@ class SettlementChat(Conversation):
             " that's it."
         )
 
-    def talk_outpost(self) -> str:
-        from universe.artifacts.settlements.outpost import Outpost
-        if isinstance(self.place, Outpost):
-            founded: datetime = self.place.founded_at
-            now: datetime = self.date_time
-            when: str = founding_when(founded, now)
-            star: datetime = portal_arrival(self.place)
-            text: str = ""
-            if (founded.year, founded.month, founded.day) == (now.year, now.month, now.day):
-                text = "We *just* opened operations, so... happy founding, I'd say!"
-            elif (founded.month, founded.day) == (now.month, now.day):
-                text = f"This place was founded as of today, {when}. Happy founding!"
-            elif (star.month, star.day) == (now.month, now.day):
-                text = "Happy star!"
-            elif founded.year + 5 >= now.year:
-                text = f"This place was founded at {pretty_date(founded)}, {when}. Don't expect too much, ok?"
-            else:
-                text = f"This place was founded in {when}. We have our Happy Founding in {pretty_date(founded)}."
-            if self.place.known_focus is not None:
-                text += "\n\n" + self._focus_text(self.place.known_focus)
-            return text
-
-        you: str = self.interlocutor.address(self.player, True)
-        if self.interlocutor.sociability100 < 20:
-            return f"That's a place that keeps you alive, {you}."
-        elif self.interlocutor.sociability100 < 80:
-            return "Better than nothing, yes? When you are low of air, particularly."
-        elif self.interlocutor.empathy100 < 20:
-            return "A place where your next breath does not depend on your own skills. Be grateful <grim smile>."
-        else:
-            return "A place to provide you with supplies, to relax and take a rest. Try to have one always at least" \
-                " in your planetary system."
-
-    # What each focus is, in a person's words, and the work it names in the reasons (FOCUS_WORK).
-    _FOCUS_LINES: dict[SettlementFocus, tuple[str, str]] = {
-        SettlementFocus.RESOURCE_EXTRACTION: (
-            "We mine.", "This place lives off the rock: we dig, and what we dig goes out on the ships."),
-        SettlementFocus.INDUSTRY: (
-            "We make things.", "This place is a workshop: we refine, cast and build what the others only dig up."),
-        SettlementFocus.DEFENCE: (
-            "We guard.", "This place is here to defend: the watch never sleeps, and neither does the gun crew."),
-        SettlementFocus.RESEARCH: (
-            "We study.", "This place is for research. Rocks, light, dust... somebody always wants it measured."),
-        SettlementFocus.ADMINISTRATION: (
-            "We keep the books.", "This place administers: papers, permits, rosters. Boring, until one is missing."),
-        SettlementFocus.LIFE_SUPPORT: (
-            "We feed and breathe.",
-            "This place keeps people alive: air, water and food, for us and for those who pass."),
-    }
-    _FOCUS_WORK: dict[SettlementFocus, str] = {
-        SettlementFocus.RESOURCE_EXTRACTION: "mining",
-        SettlementFocus.INDUSTRY: "industry",
-        SettlementFocus.DEFENCE: "defence",
-        SettlementFocus.RESEARCH: "research",
-        SettlementFocus.ADMINISTRATION: "administration",
-        SettlementFocus.LIFE_SUPPORT: "life support",
-    }
-    # Why the outpost has its focus, see above for possible 'work'
-    _REASON_LINES: dict[FocusReason, list[str]] = {
-        FocusReason.ENTITY: [
-            "It was built to do that. The Community wanted {work} here, and that is that.",
-            "The Community chose it: it was built to serve {work}, like the others of our own.",
-        ],
-        FocusReason.SURFACE: [
-            "We profit from the ground itself. Look at it: it is just right for {work}.",
-            "The surface here suits {work}. We profit from it, and nobody had to argue.",
-        ],
-        FocusReason.TEMPERATURE: [
-            "We profit from the temperature here, which is good for {work}.",
-            "It is the climate, if you can call it that. We profit from it for {work}.",
-        ],
-        FocusReason.ODD_SURFACE: [
-            "We profit from how strange this surface is. It makes {work} worth the trip.",
-            "That surface is not what you would expect here, and that is why we do {work}.",
-        ],
-        FocusReason.MOON: [
-            "We profit from the low gravity: launching is cheap, and that helps {work}.",
-            "It is a moon. Little gravity to climb out of, and we profit from it for {work}.",
-        ],
-        FocusReason.ORE: [
-            "We profit from the ore here, and it shows in our {work}.",
-            "There is a lot of ore in this rock. That alone explains our {work}.",
-        ],
-        FocusReason.ORBIT: [
-            "We profit from our place in the system: this orbit is good for {work}.",
-            "It was built to use the orbit. Where we are is why we do {work}.",
-        ],
-        FocusReason.GIANT: [
-            "We profit from the giant over our heads. It is why we do {work}.",
-            "The giant is close, and that is good for {work}. We profit from it.",
-        ],
-    }
-    _NO_REASON_LINES: list[str] = [
-        "It emerged as a crossroad for development.",
-        "We just needed a safe place for pilots like you.",
-        "There were strange materials here, but now they are gone.",
-        "I really don't know why.",
-    ]
-
-    def _focus_text(self, focus: SettlementFocus) -> str:
-        """What a person of the outpost says of its focus, and from some sociability on why. Each person says the same
-        every time: their own seed decides which of the lines they know."""
-        from universe.artifacts.settlements.outpost import Outpost
-        assert isinstance(self.place, Outpost)
-        said_by_person = random.Random(seeds.derive(self.interlocutor.seed, 'focus_talk'))
-        short, long = self._FOCUS_LINES[focus]
-        if self.interlocutor.sociability100 < 20:
-            return short
-        text = long
-        if self.interlocutor.sociability100 < 50:
-            return text
-        reasons: list[FocusReason] = self.place.reasons_for_focus()
-        if not reasons:
-            return f"{text}\n\n{said_by_person.choice(self._NO_REASON_LINES)}"
-        reason: FocusReason = reasons[0] if said_by_person.random() < 0.6 else said_by_person.choice(reasons)
-        reason_text: str = said_by_person.choice(self._REASON_LINES[reason]).format(work=self._FOCUS_WORK[focus])
-        return f"{text}\n\n{reason_text}"
-
     def talk_portal(self) -> str:
         # Empathy below 20: no talk with the pilot at all. Sympathy below 20: a brush-off. Otherwise sociability sets
         # how many topics are told, as in the political talks. The base has more people, the gardens and a coffee shop.
@@ -1351,6 +1270,17 @@ class SettlementChat(Conversation):
             self.bind_to_previous(text, name) for name, text in zip(chosen[1:], paragraphs[1:])
         ]
         return "\n\n".join(bound)
+
+    def talk_riturn(self) -> str:
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return random.choice(self.unfriendly_rejections(soc))
+        if soc < 20:
+            return "Yes, that. The unthinkable."
+        if soc < 80:
+            return "Nobody really wants to think about it, yes? A new Exterminating Mother <shivers>."
+        return "Yeah. About that. We don't like to think about it, yes? But it's all the EAF thinks about. A new" \
+            " Exterminating Mother over Sun. Or many, everywhere. Or even worse. Trying to finish the job."
 
     def talk_paladin_xi(self) -> str:
         # Sympathy: a brush-off below 20. Sociability: the length of the answer.
@@ -1990,6 +1920,127 @@ class SettlementChat(Conversation):
 
 # endregion
 
+# region Outpost
+    def talk_outpost(self) -> str:
+        from universe.artifacts.settlements.outpost import Outpost
+        if isinstance(self.place, Outpost):
+            founded: datetime = self.place.founded_at
+            now: datetime = self.date_time
+            when: str = founding_when(founded, now)
+            star: datetime = portal_arrival(self.place)
+            text: str = ""
+            if (founded.year, founded.month, founded.day) == (now.year, now.month, now.day):
+                text = "We *just* opened operations, so... happy founding, I'd say!"
+            elif (founded.month, founded.day) == (now.month, now.day):
+                text = f"This place was founded as of today, {when}. Happy founding!"
+            elif (star.month, star.day) == (now.month, now.day):
+                text = "Happy star!"
+            elif founded.year + 5 >= now.year:
+                text = f"This place was founded at {pretty_date(founded)}, {when}. Don't expect too much, ok?"
+            else:
+                text = f"This place was founded in {when}. We have our Happy Founding in {pretty_date(founded)}."
+            if self.place.known_focus is not None:
+                text += "\n\n" + self._focus_text(self.place.known_focus)
+            return text
+
+        you: str = self.interlocutor.address(self.player, True)
+        if self.interlocutor.sociability100 < 20:
+            return f"That's a place that keeps you alive, {you}."
+        elif self.interlocutor.sociability100 < 80:
+            return "Better than nothing, yes? When you are low of air, particularly."
+        elif self.interlocutor.empathy100 < 20:
+            return "A place where your next breath does not depend on your own skills. Be grateful <grim smile>."
+        else:
+            return "A place to provide you with supplies, to relax and take a rest. Try to have one always at least" \
+                " in your planetary system."
+
+    # What each focus is, in a person's words, and the work it names in the reasons (FOCUS_WORK).
+    _FOCUS_LINES: dict[SettlementFocus, tuple[str, str]] = {
+        SettlementFocus.RESOURCE_EXTRACTION: (
+            "We mine.", "This place lives off the rock: we dig, and what we dig goes out on the ships."),
+        SettlementFocus.INDUSTRY: (
+            "We make things.", "This place is a workshop: we refine, cast and build what the others only dig up."),
+        SettlementFocus.DEFENCE: (
+            "We guard.", "This place is here to defend: the watch never sleeps, and neither does the gun crew."),
+        SettlementFocus.RESEARCH: (
+            "We study.", "This place is for research. Rocks, light, dust... somebody always wants it measured."),
+        SettlementFocus.ADMINISTRATION: (
+            "We keep the books.", "This place administers: papers, permits, rosters. Boring, until one is missing."),
+        SettlementFocus.LIFE_SUPPORT: (
+            "We feed and breathe.",
+            "This place keeps people alive: air, water and food, for us and for those who pass."),
+    }
+    _FOCUS_WORK: dict[SettlementFocus, str] = {
+        SettlementFocus.RESOURCE_EXTRACTION: "mining",
+        SettlementFocus.INDUSTRY: "industry",
+        SettlementFocus.DEFENCE: "defence",
+        SettlementFocus.RESEARCH: "research",
+        SettlementFocus.ADMINISTRATION: "administration",
+        SettlementFocus.LIFE_SUPPORT: "life support",
+    }
+    # Why the outpost has its focus, see above for possible 'work'
+    _REASON_LINES: dict[FocusReason, list[str]] = {
+        FocusReason.ENTITY: [
+            "It was built to do that. The Community wanted {work} here, and that is that.",
+            "The Community chose it: it was built to serve {work}, like the others of our own.",
+        ],
+        FocusReason.SURFACE: [
+            "We profit from the ground itself. Look at it: it is just right for {work}.",
+            "The surface here suits {work}. We profit from it, and nobody had to argue.",
+        ],
+        FocusReason.TEMPERATURE: [
+            "We profit from the temperature here, which is good for {work}.",
+            "It is the climate, if you can call it that. We profit from it for {work}.",
+        ],
+        FocusReason.ODD_SURFACE: [
+            "We profit from how strange this surface is. It makes {work} worth the trip.",
+            "That surface is not what you would expect here, and that is why we do {work}.",
+        ],
+        FocusReason.MOON: [
+            "We profit from the low gravity: launching is cheap, and that helps {work}.",
+            "It is a moon. Little gravity to climb out of, and we profit from it for {work}.",
+        ],
+        FocusReason.ORE: [
+            "We profit from the ore here, and it shows in our {work}.",
+            "There is a lot of ore in this rock. That alone explains our {work}.",
+        ],
+        FocusReason.ORBIT: [
+            "We profit from our place in the system: this orbit is good for {work}.",
+            "It was built to use the orbit. Where we are is why we do {work}.",
+        ],
+        FocusReason.GIANT: [
+            "We profit from the giant over our heads. It is why we do {work}.",
+            "The giant is close, and that is good for {work}. We profit from it.",
+        ],
+    }
+    _NO_REASON_LINES: list[str] = [
+        "It emerged as a crossroad for development.",
+        "We just needed a safe place for pilots like you.",
+        "There were strange materials here, but now they are gone.",
+        "I really don't know why.",
+    ]
+
+    def _focus_text(self, focus: SettlementFocus) -> str:
+        """What a person of the outpost says of its focus, and from some sociability on why. Each person says the same
+        every time: their own seed decides which of the lines they know."""
+        from universe.artifacts.settlements.outpost import Outpost
+        assert isinstance(self.place, Outpost)
+        said_by_person = random.Random(seeds.derive(self.interlocutor.seed, 'focus_talk'))
+        short, long = self._FOCUS_LINES[focus]
+        if self.interlocutor.sociability100 < 20:
+            return short
+        text = long
+        if self.interlocutor.sociability100 < 50:
+            return text
+        reasons: list[FocusReason] = self.place.reasons_for_focus()
+        if not reasons:
+            return f"{text}\n\n{said_by_person.choice(self._NO_REASON_LINES)}"
+        reason: FocusReason = reasons[0] if said_by_person.random() < 0.6 else said_by_person.choice(reasons)
+        reason_text: str = said_by_person.choice(self._REASON_LINES[reason]).format(work=self._FOCUS_WORK[focus])
+        return f"{text}\n\n{reason_text}"
+
+# endregion
+
 # region Roles
 
     def talk_of_own_role(self, very_short: tuple[str, ...], short: tuple[str, ...], long: tuple[str, ...]) -> str:
@@ -2607,7 +2658,7 @@ class SettlementChat(Conversation):
                 (
                     "We are elected by the people here, to organise things. We speak for the"
                     f" {haven_or_city} towards higher authorities, and we elect them too.",
-                    "Komisars don't think local so much, so we have to negotiate. It's normal."
+                    "The Komisariat doesn't think local so much, so we have to negotiate. It's normal."
                     " If something is unreasonable, we escalate.",
                     f"Good years, the {haven_or_city} grows. Bad years, people need you. Both are part of the job.",
                     "The best part is when people come back after leaving for work or study.",
@@ -2616,8 +2667,8 @@ class SettlementChat(Conversation):
                 (
                     f"We are elected by the people here, to organise things around. We represent the {haven_or_city}"
                     " towards higher authorities, but also elect them.",
-                    "We are local. Komisars are mostly not. It is just natural we are forced to negotiate sometimes."
-                    " It's not a big deal, we can escalate if some is unreasonable.",
+                    "We are local. The Komisariat is mostly not. It is just natural we are forced to negotiate"
+                    " sometimes. It's not a big deal, we can escalate if some is unreasonable.",
                     f"In good years, you see the {haven_or_city} grow and that's fantastic. But in bad years is when"
                     " people really need you and this can also be rewarding in its own way.",
                     f"After some time, it is hard not to see this as 'your {haven_or_city}'. You learn every corner"
@@ -2695,52 +2746,131 @@ class SettlementChat(Conversation):
             return self.talk_of_own_role(
                 (
                     "We have our people.",
-                    "Protect. Obey. Lead.",
-                    "Lead them. Keep them safe.",
+                    "Thinking the unthinkable.",
+                    "Keeping the patrols working.",
                 ),
                 (
-                    "Officers: lieutenants, captains and more, all under the Ministry of Protection. Uniform, always.",
-                    "We command armed posts and defence platforms. Orders come down, and we carry them out. As long"
-                    " as they are legal, of course. If not, a Komisar is always on reach.",
-                    "The armed posts and the Mobile Defence Platforms need officers. That's us.",
+                    "We coordinate our security staff. We check how they work and we go to patrol with them.",
+                    "Are you gonna ask me about weapons? Yes, we have the lethal stuff. But we don't have to like it.",
+                    "The whole structure depends on the Ministry of Protection, including the gunners. Check for"
+                    " uniforms.",
+                    "Yes, the captain can veto our election, but it does not end there and does not happen often,"
+                    " believe me.",
+                    "Illegal orders? Damn, then we *have* to disobey and call immediately a Komisar."
                     "I served in a Mobile Defence Platform. Our job there is to imagine the horrible.",
                 ),
                 (
-                    "The officers, lieutenants, captains and so on, all depend on the Ministry of Protection. We"
-                    " command security, but also armed posts and Platforms. Some people"
-                    " concentrate on the muscle. But the use of force is always controlled. And we answer for it"
-                    " afterwards.",
-                    "Protecting the Community is a hard duty, and the officers carry its weight. We wear the uniform so"
-                    " people know who we are. A decision can save a life, or cost one. I try to make sure it's"
-                    " the first.",
-                    "Command is not a matter of shouting. We listen, decide, and then the whole post moves. I take"
-                    " that weight every shift, and I don't put it down at night.",
+                    "We coordinate security staff. Organise patrols, keep everybody updated, check that they are"
+                    " doing what they are supposed to do. And of course we patrol ourselves.",
+                    "A lieutenant has no gunners, did you know that? They are graduated hithels, after all."
+                    " You must be a captain to outrank *those* chaps.",
+                    "Are you going to ask me about weapons? Some people are fascinated with weapons. I was, myself."
+                    " In training they take that out from you. With very effective psychology, believe me.",
+                    "We are middle management. Rank-and-file security, then us, and then together with the gunners"
+                    " all to the captain, commanders, generals, Minister of Protection.",
+                    "Yes, it's true, after an election the captain can veto the result, but then we can call the"
+                    " Komisariat, the captain must present solid arguments, he risks a lot of reputation... does not"
+                    " happen often. There was no discussions when I was elected, for example.",
+                    "We know what is expected from us, we are disciplined. Even against an illegal order, I would first"
+                    " indicate the fact, give the captain a chance to recapitulate before I call the Komisariat.",
+                    "Yes, you will find us in the Mobile Platforms too. I served in one. Here we have to think"
+                    " bad stuff like murder, sabotage, brawls. There, we have to think the Reeturn. Yes, that Reeturn."
+                    " No, we are not ready. The EAF is ready, that's why we share with them. But we are ready to get"
+                    " ready.",
+                    "In the portal bases we have to think the horrible. The really horrible. Terrorist attacks, or a"
+                    " civil war with UniDiv or The Throne.",
+                    "Someone said that security is 'very boring, then hysterical' <laugh>. It is so. You prepare and"
+                    " and are ready, and the boring days are the good days.",
                 ),
             )
         if self.interlocutor.role is roles.CHIEF_CAPTAIN:
             return self.talk_of_own_role(
                 (
-                    "Command. Orders. Uniform.",
-                    "Protect. Obey. Lead.",
-                    "Lead them. Keep them safe.",
+                    "We are the ones with uniform.",
+                    "Yes, I am in charge.",
+                    "Security and gunners, both.",
+                    "Ready for the bad and the horrible.",
+                    "Ready for a Reeturn? No.",
+                    "Don't get into trouble.",
                 ),
                 (
-                    "Officers: lieutenants, captains and more, all under the Ministry of Protection. Uniform, always.",
-                    "We command armed posts and defence platforms. Orders come down, and we carry them out. As long"
-                    " as they are legal, of course. If not, a Komisar is always on reach.",
-                    "The armed posts and the Mobile Defence Platforms need officers. That's us.",
-                    "I served in a Mobile Defence Platform. Our job there is to imagine the horrible.",
+                    "We are the ones in uniform <laugh>. That's my people, the lot of them. And I love them.",
+                    "Uniform people. We are a strange lot, I tell you. Thinking bad, horrible, unthinkable things."
+                    " Then helping you when your domouse escaped.",
+                    "I am in charge of security and gunners. Almost an administrative job. If not by the things we"
+                    " must be ready to face.",
+                    "We are the little Ministry of Protection in your place. We do our best.",
+                    "If you ask me if we are ready to... Reeturn. No, we are not. But we will get ready, and until"
+                    " then the EAF must hold.",
+                    "Getting nervous, yes? Rumours again. New militarists, our Preppers... if UniDiv goes bust,"
+                    " nobody knows what is going to happen.",
+                    "I am glad I am here, really. I served in a Mobile Defence Platform is really not fun. Builds"
+                    " reputation, though.",
+                    "How is it, in an MDP? Well. We have to think civil wars, terrorist attacks, the disintegration"
+                    " of UniDiv crashing in our shores. It's... tense.",
+                    "Honestly, Lieutenants do almost all the work here. Sometimes I feel like a bureaucrat. Then I"
+                    " organise a drill <laugh>.",
+                    "When I was elected I thought this would harder, to be honest. On the other side, you have to read"
+                    " things. Things you wish you did not know.",
+                    "Illegal orders? You mean really, like overreach? I'd arrest the Commander myself.",
+                    "Tamper with your autopilot, get too near a structure, and we will shoot you down. I mean it. You"
+                    " know how fragile those domes are?"
                 ),
                 (
-                    "The officers, lieutenants, captains and so on, all depend on the Ministry of Protection. We"
-                    " command security, but also armed posts and Platforms. Some people"
-                    " concentrate on the muscle. But the use of force is always controlled. And we answer for it"
-                    " afterwards.",
-                    "Protecting the Community is a hard duty, and the officers carry its weight. We wear the uniform so"
-                    " people know who we are. A decision can save a life, or cost one. I try to make sure it's"
-                    " the first.",
-                    "Command is not a matter of shouting. We listen, decide, and then the whole post moves. I take"
-                    " that weight every shift, and I don't put it down at night.",
+                    "I command the people in uniform, roughly speaking. Security officers and lieutenants, gunners"
+                    " even pilots if necessary. Yeah, we are not all graduated, but at this level you do get"
+                    " training as good as any normal hithel.",
+                    "Well, it's Ministry of Protection for us. Security in havens, cities and bases, patrols, MDPs and"
+                    " the critical point of the base - but The Network has its own structure, I depend on our stellar"
+                    " commander.",
+                    "The hardest task? Well, rogue Polyvalents, I would say. I am sorry, but if you spend all your time"
+                    " telling people they should do all by themselves, some will start getting serious weapons. And"
+                    " we cannot have that, can we?"
+                    "Being elected as captain has sure enhanced my views. When I was rank-and-file I never thought"
+                    " about industrial spionage from UniDiv corporations. Here, I must. You know? We command people"
+                    " do do not even know we command <dry smile>.",
+                    "Yes, it can be a bit like a hithel. Or even more than a bit. But when you reach this position,"
+                    " you have been briefed on that like hell, I assure you. Maybe from a particular perspective, but"
+                    " still. And on need, I can ask a Gunner.",
+                    "Ha ha! What do you want, me barking orders? You are thinking soap operas, not us. I start to"
+                    " treat people like shit, I loose the next elections, and that was it. No, no... we listen, we"
+                    " think, then we decide. Seriously, I wonder sometimes why the soldiers in the soap operas do not"
+                    " shoot their officers in the back. Maybe in reality, some did.",
+                    "We are the ones in uniform <laugh>. That's my people, the lot of them. Yes, we are dark sometimes,"
+                    " some of us are hithel, but we drill together, we care about each other. I love them all, damn"
+                    " be my heart <somebody behind makes a thumbs-up>.",
+                    "The contrast, yes? We help you with your escaped domouse. We bring you your kiddo lost in the"
+                    " gardens. We tell travellers where is the best coffee. Then we go to our barracks and study"
+                    " how to surive a nuclear attack.",
+                    "I am in charge of security, gunners, even pilots. Almost an administrative job, you could tell."
+                    " If not by the things we must be ready to face.",
+                    "We are the little Ministry of Protection in your place, no? We do our best, really. Here, you are"
+                    " safe.",
+                    "That. Well. If you ask me if we are ready to... Reeturn. No, we are not. But we know exactly"
+                    " why, and how to open the seals and enter the codes, and start getting ready in the moment"
+                    " a damn ET shows its ugly face. The EAF would not be alone for long. All Protections along the"
+                    " network are like that.",
+                    "Getting nervous, yes? Rumours again. Neomilitarists, our Preppers, Polyvalents radicals... if"
+                    " UniDiv goes bust, nobody knows what is going to happen. But that is exactly our job. To prepare"
+                    " for the worst and hope for the best.",
+                    "I am glad I am here now, really. I served in a Mobile Defence Platform and it is really not fun."
+                    " we drill full civil war there, nukes included. We, we being also in the receiving end, don't"
+                    " look surprised. In reality, nobody knows. But it builds reputation. I think it's a reason why"
+                    " I got elected.",
+                    "How is it, in an MDP? Well, we make much more drills. Wethink civil wars, terrorist attacks, the"
+                    " disintegration of UniDiv crashing in our shores. It's... tense. And no, I know some Polyvalents"
+                    " myself, you won't hear me talking shit about them, they only want some good old spirit of the"
+                    " Founders. And when a Captain tells you *that* we have really got too bureaucratic.",
+                    "Honestly, Lieutenants do almost all the work here. Sometimes I feel like a bureaucrat. Then I"
+                    " organise a drill <laugh>. But for Protection, you know, boring times are good times.",
+                    "When I was elected I thought this would harder, to be honest. On the other side, you have to..."
+                    " you read stuff. You learn stuff. What we do, ok, but also what we must be ready to do. And that"
+                    " is... ok, enough about that.",
+                    "What would I do if I get illegal orders? Well, stand my ground. The commander can go discuss"
+                    " that with the Komisariat, I won't move a finger until I have the ok from all sides.",
+                    "You are a pilot, so one plea: do not tamper with your autopilot. Do not get too near too fast"
+                    " to places with somebody is inside. We really do not want to kill you. But unfortunately you"
+                    " would not be the first one.",
                 ),
             )
 
@@ -2780,7 +2910,7 @@ class SettlementChat(Conversation):
                     "Defensive memetics. We have a LOT of work with those soap operas!",
                     "My field is Hithely. Pure mathematics meets games theory meets psychology meets morality. All"
                     " to guide that 'human in the loop'.",
-                    "I am an historian. My field is the New Militarism, from its rise in 390 to the Exterminating War"
+                    "I am an historian. My field is the Militarism, from its rise in 390 to the Exterminating War"
                     " in 501. I do not handle the War itself, there's enough people for that.",
                     "It's history for me. The times of the glorious and horrible Exterminating War, but also the much"
                     " more inspiring Rush. I talk like a Throner, yes? <laugh>",

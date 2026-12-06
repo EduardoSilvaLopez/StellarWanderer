@@ -4,7 +4,9 @@ This is a permanent policy. It says how people form households, have children, l
 how the staff of a settlement grows. The code is the reference: the constants are in
 `universe/society/people/household.py`, `residents.py`, `staffing.py`, `person.py` and `role.py`, and the settlement
 numbers in `universe/artifacts/settlements/portal_base.py` and `settlement.py`. The closed-population check is
-`tools/population_model/` (run `python -m tools.population_model`).
+`tools/population_model/` (run `python -m tools.population_model`): its `isolated` mode has the household rules alone on a
+settlement of size 7 with nobody coming or going, its `full` mode the game's own code on a haven made there, with its staff alone until the day the
+families come at size 7.
 
 The history of how these rules were reached is in `temp/ideas/families_plan.md`. It is not the design.
 
@@ -16,6 +18,13 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
   teams are added and `DRAWN_TEAMS_ON_REACHING` (30) teams are drawn at once, about 4 of the arrivals' Unemployed for
   each team (per 100 families: about 209 people, 33 children up to 15, about 119 Unemployed). The drawn teams use the
   portal base's method, with the specialists of the outpost's focus at x20 (`Outpost.FOCUS_WEIGHTS`) instead of its x50.
+- The haven grows to size 8 with teams: at size 7, `Outpost.HAVEN_TEAMS_A_MONTH` (2) teams open each month, and stop
+  while the haven has the population of size 8 (`Outpost.POPULATION_ON_REACHING`, 800, varied by the seed by half
+  either way: 400 to 1200, `Settlement.POPULATION_SPREAD`). On reaching 8 the haven is brought up to that population
+  at once, as the portal base is at size 5. Measured (3 seeds, the game's code): from about 330 to 460 people at the
+  end of size 7's first year to the target, it takes about 45 to 105 teams after the 30 on reaching size 7, that is
+  about 6 people per team (the naive 800 - population, over 4, is too many teams). Which number depends on the gap to
+  size 8 (3 or 6 years) and on the seed's target.
 - A haven has a Major instead of the outposts' Coordinator, elected and not hired (`Role.elected`, `Staffing._elect`):
   on reaching size 7, every 6 years, and at once (the 6 years start again) when the post is free. The 5 residents of
   highest sociability x reputation stand, one is drawn by those weights, and the Major in office may be drawn again. The
@@ -128,8 +137,8 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
 ## Numbers measured
 
 - **Size-7 settlement on its own, with a collective house** (tools/population_model: a school and a university, a job
-  for all, nobody leaves or comes, 1,000 people, the constants above; checked again 2026-12-05, the rules unchanged): growth about 1.2% a year, doubling about every
-  58 years.
+  for all, nobody leaves or comes, from 330 people as on reaching size 7, the constants above; checked again
+  2026-12-05, the rules unchanged): growth about 1.2% a year, doubling about every 58 years.
   Median age 31, stable. About 19.5 births and 7.5 deaths per 1,000 a year. About 2.9 children per person over a
   lifetime, 0.84 per couple, and 67% of couples without children (most couples are short). About 67% of adults in a
   couple.
@@ -139,6 +148,10 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
 - **A portal base** (seeds 1, 2, 3, 5, the game's own code, cache off): about 250 people at size 4 (159 staff); about 400
   just before size 5 (about 280 staff); about 800 on reaching size 5; about 935 a year later; about 1,470 after 5 years;
   about 2,100 after 10 years; about 3,500 after 20 years. The four seeds differ by a few percent.
+- **A haven of size 7** (30 settlements of galaxy 5 reaching size 7 from 620 to 659, the game's own code, cache off,
+  2026-12-05): about 330 people on reaching it (305 to 365): 220 working, 46 children up to 15, 63 retired. About 330
+  after 10 years and 380 after 40 (with 94 children), the staff staying at 220. A year: about 5.4 births, 4.4 deaths,
+  9.6 couples, 1.4 returners.
 - Size 5 comes a median of 5.5 years after size 4 in the histories of two galaxies (range 0 to 13).
 
 ## Caches

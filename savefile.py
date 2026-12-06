@@ -1,14 +1,19 @@
+from __future__ import annotations
 import json
 import os
 import glob
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 import game_environment as gem
 from universe.society.people import knowledge
 import universe.society.people.player as pem
 from common.paths import data_path, SAVEFILES_DIR
+
+if TYPE_CHECKING:
+    from universe.artifacts.settlements.settlement import Settlement
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +21,9 @@ logger = logging.getLogger(__name__)
 # folder of its seed (data/Savefiles/<seed>).
 SAVE_NAME_FORBIDDEN = '\\/:*?"<>|'
 SAVE_NAME_MAX_LENGTH = 60
+# A save asks about their people only the settlements made up to this long before the game date: bringing them forward
+# is quick (see _found_persons)
+SAVE_CHECKS_SINCE = timedelta(days=30)
 
 
 class Savefile:
@@ -89,13 +97,40 @@ class Savefile:
 
     @staticmethod
     def _found_persons() -> dict:
-        '''The records of the people the game still generates, in a settlement of a known system. A record whose seed
-        none of them has any more (left by a change in how people are generated) is dropped, also from memory.'''
+        '''The records of the people the game still generates. Only the settlements whose staff this session has made
+        already are asked (a save must never replay one): a record whose person is in none of them any more (left by a
+        change in how people are generated) is dropped, also from memory; one whose settlement has not been made yet is
+        kept as it is, and asked in a later save. A record with no place, or whose person moved, gets the place where
+        they are found.'''
         env = gem.current_environment
-        settlements = [settlement for key in knowledge.current_knowledge.bodies
-                       if (system := env.galaxy.system_of_key(key)) is not None for settlement in system.settlements()]
-        found: dict = {seed: record for seed, record in env.persons.items()
-                       if any(settlement.person_with_seed(seed) is not None for settlement in settlements)}
+        recent: datetime = env.date_time - SAVE_CHECKS_SINCE
+
+        def is_made(settlement: Settlement) -> bool:  # made, and up to a date that is quick to bring forward
+            return settlement.staffing.made_to(recent)
+
+        made: list = [settlement for system in env.galaxy.stellar_systems for settlement in system.settlements()
+                      if is_made(settlement)]
+        found: dict = {}
+        for seed, record in env.persons.items():
+            home = None
+            if 'residency' in record:
+                try:
+                    home = env.galaxy.settlement_of(record['residency'])
+                except (KeyError, StopIteration, ValueError):
+                    home = None  # a settlement the game no longer generates
+            if home is not None and not is_made(home):
+                found[seed] = record
+                continue
+            if home is not None and home.person_with_seed(seed) is not None:
+                found[seed] = record
+                continue
+            elsewhere = next((settlement for settlement in made
+                              if settlement is not home and settlement.person_with_seed(seed) is not None), None)
+            if elsewhere is not None:
+                record['residency'] = elsewhere.full_keys()
+                found[seed] = record
+            elif home is None and 'residency' not in record:
+                found[seed] = record  # nowhere known yet: kept until a settlement made has them
         if len(found) < len(env.persons):
             logger.info(f"Records of {len(env.persons) - len(found)} people no longer generated: not saved.")
         env.persons = found

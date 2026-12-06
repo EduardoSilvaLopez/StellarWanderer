@@ -7,8 +7,10 @@ has stored, so a return after years replays only what came after it. The file is
 what the pilot changed in its people up to the snapshot's date (an arrest) is inside it: it is used only by a game whose
 own changes up to that date are the same, and another game's snapshot is never overwritten by it.
 
-The file is trusted whatever the code is: when the generation changes, the cache is deleted by hand (data/Cache), and a
-shipped version never changes its generation. Only a change in the layout of the file bumps CACHE_VERSION.
+A file made with another set of roles, or that the staffing cannot restore, is not used: the replay starts again from the
+founding (staffing.py). Beyond that the file is trusted whatever the code is: when the generation changes, the cache is
+deleted by hand (data/Cache), and a shipped version never changes its generation. Only a change in the layout of the file
+bumps CACHE_VERSION.
 """
 
 from __future__ import annotations
@@ -22,13 +24,14 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
 from common.paths import data_path
+from universe.society.people.role import ROLES_BY_SEED_KIND
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
 
 logger = logging.getLogger(__name__)
 
-CACHE_VERSION = 8  # bumped whenever the layout of a file changes
+CACHE_VERSION = 10  # bumped whenever the layout of a file changes
 WORTH_SECONDS = 0.1  # a replay that took longer than this is kept
 
 
@@ -58,7 +61,8 @@ def _read(settlement: Settlement) -> Optional[dict]:
             entry = pickle.loads(zlib.decompress(file.read()))
     except (OSError, ValueError, EOFError, pickle.UnpicklingError, zlib.error):
         return None
-    if entry.get('version') != CACHE_VERSION or entry['enlargements'] != tuple(settlement.enlargement_dates):
+    if (entry.get('version') != CACHE_VERSION or entry['enlargements'] != tuple(settlement.enlargement_dates)
+            or entry.get('roles') != tuple(sorted(ROLES_BY_SEED_KIND))):
         return None
     return entry
 
@@ -96,6 +100,7 @@ def store(settlement: Settlement, snapshot: dict) -> None:
         return
     path: str = _path(settlement)
     content: dict = {'version': CACHE_VERSION, 'enlargements': tuple(settlement.enlargement_dates),
+                     'roles': tuple(sorted(ROLES_BY_SEED_KIND)),
                      'changes': _changes_hash(_seeds(snapshot), snapshot['until']), 'snapshot': snapshot}
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)

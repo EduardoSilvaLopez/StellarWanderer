@@ -3,6 +3,7 @@ import copy
 import dataclasses
 import random
 import math
+from datetime import datetime
 from functools import cached_property
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
@@ -55,6 +56,9 @@ class Outpost(Settlement):
     matters (it shows in the almanack, `Outpost.known_focus`) from FOCUS_FROM_SIZE, and from size 4 it brings a team of
     its own (SIZE_FOCUS_TEAMS). From HAVEN_FROM_SIZE the name changes (see `name`).
 
+    From REAR_PADS_FROM_SIZE (the haven of size 8) there are four more pads behind the building, the mirror of the front
+    row across `rear_axis`, and the concrete (`concrete_box`) lies under all of them, the building and the annex.
+
     Labels, the sky dot and the world map show outposts (see ObjectLabels, OutpostMarkers, WorldMap). The scanner
     can target them (`Scanner._outpost_entry`, the building box with the door on local +z, so `orientation`
     is the heading the door faces), but the beam does nothing to them yet, and neither the laser nor the ground
@@ -70,6 +74,11 @@ class Outpost(Settlement):
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
     DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 30}  # about 4 of the families' Unemployed for each team
+    # The population of the haven of size 8 is about 800, 400 to 1200 by its seed. Until then the teams come each month
+    # (see drawn_teams_on), and stop at that population.
+    POPULATION_ON_REACHING = {HAVEN_FROM_SIZE + 1: 800}
+    POPULATION_SPREAD = 0.5
+    HAVEN_TEAMS_A_MONTH = 2
     HEIGHT = 6.0
     WIDTH = 24.0
     DEPTH = 12.0
@@ -85,6 +94,7 @@ class Outpost(Settlement):
     PAD_LINE = 0.5  # m, the ring's thickness
     PAD_SPACING = 24.0  # m, between the centres of two pads, along the width
     SECOND_PAD_FROM_SIZE = 4
+    REAR_PADS_FROM_SIZE = 8  # four more pads behind the building, the mirror of the front row, and the haven's yard
     FOCUS_FROM_SIZE = 4
     ANNEX_FROM_SIZE = 3
     ANNEX_WIDTH = 30.0  # m, along local x, centred on the building
@@ -329,9 +339,16 @@ class Outpost(Settlement):
 
     @property
     def pad_count(self) -> int:
+        if self.size >= self.REAR_PADS_FROM_SIZE:  # a row in front of the building and its mirror behind it
+            return 8
         if self.size >= excavation.TRENCH_FROM_SIZE:  # four pads in a row on the landing area
             return 4
         return 2 if self.has_second_pad else 1
+
+    @property
+    def rear_axis(self) -> float:
+        """The z of the line the rear pads are mirrored across: the middle of the building and its annex."""
+        return (self.DEPTH / 2.0 + self.ANNEX_CENTRE_Z - self.ANNEX_DEPTH / 2.0) / 2.0
 
     @property
     def square_width(self) -> float:
@@ -339,11 +356,26 @@ class Outpost(Settlement):
         return self.PAD_SQUARE + (self.pad_count - 1) * self.PAD_SPACING
 
     def pad_centres(self) -> List[Tuple[float, float]]:
-        """The centres of the pads in the outpost's frame (x along the width, z on the door axis), side by side."""
+        """The centres of the pads in the outpost's frame (x along the width, z on the door axis), side by side in front
+        of the building; from REAR_PADS_FROM_SIZE a second row, mirrored across rear_axis, behind it."""
         left = -self.WIDTH / 2.0 - self.PAD_MARGIN
         back = -self.DEPTH / 2.0 - self.PAD_MARGIN
-        return [(left + self.PAD_CENTRE[0] + k * self.PAD_SPACING, back + self.PAD_CENTRE[1])
-                for k in range(self.pad_count)]
+        front = [(left + self.PAD_CENTRE[0] + k * self.PAD_SPACING, back + self.PAD_CENTRE[1])
+                 for k in range(min(self.pad_count, 4))]
+        rear = [(x, 2.0 * self.rear_axis - z) for x, z in front] if self.pad_count > 4 else []
+        return front + rear
+
+    def concrete_box(self) -> Tuple[float, float, float, float]:
+        """The concrete in the outpost's frame, as (x0, x1, z0, z1). Below REAR_PADS_FROM_SIZE it is the square of the
+        front pads; from there it covers every pad, and so the building and its annex, on both sides of the axis."""
+        if self.size < self.REAR_PADS_FROM_SIZE:
+            left = -self.WIDTH / 2.0 - self.PAD_MARGIN
+            back = -self.DEPTH / 2.0 - self.PAD_MARGIN
+            return left, left + self.square_width, back, back + self.PAD_SQUARE
+        reach = self.PAD_RADIUS + self.PAD_MARGIN
+        centres = self.pad_centres()
+        half = max(abs(x) for x, _ in centres) + reach
+        return -half, half, min(z for _, z in centres) - reach, max(z for _, z in centres) + reach
 
     @property
     def known_focus(self) -> Optional[SettlementFocus]:
@@ -360,6 +392,12 @@ class Outpost(Settlement):
     def solid(self) -> OutpostSolid:
         """What a ship cannot fly through, which grows with the annex."""
         return self._structure_solid if self.has_annex else self._building_solid
+
+    def drawn_teams_on(self, size: int, when: datetime) -> int:
+        return self.HAVEN_TEAMS_A_MONTH if size == self.HAVEN_FROM_SIZE else 0
+
+    def drawn_teams_ceiling(self, size: int) -> Optional[int]:
+        return self.population_on_reaching(size + 1)
 
     def teams_at_size(self, size: int) -> Dict[Role, int]:
         teams: Dict[Role, int] = {self._role_at_size(role, size): count for role, count in self.roles.items()}

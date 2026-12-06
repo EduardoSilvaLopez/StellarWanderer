@@ -71,6 +71,7 @@ from universe.artifacts.spaceships.travel_assist import TravelAssist
 from presentation.cockpit.instruments.world_map import WorldMap
 from common.frame_watch import frame_watch
 from common.updating import update_queue
+from universe.society.people.staffing_warm_up import staffing_warm_up
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ WINDOW_SIZE = (1920, 1080)
 WINDOW_ICON_SIZE = (32, 32)  # the installer's icon (presentation/game_icon.png), reduced for the title bar and taskbar
 MIN_SIZE = (640, 400)
 FPS = 60
+FRAME_MARGIN = 0.004  # s of each frame left free after the staff's preparation, for the events of the next one
 
 EPOCH = gem.GameEnvironment.EPOCH
 # the keyboard while the settlement screen is open: no key is held, so the ship is not flown
@@ -129,7 +131,8 @@ def run_modal_dialog(
     Game time is paused for as long as this runs: nothing that advances it (the game clock, movement,
     scanner, the update queue) is called here, the game frame behind the dialog
     is just re-rendered unchanged. Each frame takes one step of `background`, work for a later dialog that is shared out
-    here, while the pilot is busy. Returns the result and the (possibly resized) window."""
+    here, while the pilot is busy, or else of the staff's preparation (staffing_warm_up.py). Returns the result and the
+    (possibly resized) window."""
     player = player_module.current_player
     if player.ship.laser.firing:
         player.ship.laser.cease_fire()
@@ -139,6 +142,7 @@ def run_modal_dialog(
 
     result = None
     while result is None:
+        frame_started = time.perf_counter()
         for event in pygame.event.get():
             if event.type == pygame.VIDEORESIZE:
                 screen = resize_window(event.w, event.h)
@@ -151,6 +155,8 @@ def run_modal_dialog(
         gui.draw(screen, fonts, gem.current_environment, player,
                  top_layer=dialog.compose_overlay(pygame.display.get_window_size()))
         pygame.display.flip()
+        if background is None and result is None:
+            staffing_warm_up.step(gem.current_environment, player.inside, frame_started + 1 / FPS - FRAME_MARGIN)
         clock.tick(FPS)
     clock.tick()  # restart the frame timer, so the time spent in the dialog is not part of the next dt
     audio.play(dialog.CLOSE_SOUND)
@@ -555,6 +561,7 @@ def main() -> None:
         frame_watch.mark('events')
         frame_watch.end()
         dt = clock.tick(FPS) / 1000.0
+        frame_started = time.perf_counter()
         frame_watch.begin()
 
         ship = player.ship
@@ -681,6 +688,9 @@ def main() -> None:
         frame_watch.mark('draw')
         pygame.display.flip()
         frame_watch.mark('flip')
+        # the time left of the frame, which the frame timer would wait, prepares the staff (staffing_warm_up.py)
+        staffing_warm_up.step(gem.current_environment, player.inside, frame_started + 1 / FPS - FRAME_MARGIN)
+        frame_watch.mark('staff warm-up')
 
     TerrainGl.shutdown()  # the helper processes of the terrain
     pygame.quit()

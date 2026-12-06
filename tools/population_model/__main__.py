@@ -8,6 +8,10 @@ From the project root:
                                               [--collective-house yes|no] [--set NAME=VALUE] [--chart PATH]
                                               a settlement of size 7 on its own (school, university, work for all,
                                               nobody comes or goes), as the window runs it (default: with a house)
+    python -m tools.population_model full [--years Y] [--runs R] [--seed S] [--collective-house yes|no]
+                                          [--set NAME=VALUE] [--chart PATH]
+                                          a haven with the game's own staffing and residents code (jobs, students,
+                                          newcomers, everything): its staff alone, then the families come at size 7
 """
 
 import os

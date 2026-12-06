@@ -15,6 +15,7 @@ from .ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
 from presentation.scene.artificial.outposts import Outposts
 from presentation.scene.artificial.excavation_gl import ExcavationGl
+from presentation.scene.artificial.far_outposts import FarOutposts
 from .rock_batches import RockBatches
 from presentation.scene.shadow_map import ShadowMap
 from presentation.scene.shadowed_surface import ShadowedSurface
@@ -90,7 +91,10 @@ class Rocks:
         excavations = [o.excavation for o in outposts if o.excavation is not None] if world is not None else []
         with frame_watch.timed('excavation cut'):
             ExcavationGl.mask(excavations, world, ship.position.x, ship.position.z)  # the pits are cut out of the ground
-        if world is None or not TerrainGl.draw(world, ship, light, shadows, casters):  # relief draws its own ground
+        def far_outposts() -> None:
+            FarOutposts.draw(world, ship, light)
+
+        if world is None or not TerrainGl.draw(world, ship, light, shadows, casters, far_outposts):  # relief: its ground
             Rocks._draw_ground(light)
         ExcavationGl.unmask()
         frame_watch.mark('ground')

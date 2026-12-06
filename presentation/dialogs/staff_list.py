@@ -20,7 +20,7 @@ import pygame
 
 from presentation import audio
 from .dialog import is_cancel
-from .dialog_fonts import body_font, title_font
+from .dialog_fonts import FallbackFont, body_font, title_font
 from .message_dialog import ACCENT, ACCENT_DIM, TEXT_COLOR, MessageDialog
 from .mission_board_dialog import DIM_COLOR, LABEL_COLOR, PAGE_KEYS, ROW_FILL, SCROLL_BAR_GAP, SCROLL_STEP
 from .scroll_bar import ScrollBar
@@ -132,7 +132,7 @@ class StaffList:
 
     # region Cards
     @staticmethod
-    def _wrapped(text: str, font: pygame.font.Font, width: int) -> List[str]:
+    def _wrapped(text: str, font: FallbackFont, width: int) -> List[str]:
         """`text` in lines that fit `width`, each of its own lines (an empty line stays one)."""
         return [line for paragraph in text.split('\n') for line in (MessageDialog.wrap(paragraph, font, width) or [''])]
 

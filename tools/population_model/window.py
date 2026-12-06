@@ -1,6 +1,6 @@
-"""The population model's window: the parameters of a closed population and the constants of the household rules on
-the left, the chart and the report of its runs on the right (model.py, the isolated mode). The runs go on in a thread,
-so the window stays live and a run can be stopped."""
+"""The population model's window: the parameters of a haven of size 7 and the constants of the household rules on the
+left, the chart and the report of its runs on the right (model.py, the isolated mode; full.py, the full one). The runs
+go on in a thread, so the window stays live and a run can be stopped."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import Any, List, Optional, Tuple
 
 import pygame
 
-from tools.population_model import model
+from tools.population_model import full, model
 
 ERROR_COLOUR = "#b00020"
 PARAMETERS: List[Tuple[str, str, int, int, int, str]] = [  # label, key, default, lowest, highest, tooltip
@@ -82,6 +82,7 @@ class PopulationWindow:
         self.stop_asked: bool = False
         self.years: int = model.ISOLATED_YEARS  # of each run going on
         self.collective_house: bool = True  # of the runs going on
+        self.full_mode: bool = False  # of the runs going on
         self.chart_picture: Optional[tk.PhotoImage] = None  # kept, or Tk forgets the picture
         self.chart_path: Optional[str] = None
         self._resize_pending: Optional[str] = None
@@ -94,10 +95,22 @@ class PopulationWindow:
     def _build_controls(self) -> None:
         panel = ttk.Frame(self.root)
         panel.pack(side=tk.LEFT, fill=tk.Y, padx=8, pady=6)
-        population = ttk.LabelFrame(panel, text="Settlement of size 7, on its own")
+        population = ttk.LabelFrame(panel, text="Settlement of size 7")
         population.pack(side=tk.TOP, fill=tk.X)
+        self.mode = tk.StringVar(value='isolated')
+        for column, (value, text, tip) in enumerate((
+                ('isolated', "Isolated", "On its own: nobody comes or goes, a job for all, a school and a university. "
+                                         "Only the household rules (couples, births, deaths) act."),
+                ('full', "Full", "A haven with the game's own code: it starts with its staff alone and the families "
+                                 "of the staff come at size 7; then jobs, students who leave and return, the "
+                                 "unemployed who leave, newcomers, quits. Population and cap do not apply: the game "
+                                 "gives the people."))):
+            button = ttk.Radiobutton(population, text=text, variable=self.mode, value=value, command=self._mode_changed)
+            button.grid(row=0, column=column, sticky=tk.W, padx=6, pady=2)
+            Tooltip(button, tip)
         self.parameters: dict[str, tk.StringVar] = {}
-        for row, (label, key, default, low, high, tip) in enumerate(PARAMETERS):
+        self.fields: dict[str, ttk.Spinbox] = {}
+        for row, (label, key, default, low, high, tip) in enumerate(PARAMETERS, start=1):
             name = ttk.Label(population, text=label, cursor='question_arrow')
             name.grid(row=row, column=0, sticky=tk.W, padx=6, pady=2)
             variable = tk.StringVar(value=str(default))
@@ -106,10 +119,11 @@ class PopulationWindow:
             Tooltip(name, tip)
             Tooltip(field, tip)
             self.parameters[key] = variable
+            self.fields[key] = field
 
         self.house = tk.BooleanVar(value=True)
         house = ttk.Checkbutton(population, text="Collective house", variable=self.house)
-        house.grid(row=len(PARAMETERS), column=0, columnspan=2, sticky=tk.W, padx=6, pady=2)
+        house.grid(row=len(PARAMETERS) + 1, column=0, columnspan=2, sticky=tk.W, padx=6, pady=2)
         Tooltip(house, "With a collective house (a haven has one) the children raised by the Community stay, as residents. "
                        "Without one (a portal base) they are born elsewhere and are not part of the population.")
 
@@ -140,10 +154,11 @@ class PopulationWindow:
         self.progress.pack(side=tk.TOP, fill=tk.X, pady=(10, 0))
         self.status = ttk.Label(panel, text="", wraplength=360, justify=tk.LEFT)
         self.status.pack(side=tk.TOP, anchor=tk.W, pady=(6, 0))
-        ttk.Label(panel, text="A settlement of size 7 with a school and a university: a job for all, nobody leaves or "
-                              "comes, every child stays (without a house, not the Community's). The runs use the seeds from the first "
-                              "seed on. A run stops at the cap.", wraplength=360, justify=tk.LEFT,
-                  foreground="#666666").pack(side=tk.BOTTOM, anchor=tk.W)
+        ttk.Label(panel, text="Isolated: a settlement of size 7 with a school and a university, a job for all, nobody "
+                              "leaves or comes, every child stays (without a house, not the Community's); the runs use "
+                              "the seeds from the first seed on, and stop at the cap. Full: the game's own code on a "
+                              "haven that starts with its staff alone, then the families come.", wraplength=360,
+                  justify=tk.LEFT, foreground="#666666").pack(side=tk.BOTTOM, anchor=tk.W)
 
     def _build_results(self) -> None:
         self.notebook = ttk.Notebook(self.root)
@@ -163,6 +178,12 @@ class PopulationWindow:
     # endregion
 
     # region Running
+    def _mode_changed(self) -> None:
+        """The full mode takes its people and its end from the game."""
+        state = tk.DISABLED if self.mode.get() == 'full' else tk.NORMAL
+        for key in ('population', 'cap'):
+            self.fields[key].configure(state=state)
+
     def _game_values(self) -> None:
         for name, variable in self.constants.items():
             variable.set(repr(model.GAME_VALUES[name]))
@@ -201,12 +222,14 @@ class PopulationWindow:
             return
         self.stop_asked = False
         self.collective_house = self.house.get()  # read here: the worker thread must not touch Tk
+        self.full_mode = self.mode.get() == 'full'
         self.years = values['years']
         self.run_button.configure(state=tk.DISABLED)
         self.stop_button.configure(state=tk.NORMAL)
         self.progress.configure(maximum=values['runs'] * values['years'], value=0)
-        self._write(model.header(values['population'], values['years'], values['cap'], values['runs'],
-                                       self.house.get()) + "\n")
+        self._write((full.header(values['years'], values['runs'], self.house.get()) if self.full_mode
+                     else model.header(values['population'], values['years'], values['cap'], values['runs'],
+                                       self.house.get())) + "\n")
         self.worker = threading.Thread(target=self._work, args=(values,), daemon=True)
         self.worker.start()
 
@@ -223,8 +246,12 @@ class PopulationWindow:
                     if self.stop_asked:
                         raise Stopped()
                     self.messages.put(('progress', (index, year, size)))
-                result = model.run_isolated(values['seed'] + index, values['population'], values['years'],
-                                            values['cap'], progress, self.collective_house)
+                if self.full_mode:
+                    result = full.run_full(values['seed'] + index, values['years'], progress,
+                                           self.collective_house)
+                else:
+                    result = model.run_isolated(values['seed'] + index, values['population'], values['years'],
+                                                values['cap'], progress, self.collective_house)
                 results.append(result)
                 self.messages.put(('run', result))
             self.messages.put(('done', (results, values['cap'], False)))
@@ -243,7 +270,8 @@ class PopulationWindow:
                 if kind == 'progress':
                     last_progress = content
                 elif kind == 'run':
-                    self._write("\n" + model.report_isolated(content) + "\n")
+                    self._write("\n" + (full.report_full(content) if self.full_mode
+                                        else model.report_isolated(content)) + "\n")
                 elif kind == 'done':
                     self._finish(*content)
                 elif kind == 'error':

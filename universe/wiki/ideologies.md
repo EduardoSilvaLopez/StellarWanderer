@@ -82,4 +82,7 @@ It loses power and influence after 430', but it does not dissapear and will late
 ## United Diversity mainstream
 This ideology is the reaction of the arrival of the Exterminating Mother as it, somehow, replies to the question of who was right in the centuries-long debate between Militarists and Federalists: "both".
 
-Forged in The Rush
+Forged in The Rush.
+
+## Those-Who-Share
+See Those-Who-Share for them.

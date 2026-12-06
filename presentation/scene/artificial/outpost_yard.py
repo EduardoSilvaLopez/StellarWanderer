@@ -92,21 +92,54 @@ def mast_faces(roof_height: float) -> Tuple[Face, ...]:
     return tuple(faces)
 
 
-def billboard_faces(x: float, z: float, width: float) -> Tuple[Face, ...]:
-    """The stand of the billboard: two posts and the frame behind the poster, which faces +z (towards the pads)."""
+def _turn(yaw: float, x: float, z: float) -> Tuple[float, float]:
+    """A point of a billboard's own frame (x along its width, z out of its face) in the yard's, turned by `yaw`."""
+    cos_y, sin_y = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return x * cos_y + z * sin_y, -x * sin_y + z * cos_y
+
+
+def billboard_faces(x: float, z: float, width: float, yaw: float = 0.0) -> Tuple[Face, ...]:
+    """The stand of the billboard: two posts and the frame behind the poster. Its face is the frame's +z, which is
+    towards the pads at yaw 0 and towards +x at yaw 90."""
     faces: List[Face] = []
     for side in (-1.0, 1.0):
-        faces += box_faces('steel', x + side * (width / 2.0 - 1.0), z, (POST_SIZE, BILLBOARD_BASE, POST_SIZE))
+        dx, dz = _turn(yaw, side * (width / 2.0 - 1.0), 0.0)
+        faces += box_faces('steel', x + dx, z + dz, (POST_SIZE, BILLBOARD_BASE, POST_SIZE), yaw)
     faces += box_faces('steel', x, z, (width + 2 * BILLBOARD_BORDER, BILLBOARD_HEIGHT + 2 * BILLBOARD_BORDER,
-                                       BILLBOARD_THICKNESS), base=BILLBOARD_BASE - BILLBOARD_BORDER)
+                                       BILLBOARD_THICKNESS), yaw, base=BILLBOARD_BASE - BILLBOARD_BORDER)
     return tuple(faces)
 
 
-def poster_quad(x: float, z: float, width: float) -> Tuple[List[Point], List[Tuple[float, float]], Point]:
-    """The poster: a quad a hair in front of the frame. The world is left-handed (x east, z north), so seen from the
-    front the image runs from the right to the left in x: u is flipped."""
-    front = z + BILLBOARD_THICKNESS / 2.0 + 0.01
-    left, right = x - width / 2.0, x + width / 2.0
+def poster_quad(x: float, z: float, width: float,
+                yaw: float = 0.0) -> Tuple[List[Point], List[Tuple[float, float]], Point]:
+    """The poster: a quad a hair in front of the frame, turned as the billboard's stand. The world is left-handed
+    (x east, z north), so seen from the front the image runs from the right to the left in x: u is flipped."""
+    front = BILLBOARD_THICKNESS / 2.0 + 0.01
     bottom, top = BILLBOARD_BASE, BILLBOARD_BASE + BILLBOARD_HEIGHT
-    return ([(left, bottom, front), (right, bottom, front), (right, top, front), (left, top, front)],
-            [(1.0, 1.0), (0.0, 1.0), (0.0, 0.0), (1.0, 0.0)], (0.0, 0.0, 1.0))
+
+    def at(u: float, y: float) -> Point:
+        dx, dz = _turn(yaw, u, front)
+        return x + dx, y, z + dz
+
+    normal_x, normal_z = _turn(yaw, 0.0, 1.0)
+    return ([at(-width / 2.0, bottom), at(width / 2.0, bottom), at(width / 2.0, top), at(-width / 2.0, top)],
+            [(1.0, 1.0), (0.0, 1.0), (0.0, 0.0), (1.0, 0.0)], (normal_x, 0.0, normal_z))
+
+
+# m, (x, z) of the two groups of crates of a haven of size 8 and up, in the open concrete between the building and the
+# rear pads
+HAVEN_CRATE_GROUPS = ((87.5, -30.0), (34.0, -6.0))
+
+
+@functools.lru_cache(maxsize=None)
+def haven_yard_faces(seed: int) -> Tuple[Face, ...]:
+    """Two groups of crates and cages (HAVEN_CRATE_GROUPS), three to a group. The same seed always gives the same yard."""
+    rng = random.Random(seed)
+    faces: List[Face] = []
+    for centre_x, centre_z in HAVEN_CRATE_GROUPS:
+        for _ in range(3):
+            faces += box_faces('cage' if rng.random() < 0.4 else 'crate',
+                               centre_x + rng.uniform(-2.0, 2.0), centre_z + rng.uniform(-1.5, 1.5),
+                               (rng.uniform(1.4, 1.8), rng.uniform(1.0, 1.2), rng.uniform(1.0, 1.3)),
+                               rng.uniform(0.0, 180.0))
+    return tuple(faces)

@@ -10,6 +10,9 @@ their numbers (common/design/population.md), then to see what they make of a peo
     a portal base (`Settlement.COLLECTIVE_HOUSE_FROM_SIZE` says where residents.py makes them residents). The constants
     of household.py and person.py can be tried with other values without editing them (only those read when the rules
     run); window.py shows this mode.
+    full: the game's own staffing and residents code on a haven made here, from the day the families of its staff come (full.py): jobs,
+    students, newcomers and the rest, measured, not simulated here. Shares the constants, the collective house, the
+    report and the chart with isolated.
 
 See __main__.py for how to run it.
 """
@@ -206,7 +209,7 @@ def calibrate() -> float:
 
 # region Isolated
 ISOLATED_START = datetime(2300, 1, 1)  # any date: only the spans count
-ISOLATED_POPULATION = 1000
+ISOLATED_POPULATION = 330  # a settlement on the day it reaches size 7 in the game (common/design/population.md)
 ISOLATED_YEARS = 300
 ISOLATED_CAP = 50_000  # the run stops when the population reaches it (the pairing slows as the singles grow)
 ISOLATED_RUNS = 3
@@ -392,6 +395,7 @@ class IslandRun:
         self.stopped: Optional[float] = None  # the year the cap was reached
         self.lifetime: List[int] = []
         self.per_couple: List[int] = []
+        self.movements: Dict[str, List[int]] = {}  # people who come and go each year, by name (the full mode has them)
 
 
 def run_isolated(seed: int, population: int, span: int, cap: int,
@@ -456,16 +460,23 @@ def report_isolated(run: IslandRun) -> str:
         lines.append(f"  children per couple ({len(run.per_couple)} couples ended): mean "
               f"{sum(run.per_couple) / len(run.per_couple):.2f}")
         lines.append(f"    {_distribution(run.per_couple)}")
+    lines.extend(age_lines(run))
+    return '\n'.join(lines)
+
+
+def age_lines(run: IslandRun) -> List[str]:
+    """The age structures of the run, one line each."""
+    lines: List[str] = []
     for year, ages in sorted(run.snapshots.items()):
         bins = [sum(10 * n <= age < 10 * (n + 1) for age in ages) for n in range(10)]
         text = ' '.join(f'{10 * n}s {100 * count / len(ages):.0f}%' for n, count in enumerate(bins) if count)
         lines.append(f"  ages at year {year} (median {sorted(ages)[len(ages) // 2]:.0f}): {text}")
-    return '\n'.join(lines)
+    return lines
 
 
 def chart_isolated(runs: List[IslandRun], cap: int, path: str) -> None:
-    """Three panels on a PNG: the population of every run (a log scale), the birth and death rates of the first, and its
-    lifetime children."""
+    """Three panels on a PNG: the population of every run, the birth, death and movement rates of the first, and its
+    lifetime children (where it has them)."""
     import pygame
     pygame.font.init()
     surface_colour, ink, ink_soft, grid = (255, 255, 255), (25, 25, 25), (102, 102, 102), (230, 230, 230)
@@ -492,25 +503,21 @@ def chart_isolated(runs: List[IslandRun], cap: int, path: str) -> None:
 
     # Population, log scale.
     left, top, right, bottom = 110, 80, width - 60, 470
-    frame(left, top, right, bottom, f"Population of a closed people, {len(runs)} runs (log scale)", "years")
-    low = min(min(run.sizes) for run in runs)
-    high = max(max(run.sizes) for run in runs)
-    floor, ceiling = math.log10(max(1, low) * 0.8), math.log10(max(high, cap if any(run.stopped for run in runs)
-                                                                    else high) * 1.2)
+    frame(left, top, right, bottom, f"Population, {len(runs)} runs", "years")
+    high = max(max(run.sizes) for run in runs) * 1.1
+    step = next(factor * 10 ** exponent for exponent in range(0, 9) for factor in (1, 2, 5) if factor * 10 ** exponent >= high / 5)
 
     def ly(value: float) -> float:
-        return bottom - (math.log10(max(value, 1)) - floor) / (ceiling - floor) * (bottom - top)
+        return bottom - value / high * (bottom - top)
 
     def lx(year: float) -> float:
         return left + year / span_years * (right - left)
 
-    for decade in range(int(floor), int(ceiling) + 1):
-        for factor in (1, 2, 5):
-            value = factor * 10 ** decade
-            if floor <= math.log10(value) <= ceiling:
-                y = ly(value)
-                pygame.draw.line(image, grid, (left, y), (right, y), 1)
-                text(f"{value:,}", left - 10, y, ink_soft, 'midright')
+    for value in range(0, int(high) + 1, step):
+        y = ly(value)
+        pygame.draw.line(image, grid, (left, y), (right, y), 1)
+        text(f"{value:,}", left - 10, y, ink_soft, 'midright')
+        text(f"{value:,}", right + 10, y, ink_soft, 'midleft')
     for year in range(0, span + 1, REPORT_EVERY):
         text(str(year), lx(year), bottom + 6, ink_soft, 'midtop')
     for index, run in enumerate(runs):
@@ -520,22 +527,22 @@ def chart_isolated(runs: List[IslandRun], cap: int, path: str) -> None:
             pygame.draw.lines(image, colour, False, points, 2)
         end = points[-1]
         pygame.draw.circle(image, colour, end, 5)
-        stop = f" (cap at year {run.stopped:.0f})" if run.stopped is not None else ""
-        text(f"seed {run.seed}: {run.sizes[-1]:,}{stop}", end[0] - 10, end[1] - 8 - 20 * index, ink, 'bottomright')
     for index, run in enumerate(runs):  # the legend
-        x = left + 20 + 170 * index
+        x = left + 20 + 250 * index
+        stop = f", cap at year {run.stopped:.0f}" if run.stopped is not None else ""
         pygame.draw.line(image, series[index % len(series)], (x, top + 14), (x + 24, top + 14), 2)
-        text(f"seed {run.seed}", x + 32, top + 14, ink, 'midleft')
+        text(f"seed {run.seed}: {run.sizes[-1]:,} at the end{stop}", x + 32, top + 14, ink, 'midleft')
 
     # Birth and death rates of the first run.
     first = runs[0]
-    left, top, right, bottom = 110, 600, 820, 920
-    frame(left, top, right, bottom, f"Births and deaths per 1000 a year, seed {first.seed} ({SMOOTHING}-year means)",
-          "years")
-    rates: List[List[Tuple[int, float]]] = [[], []]
+    left, top, right, bottom = 110, 600, 820 if first.lifetime else width - 60, 920
+    kinds = [('births', first.births), ('deaths', first.deaths)] + list(first.movements.items())
+    frame(left, top, right, bottom, f"{', '.join(name for name, _ in kinds[:-1])} and {kinds[-1][0]} per 1000 a year, "
+                                    f"seed {first.seed} ({SMOOTHING}-year means)", "years")
+    rates: List[List[Tuple[int, float]]] = [[] for _ in kinds]
     for start in range(0, len(first.births) - SMOOTHING + 1, SMOOTHING):
         size = sum(first.sizes[start:start + SMOOTHING]) / SMOOTHING
-        for which, counts in enumerate((first.births, first.deaths)):
+        for which, (_, counts) in enumerate(kinds):
             rates[which].append((start + SMOOTHING // 2, 1000 * sum(counts[start:start + SMOOTHING]) / SMOOTHING / size))
     peak = max([rate for line in rates for _, rate in line] + [1.0]) * 1.1
     for tick in range(0, int(peak) + 1, 10):
@@ -544,35 +551,33 @@ def chart_isolated(runs: List[IslandRun], cap: int, path: str) -> None:
         text(str(tick), left - 10, y, ink_soft, 'midright')
     for year in range(0, len(first.births) + 1, 50):
         text(str(year), left + year / max(1, len(first.births)) * (right - left), bottom + 6, ink_soft, 'midtop')
-    for which, (line, name) in enumerate(zip(rates, ('births', 'deaths'))):
+    for which, (line, (name, _)) in enumerate(zip(rates, kinds)):
         points = [(left + year / max(1, len(first.births)) * (right - left), bottom - rate / peak * (bottom - top))
                   for year, rate in line]
         if len(points) > 1:
             pygame.draw.lines(image, series[which], False, points, 2)
-        if points:
-            text(name, points[-1][0] + 8, points[-1][1], ink, 'midleft')
-        x = left + 20 + 120 * which
+        x = left + 20 + 150 * which
         pygame.draw.line(image, series[which], (x, top + 14), (x + 24, top + 14), 2)
         text(name, x + 32, top + 14, ink, 'midleft')
 
     # Lifetime children of the first run.
     left, top, right, bottom = 920, 600, width - 60, 920
-    counts = first.lifetime
-    frame(left, top, right, bottom, f"Lifetime children of those born in the run, seed {first.seed}",
-          f"children ({len(counts)} people with a final count)")
-    labels = [str(n) for n in range(6)] + ['6+']
-    shares = [sum(count == n for count in counts) for n in range(6)] + [sum(count >= 6 for count in counts)]
-    total = max(1, len(counts))
-    top_share = max([share / total for share in shares] + [0.01]) * 1.15
-    slot = (right - left) / len(labels)
-    for index, (label, share) in enumerate(zip(labels, shares)):
-        bar_height = share / total / top_share * (bottom - top)
-        x = left + index * slot + slot * 0.2
-        pygame.draw.rect(image, series[0], (x, bottom - bar_height, slot * 0.6, bar_height),
-                         border_top_left_radius=4, border_top_right_radius=4)
-        text(f"{100 * share / total:.0f}%", x + slot * 0.3, bottom - bar_height - 4, ink, 'midbottom')
-        text(label, x + slot * 0.3, bottom + 6, ink_soft, 'midtop')
+    counts = first.lifetime  # the full mode has none
     if counts:
+        frame(left, top, right, bottom, f"Lifetime children of those born in the run, seed {first.seed}",
+              f"children ({len(counts)} people with a final count)")
+        labels = [str(n) for n in range(6)] + ['6+']
+        shares = [sum(count == n for count in counts) for n in range(6)] + [sum(count >= 6 for count in counts)]
+        total = len(counts)
+        top_share = max([share / total for share in shares] + [0.01]) * 1.15
+        slot = (right - left) / len(labels)
+        for index, (label, share) in enumerate(zip(labels, shares)):
+            bar_height = share / total / top_share * (bottom - top)
+            x = left + index * slot + slot * 0.2
+            pygame.draw.rect(image, series[0], (x, bottom - bar_height, slot * 0.6, bar_height),
+                             border_top_left_radius=4, border_top_right_radius=4)
+            text(f"{100 * share / total:.0f}%", x + slot * 0.3, bottom - bar_height - 4, ink, 'midbottom')
+            text(label, x + slot * 0.3, bottom + 6, ink_soft, 'midtop')
         text(f"mean {sum(counts) / len(counts):.2f}", right, top - 14, ink, 'topright')
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -645,9 +650,10 @@ def isolated(population: int, span: int, cap: int, runs: int, seed: int, chart: 
 
 def main_command() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('mode', choices=('world', 'calibrate', 'isolated'))
+    parser.add_argument('mode', choices=('world', 'calibrate', 'isolated', 'full'))
     parser.add_argument('--birth-rate', type=float, default=BIRTH_RATE)
-    parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('--seed', type=int, default=1,
+                        help="the seed of the first run, the next runs take the following ones")
     parser.add_argument('--population', type=int, default=ISOLATED_POPULATION)
     parser.add_argument('--years', type=int, default=ISOLATED_YEARS)
     parser.add_argument('--cap', type=int, default=ISOLATED_CAP)
@@ -659,10 +665,14 @@ def main_command() -> None:
     parser.add_argument('--set', action='append', default=[], metavar='NAME=VALUE',
                         help='isolated: a constant of household.py or person.py, e.g. --set BIRTH_RATE=0.3')
     arguments = parser.parse_args()
-    if arguments.mode == 'isolated':
+    if arguments.mode in ('isolated', 'full'):
         for setting in arguments.set:
             name, _, literal = setting.partition('=')
             set_constant(name, ast.literal_eval(literal))
+    if arguments.mode == 'full':
+        from tools.population_model import full  # local: it needs the game
+        full.full(arguments.seed, arguments.years, arguments.runs, arguments.chart, arguments.collective_house != 'no')
+    elif arguments.mode == 'isolated':
         isolated(arguments.population, arguments.years, arguments.cap, arguments.runs, arguments.seed, arguments.chart,
                  arguments.collective_house != 'no')
     elif arguments.mode == 'world':

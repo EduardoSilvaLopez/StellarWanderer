@@ -131,6 +131,7 @@ class SystemHistory:
         self.size: int = 0
         self.size_dates: List[datetime] = []  # when each step of size was done, from the start (see grow)
         self.settlements: List[List[datetime]] = [[founded_at]]  # the portal base is founded with the system
+        self.total_size: int = 1  # what the settlements add up to, kept by the run (not by a restore)
         self.pending: Optional[Pending] = None
 
         import universe.society.politics.political_entity as pe
@@ -231,6 +232,7 @@ class ExpansionHistory:
         sol = SystemHistory(self, sol_star, SOL_FOUNDED, None, 0)
         sol.size = 5000
         sol.settlements = [[sol.founded_at] * 100]
+        sol.total_size = 100
         # Blatant lie which represents the wish for expansion in sol.
         self.settled: Dict[Cell, SystemHistory] = {sol.cell: sol}
         self._run(sol)
@@ -383,10 +385,12 @@ class ExpansionHistory:
         elif pending.action is Action.ENLARGEMENT:
             system.grow(pending.when)
             system.settlements[pending.index].append(pending.when)
+            system.total_size += 1
             self._grow_portal_base(system, pending.when)
         else:
             system.grow(pending.when)
             system.settlements.append([pending.when])
+            system.total_size += 1
             self._grow_portal_base(system, pending.when)
 
     @staticmethod
@@ -394,9 +398,10 @@ class ExpansionHistory:
         """The portal base steps up each time the system's total size reaches a new portal_base_size_for value, at the
         date of the step that reaches it (see common/design/portal_base_size.md)."""
         base: List[datetime] = system.settlements[0]
-        while len(base) < portal_base_size_for(sum(len(dates) for dates in system.settlements)):
+        while len(base) < portal_base_size_for(system.total_size):
             system.grow(when)
             base.append(when)
+            system.total_size += 1
 
     def write_results(self, path: str) -> None:
         """Writes the header, the dropped settlings, then the results (see results_text) to the text file `path`, unless

@@ -25,7 +25,9 @@ lessons are those of the terrain prototype (temp/ideas/terrain_prototype/NOTES.m
 Shadows (shadow_map.py): the ground is both receiver and caster. What casts is chosen apart from what is seen, because a
 mountain behind the camera shades the ground in front of it: all the cached chunks within SHADOW_RANGE, coarser with
 distance, drawn into the cascades that need it by a vertex-only program that bends the ground as the lit one does.
-Other things that cast (rocks, buildings) are drawn into the same cascades by the `casters` the caller gives.
+Other things that cast (rocks, buildings) are drawn into the same cascades by the `casters` the caller gives. What the
+caller wants seen from beyond the near pass (the far models of far_outposts.py) is drawn in the far pass, by its
+`far_extras`, with the far pass's depth range and the stencil off.
 """
 
 from __future__ import annotations
@@ -513,9 +515,11 @@ class _Renderer:
         self._ensure_gl()
 
     def draw(self, world: World, ship: Ship, light: SurfaceLight, shadows: bool = False,
-             casters: Optional[Callable[[ShadowMap, int], None]] = None) -> bool:
+             casters: Optional[Callable[[ShadowMap, int], None]] = None,
+             far_extras: Optional[Callable[[], None]] = None) -> bool:
         """Draws the ground in the camera the caller has set, with the shadows if asked (`casters` draws what else casts
-        into a cascade, between its start and its end); False (nothing drawn) for a world with no relief."""
+        into a cascade, between its start and its end, `far_extras` what else is drawn in the far pass); False (nothing
+        drawn) for a world with no relief."""
         self.shadows_active = False
         terrain = getattr(world, "terrain", None)
         if terrain is None or terrain.relief == 0.0:
@@ -594,6 +598,19 @@ class _Renderer:
         far_projection[2, 3] = 2.0 * FAR_PLANE * far_split / (far_split - FAR_PLANE)
         near, far = chosen[0], chosen[1]
         self._draw_chunks(far, 0, ship, light, far_projection @ modelview, shadows)
+        if far_extras is not None:
+            stencil = GL.glIsEnabled(GL.GL_STENCIL_TEST)  # the cut of the pits must not cut what stands over them
+            GL.glDisable(GL.GL_STENCIL_TEST)
+            GL.glMatrixMode(GL.GL_PROJECTION)
+            GL.glPushMatrix()
+            GL.glLoadMatrixd(np.ascontiguousarray(far_projection.T))
+            GL.glMatrixMode(GL.GL_MODELVIEW)
+            far_extras()
+            GL.glMatrixMode(GL.GL_PROJECTION)
+            GL.glPopMatrix()
+            GL.glMatrixMode(GL.GL_MODELVIEW)
+            if stencil:
+                GL.glEnable(GL.GL_STENCIL_TEST)
         GL.glClear(GL.GL_DEPTH_BUFFER_BIT)
         self._draw_chunks(near, 1, ship, light, projection @ modelview, shadows)
         self._evict()
@@ -746,8 +763,21 @@ class TerrainGl:
 
     @staticmethod
     def draw(world: World, ship: Ship, light: SurfaceLight, shadows: bool = False,
-             casters: Optional[Callable[[ShadowMap, int], None]] = None) -> bool:
-        return TerrainGl._get().draw(world, ship, light, shadows, casters)
+             casters: Optional[Callable[[ShadowMap, int], None]] = None,
+             far_extras: Optional[Callable[[], None]] = None) -> bool:
+        return TerrainGl._get().draw(world, ship, light, shadows, casters, far_extras)
+
+    @staticmethod
+    def shown_height(world: World, height: float, distance: float, ground: float) -> Optional[float]:
+        """Where the ground's shader puts a point of the given `height` at this horizontal `distance` from the camera
+        (`ground` is the height under it): the relief falls to it toward FAR_RANGE and the world curves away. What stands
+        on the far ground follows it. None from FAR_RANGE on, where the relief is gone."""
+        if distance >= FAR_RANGE:
+            return None
+        t = min(max((distance - FALL_START) / (FAR_RANGE - FALL_START), 0.0), 1.0)
+        fall = 1.0 - t * t * (3.0 - 2.0 * t)
+        drop = max(distance * distance - NEAR_RANGE * NEAR_RANGE, 0.0) / (2.0 * world.terrain.radius)
+        return ground + (height - ground) * fall - drop
 
     @staticmethod
     def shadow_map() -> Optional[ShadowMap]:

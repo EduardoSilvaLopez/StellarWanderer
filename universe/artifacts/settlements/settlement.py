@@ -113,6 +113,8 @@ class Settlement(Updatable):
     DRAWN_TEAMS_A_YEAR: int = 5  # opened each 1 January, unless a kind says otherwise
     # The people a size brings it up to on the day it reaches that size, by opening teams at once (see staffing.py).
     POPULATION_ON_REACHING: Dict[int, int] = {}
+    # How far that population may vary from one settlement to the next, as a share of it (see population_on_reaching).
+    POPULATION_SPREAD: float = 0.0
     # The teams a size opens, drawn, on the day it reaches that size, to give work to the families that moved in.
     DRAWN_TEAMS_ON_REACHING: Dict[int, int] = {}
     # How many times its frequency a role weighs in the ideal staff, by focus: a kind with its own roles for each focus
@@ -281,6 +283,18 @@ class Settlement(Updatable):
             return 0
         return self.DRAWN_TEAMS_A_YEAR if when.month == 1 else 0
 
+    def drawn_teams_ceiling(self, size: int) -> Optional[int]:
+        """The population past which it opens no drawn team at `size`, None: no ceiling (see staffing.py)."""
+        return None
+
+    def population_on_reaching(self, size: int) -> Optional[int]:
+        """The people it is brought up to on reaching `size` (see POPULATION_ON_REACHING), varied from its seed."""
+        base: Optional[int] = self.POPULATION_ON_REACHING.get(size)
+        if base is None:
+            return None
+        draw = random.Random(seeds.derive(self.seed, 'population', size))
+        return round(base * draw.uniform(1.0 - self.POPULATION_SPREAD, 1.0 + self.POPULATION_SPREAD))
+
     def team_weight(self, role: Role, size: int) -> float:
         """The weight of `role` in the ideal staff here at `size`, against the other roles (see DRAWN_TEAMS_FROM_SIZE):
         its frequency, and what the focus at that size makes of it."""
@@ -350,11 +364,11 @@ class Settlement(Updatable):
         self.generate_staff()
         return dict(self.staffing.teams)
 
-    def generate_staff(self, now: Optional[datetime] = None) -> Settlement:
+    def generate_staff(self, now: Optional[datetime] = None, deadline: Optional[float] = None) -> Settlement:
         """Brings the staff up to `now` (the game date by default): hires and retirements since the last time. When the
-        staff changed, the rota is made again."""
+        staff changed, the rota is made again. With a `deadline`, it may stop before (see Staffing.advance)."""
         now = now or gem.current_environment.date_time
-        if self.staffing.advance(now):
+        if self.staffing.advance(now, deadline):
             self._chat_people = None  # the staff changed: the Stroll's list is made again
             if self.on_duty:
                 self._pick_all_on_duty(now)
