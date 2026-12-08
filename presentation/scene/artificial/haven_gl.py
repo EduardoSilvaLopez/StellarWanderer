@@ -279,6 +279,11 @@ class HavenGl:
     _boards: Dict[Tuple[int, Tuple[Optional[str], ...]], Tuple[Mesh, List[Tuple[Optional[str], Mesh]]]] = {}
 
     @staticmethod
+    def preload() -> None:
+        """The textures, ahead of the first haven seen."""
+        HavenGl._ensure()
+
+    @staticmethod
     def concrete() -> int:
         """The texture of the walls of a haven."""
         return HavenGl._ensure().concrete
@@ -399,8 +404,10 @@ def _build_glass(excavation: Excavation, world: World) -> Glass:
     for c0, r0, c1, r1 in sections:
         ribs += [roof(steps, c0, r0), roof(steps, c1, r1)]
     for end, i in ((0.0, 0), (LENGTH, steps)):  # the ends, from the rim up to the roof
-        for c0, r0, c1, r1 in sections:
-            lo0, lo1 = float(rim(end, c0)), float(rim(end, c1))
+        # all the points of an end at once: asking the ground one at a time took a third of a second
+        low = rim(np.full(len(sections), end), np.array([section[0] for section in sections]))
+        high = rim(np.full(len(sections), end), np.array([section[2] for section in sections]))
+        for (c0, r0, c1, r1), lo0, lo1 in zip(sections, low.tolist(), high.tolist()):
             top0, top1 = roof(i, c0, r0)[1], roof(i, c1, r1)[1]
             lo0, lo1 = min(lo0, top0), min(lo1, top1)
             n = max(1, math.ceil(max(top0 - lo0, top1 - lo1) / PANE))

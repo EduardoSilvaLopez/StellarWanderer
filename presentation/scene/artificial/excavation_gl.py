@@ -461,6 +461,12 @@ class ExcavationGl:
     _lamp_meshes: Dict[int, Tuple[Mesh, Mesh]] = {}
     _masked: bool = False
 
+    @staticmethod
+    def preload() -> None:
+        """What every excavation shares, ahead of the first one seen: built there, it was a hang."""
+        ExcavationGl._ensure()
+        HavenGl.preload()
+
     # region The ground's cut
     @staticmethod
     def mask(excavations: List[Excavation], world: World, player_x: float, player_z: float) -> None:

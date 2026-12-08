@@ -166,7 +166,7 @@ class FarOutposts:
 
     @staticmethod
     def _complex(outpost: Outpost) -> Mesh:
-        """The surface complex as boxes, in the outpost's frame: what it has of concrete, pads, building and annex."""
+        """The surface complex as boxes, in the outpost's frame: what it has of concrete, pads and buildings."""
         if outpost.size not in FarOutposts._complexes:
             quads = Quads()
             if outpost.has_pad:
@@ -175,12 +175,11 @@ class FarOutposts:
                 half = PAD_SIDE / 2.0
                 for pad_x, pad_z in outpost.pad_centres():
                     FarOutposts._box(quads, pad_x - half, pad_x + half, pad_z - half, pad_z + half, 0.1, PAD)
-            width, depth = outpost.WIDTH / 2.0, outpost.DEPTH / 2.0
-            FarOutposts._box(quads, -width, width, -depth, depth, outpost.HEIGHT, BUILDING)
-            if outpost.has_annex:
-                annex_width, annex_depth = outpost.ANNEX_WIDTH / 2.0, outpost.ANNEX_DEPTH / 2.0
-                FarOutposts._box(quads, -annex_width, annex_width, outpost.ANNEX_CENTRE_Z - annex_depth,
-                               outpost.ANNEX_CENTRE_Z + annex_depth, outpost.ANNEX_HEIGHT, ANNEX)
+            if outpost.has_new_docks:
+                (big_x, big_z), side = outpost.BIG_PAD_CENTRE, outpost.BIG_PAD_SIDE / 2.0
+                FarOutposts._box(quads, big_x - side, big_x + side, big_z - side, big_z + side, 0.1, PAD)
+            for x0, x1, z0, z1, height in outpost.blocks():
+                FarOutposts._box(quads, x0, x1, z0, z1, height, ANNEX if height > outpost.HEIGHT else BUILDING)
             FarOutposts._complexes[outpost.size] = quads.mesh(lit=True)
         return FarOutposts._complexes[outpost.size]
 

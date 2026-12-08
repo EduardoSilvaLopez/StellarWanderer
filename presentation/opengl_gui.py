@@ -33,6 +33,7 @@ from presentation.scene.planetary.terrain_gl import TerrainGl
 from presentation.scene.planetary.ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
 from presentation.scene.artificial.outposts import Outposts
+from presentation.scene.artificial.excavation_gl import ExcavationGl
 from presentation.scene.interplanetary.giant_gl import GiantGl
 from presentation.scene.artificial.laser import Laser
 from presentation.scene.surface_light import SurfaceLight
@@ -96,7 +97,7 @@ class OpenGLGui:
 
     @staticmethod
     def preload_textures() -> None:
-        """Builds the textures of the ore fields, mines and outposts now, while the window is being set up, rather than
+        """Builds the textures of the ore fields, mines, outposts and excavations now, while the window is being set up, rather than
         on the first frame that shows one (a hang of about 0.1 s, see common/frame_watch.py), and starts the helper
         processes of the terrain. Needs the OpenGL window to exist; the textures are kept for the whole run."""
         OreFields._get_ore_field_texture()
@@ -104,6 +105,7 @@ class OpenGLGui:
         OreMines._get_mine_texture(inactive=True)
         Outposts._get_texture()
         PortalBaseGl.preload_textures()
+        ExcavationGl.preload()
         TerrainGl.preload()
 
     # region Frame

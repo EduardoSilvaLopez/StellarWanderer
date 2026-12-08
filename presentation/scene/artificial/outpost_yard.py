@@ -133,13 +133,67 @@ HAVEN_CRATE_GROUPS = ((87.5, -30.0), (34.0, -6.0))
 
 @functools.lru_cache(maxsize=None)
 def haven_yard_faces(seed: int) -> Tuple[Face, ...]:
-    """Two groups of crates and cages (HAVEN_CRATE_GROUPS), three to a group. The same seed always gives the same yard."""
+    """Two groups of crates and cages (HAVEN_CRATE_GROUPS), three to a group. The same seed always gives the same
+    yard."""
     rng = random.Random(seed)
     faces: List[Face] = []
     for centre_x, centre_z in HAVEN_CRATE_GROUPS:
-        for _ in range(3):
-            faces += box_faces('cage' if rng.random() < 0.4 else 'crate',
-                               centre_x + rng.uniform(-2.0, 2.0), centre_z + rng.uniform(-1.5, 1.5),
-                               (rng.uniform(1.4, 1.8), rng.uniform(1.0, 1.2), rng.uniform(1.0, 1.3)),
-                               rng.uniform(0.0, 180.0))
+        faces += _crate_group(rng, centre_x, centre_z)
     return tuple(faces)
+
+
+def _crate_group(rng: random.Random, centre_x: float, centre_z: float) -> List[Face]:
+    faces: List[Face] = []
+    for _ in range(3):
+        faces += box_faces('cage' if rng.random() < 0.4 else 'crate',
+                           centre_x + rng.uniform(-2.0, 2.0), centre_z + rng.uniform(-1.5, 1.5),
+                           (rng.uniform(1.4, 1.8), rng.uniform(1.0, 1.2), rng.uniform(1.0, 1.3)),
+                           rng.uniform(0.0, 180.0))
+    return faces
+
+
+Tint = Tuple[int, int, int]
+DRUM_SIDES = 8
+
+
+def _drum_faces(cx: float, cz: float, radius: float, height: float) -> List[Face]:
+    """An upright drum, its lid made of triangles (quads with a doubled corner)."""
+    ring = [(cx + radius * math.cos(2.0 * math.pi * k / DRUM_SIDES),
+             cz + radius * math.sin(2.0 * math.pi * k / DRUM_SIDES)) for k in range(DRUM_SIDES + 1)]
+    faces: List[Face] = []
+    for k, ((x0, z0), (x1, z1)) in enumerate(zip(ring[:-1], ring[1:])):
+        middle = 2.0 * math.pi * (k + 0.5) / DRUM_SIDES
+        faces.append(('steel', [(x0, 0.0, z0), (x1, 0.0, z1), (x1, height, z1), (x0, height, z0)], SQUARE,
+                      (math.cos(middle), 0.0, math.sin(middle))))
+        faces.append(('steel', [(cx, height, cz), (x0, height, z0), (x1, height, z1), (x1, height, z1)], SQUARE,
+                      (0.0, 1.0, 0.0)))
+    return faces
+
+
+@functools.lru_cache(maxsize=None)
+def docks_box_sets(seed: int) -> Tuple[Tuple[Tint, Tuple[Face, ...]], ...]:
+    """The five sets of boxes of the new Docks, each with its own shapes and the tint of its colour: small crates, long
+    containers, drums, a stack of big cubes and flat pallets. The same seed always gives the same sets."""
+    rng = random.Random(seed)
+
+    def jitter() -> float:
+        return rng.uniform(-0.2, 0.2)
+
+    crates = _crate_group(rng, 87.5, -30.0)
+    containers: List[Face] = []
+    for dz in (-3.2, 0.0, 3.2):
+        containers += box_faces('crate', 84.0 + jitter(), -14.0 + dz, (10.0, 2.6, 2.4))
+    drums: List[Face] = []
+    for dx in (-2.4, 0.0, 2.4):
+        for dz in (-1.2, 1.2):
+            drums += _drum_faces(-26.0 + dx + jitter(), -50.0 + dz + jitter(), 1.0, rng.uniform(1.8, 2.2))
+    cubes: List[Face] = []
+    for dx, dz in ((-1.9, -1.9), (-1.9, 1.9), (1.9, -1.9), (1.9, 1.9)):
+        cubes += box_faces('crate', -94.0 + dx, -6.0 + dz, (3.4, 3.4, 3.4), jitter() * 20.0)
+    cubes += box_faces('crate', -94.0, -6.0, (3.0, 3.0, 3.0), rng.uniform(15.0, 40.0), 3.4)
+    pallets: List[Face] = []
+    for dx, dz in ((-3.0, 0.0), (0.0, 0.0), (3.0, 0.0), (-1.5, 3.0), (1.5, 3.0)):
+        pallets += box_faces('crate', -26.0 + dx + jitter(), 22.0 + dz + jitter(), (2.6, rng.uniform(0.5, 1.1), 2.6))
+    # each colour mixed half and half with grey, so that the sets stay quiet beside the walls
+    return (((191, 191, 191), tuple(crates)), ((139, 172, 146), tuple(containers)), ((124, 146, 184), tuple(drums)),
+            ((187, 166, 134), tuple(cubes)), ((191, 126, 119), tuple(pallets)))

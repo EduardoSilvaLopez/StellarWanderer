@@ -77,7 +77,7 @@ _GROWTH = 8  # one more team of the growth on reaching a size, at the same insta
 _SLICED = (_MOVE_IN, _GROWTH)  # the events a slice may end before, within their instant (see _replay)
 MAJOR_TERM = timedelta(days=round(6 * 365.2425))
 SHORTLIST = 5  # the candidates of an election: the ones of highest sociability times reputation
-TEAMS_GUARD = 2000  # more teams than this at once is a bug: the opening stops, with a warning
+TEAMS_GUARD = 6000  # more teams than this at once is a bug: the opening stops, with a warning
 
 
 class Staffing:

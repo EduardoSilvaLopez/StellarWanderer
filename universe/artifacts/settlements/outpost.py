@@ -58,6 +58,7 @@ class Outpost(Settlement):
 
     From REAR_PADS_FROM_SIZE (the haven of size 8) there are four more pads behind the building, the mirror of the front
     row across `rear_axis`, and the concrete (`concrete_box`) lies under all of them, the building and the annex.
+    From NEW_DOCKS_FROM_SIZE the Docks are rebuilt between the two rows (`blocks`), and a big pad is added.
 
     Labels, the sky dot and the world map show outposts (see ObjectLabels, OutpostMarkers, WorldMap). The scanner
     can target them (`Scanner._outpost_entry`, the building box with the door on local +z, so `orientation`
@@ -74,11 +75,11 @@ class Outpost(Settlement):
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
     DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 30}  # about 4 of the families' Unemployed for each team
-    # The population of the haven of size 8 is about 800, 400 to 1200 by its seed. Until then the teams come each month
-    # (see drawn_teams_on), and stop at that population.
-    POPULATION_ON_REACHING = {HAVEN_FROM_SIZE + 1: 800}
-    POPULATION_SPREAD = 0.5
-    HAVEN_TEAMS_A_MONTH = 2
+    # How a haven grows, size by size: the people of each size (varied by the seed) and the teams that open each month
+    # while it is of a size, which stop at the people of the next one. To add a size, see common/design/population.md.
+    POPULATION_ON_REACHING = {8: 800, 9: 15_600}
+    POPULATION_SPREAD = {8: 0.5, 9: 0.4}
+    TEAMS_A_MONTH: Dict[int, int] = {7: 2, 8: 18}
     HEIGHT = 6.0
     WIDTH = 24.0
     DEPTH = 12.0
@@ -96,6 +97,16 @@ class Outpost(Settlement):
     SECOND_PAD_FROM_SIZE = 4
     REAR_PADS_FROM_SIZE = 8  # four more pads behind the building, the mirror of the front row, and the haven's yard
     FOCUS_FROM_SIZE = 4
+    # The Docks rebuilt: two big blocks like the annex, joined by a small one like the old building, in a row between
+    # the pad rows; the old building and annex are gone.
+    NEW_DOCKS_FROM_SIZE = 9
+    NEW_DOCKS_Z = -14.0  # m, the middle of the row: halfway between the pad rows (rear_axis)
+    NEW_DOCKS_CENTRAL_X = 0.0
+    NEW_DOCKS_LINK_X = 27.0
+    NEW_DOCKS_SECOND_X = 54.0
+    BIG_PAD_CENTRE = (-60.0, -40.0)  # m, (x, z); there is room for a second one in front of it
+    BIG_PAD_SIDE = 44.0  # m, the square apron
+    BIG_PAD_RADIUS = 20.0  # m, to the middle of the outer ring
     ANNEX_FROM_SIZE = 3
     ANNEX_WIDTH = 30.0  # m, along local x, centred on the building
     ANNEX_DEPTH = 30.0  # m, behind the building (local -z), sharing its back wall's plane
@@ -189,10 +200,14 @@ class Outpost(Settlement):
                                                     int(self.planet.radius*math.pi/2))
 
         self.orientation: float = self.my_random.random() * 360
-        building: Part = (self.WIDTH, self.HEIGHT, self.DEPTH, 0.0)
-        annex: Part = (self.ANNEX_WIDTH, self.ANNEX_HEIGHT, self.ANNEX_DEPTH, self.ANNEX_CENTRE_Z)
+        building: Part = (self.WIDTH, self.HEIGHT, self.DEPTH, 0.0, 0.0)
+        annex: Part = (self.ANNEX_WIDTH, self.ANNEX_HEIGHT, self.ANNEX_DEPTH, self.ANNEX_CENTRE_Z, 0.0)
         self._building_solid: OutpostSolid = OutpostSolid([building], self.orientation)
         self._structure_solid: OutpostSolid = OutpostSolid([building, annex], self.orientation)
+        west = self.NEW_DOCKS_CENTRAL_X - self.ANNEX_WIDTH / 2.0
+        east = self.NEW_DOCKS_SECOND_X + self.ANNEX_WIDTH / 2.0
+        new_docks: Part = (east - west, self.ANNEX_HEIGHT, self.ANNEX_DEPTH, self.NEW_DOCKS_Z, (west + east) / 2.0)
+        self._new_docks_solid: OutpostSolid = OutpostSolid([new_docks], self.orientation)
 
         self.saved_alterations: Optional[dict] = None
         if saved_alterations:
@@ -329,6 +344,23 @@ class Outpost(Settlement):
         return self.size >= self.PAD_FROM_SIZE
 
     @property
+    def has_new_docks(self) -> bool:
+        return self.size >= self.NEW_DOCKS_FROM_SIZE
+
+    def blocks(self) -> List[Tuple[float, float, float, float, float]]:
+        """The buildings of the surface complex in the outpost's frame, each as (x0, x1, z0, z1, height)."""
+        big = (self.ANNEX_WIDTH, self.ANNEX_DEPTH, self.ANNEX_HEIGHT)
+        small = (self.WIDTH, self.DEPTH, self.HEIGHT)
+        if self.has_new_docks:
+            placed = [(self.NEW_DOCKS_CENTRAL_X, self.NEW_DOCKS_Z, big),
+                      (self.NEW_DOCKS_LINK_X, self.NEW_DOCKS_Z, small),
+                      (self.NEW_DOCKS_SECOND_X, self.NEW_DOCKS_Z, big)]
+        else:
+            placed = [(0.0, 0.0, small)] + ([(0.0, self.ANNEX_CENTRE_Z, big)] if self.has_annex else [])
+        return [(x - width / 2.0, x + width / 2.0, z - depth / 2.0, z + depth / 2.0, height)
+                for x, z, (width, depth, height) in placed]
+
+    @property
     def has_annex(self) -> bool:
         """Whether the annex stands behind the building. The pad is then a lift platform."""
         return self.size >= self.ANNEX_FROM_SIZE
@@ -390,11 +422,13 @@ class Outpost(Settlement):
 
     @property
     def solid(self) -> OutpostSolid:
-        """What a ship cannot fly through, which grows with the annex."""
+        """What a ship cannot fly through, which grows with the annex and the new Docks."""
+        if self.has_new_docks:
+            return self._new_docks_solid
         return self._structure_solid if self.has_annex else self._building_solid
 
     def drawn_teams_on(self, size: int, when: datetime) -> int:
-        return self.HAVEN_TEAMS_A_MONTH if size == self.HAVEN_FROM_SIZE else 0
+        return self.TEAMS_A_MONTH.get(size, 0)
 
     def drawn_teams_ceiling(self, size: int) -> Optional[int]:
         return self.population_on_reaching(size + 1)

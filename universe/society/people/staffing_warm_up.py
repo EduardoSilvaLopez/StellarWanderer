@@ -11,6 +11,7 @@ every frame of the game and of the modal dialogs, with the time the frame would 
 
 from __future__ import annotations
 
+import gc
 import logging
 import time
 from datetime import datetime
@@ -45,9 +46,16 @@ class StaffingWarmUp:
             self._system, self._target = system, environment.date_time
             # What the cache has is restored at once, with the load or the crossing that brought the pilot here: a
             # restore cannot be cut in slices, and one pause is better than a stutter of them
-            for settlement in system.settlements():
-                if settlement.staffing.resume(self._target):
-                    settlement.generate_staff(self._target)
+            # Without the garbage collector, which would run again and again while this many objects are made
+            collecting: bool = gc.isenabled()
+            gc.disable()
+            try:
+                for settlement in system.settlements():
+                    if settlement.staffing.resume(self._target):
+                        settlement.generate_staff(self._target)
+            finally:
+                if collecting:
+                    gc.enable()
         settlements: List[Settlement] = system.settlements()
         if system.portal_base is not None:
             settlements = [system.portal_base] + settlements[:-1]

@@ -684,8 +684,10 @@ class Residents:
         for what, subject in self._happenings:
             if what == 'couple end':
                 happenings.append((what, ref(subject)))
-            elif what == 'birth':
-                happenings.append((what, (ref(subject[0]), subject[1].order)))
+            elif what == 'birth':  # the child kept whole: drawing the couple's children again is slow
+                birth = subject[1]
+                happenings.append((what, (ref(subject[0]), _life_row(birth.child), birth.order,
+                                          birth.main_progenitor)))
             else:
                 happenings.append((what, subject.life.seed))
         residents = [(seed, r.gone, None if r.couple is None else ref(r.couple), r.main_progenitor, r.looks,
@@ -707,7 +709,7 @@ class Residents:
     def restore(self, data: dict) -> Dict[int, int]:
         """The state of `snapshot`, but the Persons, which the staffing makes again and gives (see hired). Returns the
         hire index of each resident hired, by seed."""
-        from universe.society.people.household import Couple, births  # local: see _schedule_look
+        from universe.society.people.household import Birth, Couple  # local: see _schedule_look
         self._lives = {row[0]: _life_from(row) for row in data['lives']}
         pool: Dict[Tuple[int, datetime], Life] = {}
 
@@ -730,16 +732,14 @@ class Residents:
                 hires[seed] = hire_index
         for row in data['residents']:
             self.by_seed[row[0]].left_with = tuple(self.by_seed[seed] for seed in row[9])
-        born: Dict[int, list] = {}
         self._happenings = []
         for what, subject in data['happenings']:
             if what == 'couple end':
                 self._happenings.append((what, couples[subject]))
             elif what == 'birth':
-                couple = couples[subject[0]]
-                if subject[0] not in born:
-                    born[subject[0]] = births(couple)
-                self._happenings.append((what, (couple, born[subject[0]][subject[1]])))
+                index, child, order, main = subject
+                couple = couples[index]
+                self._happenings.append((what, (couple, Birth(_life_from(child), couple.seed, order, main))))
             else:
                 self._happenings.append((what, self.by_seed[subject]))
         self.departures = [(when, self.by_seed[seed], why) for when, seed, why in data['departures']]

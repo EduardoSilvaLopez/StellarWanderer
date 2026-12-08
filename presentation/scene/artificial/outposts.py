@@ -37,6 +37,12 @@ From Outpost.REAR_PADS_FROM_SIZE (the haven of size 8) the pads are eight, four 
 lies under all of them and the annex; the crates are two groups in the open concrete (haven_yard_faces), and there are
 two billboards: the one behind the rear pads, and one standing on its edge beside the annex (_billboards).
 
+From Outpost.NEW_DOCKS_FROM_SIZE the buildings are the ones of Outpost.blocks, a little redder (REDDER): two blocks of
+the annex's look, each turned to its own pad row with a door in that wall, the central one with the dish and the other
+with the flag, and a link of the old building's look with the masts. The boxes are five sets of their own shapes and
+colours (outpost_yard.docks_box_sets), and the big pad is painted on the concrete, with an iris hatch of metal leaves in
+its middle (the doors) and a low block at each corner.
+
 Each outpost is built once into GPU buffers (static_mesh.py), in its own frame, and a frame only places and draws
 it; the same buffers are drawn into the shadow cascades. Drawing it vertex by vertex every frame, and again for each
 cascade, cost about 10 ms of Python a frame from size 4 on.
@@ -56,7 +62,8 @@ from common.paths import resource_path
 from .static_mesh import Mesh, Quads
 from .annex_dish import dish_faces
 from .outpost_poster import board_width
-from .outpost_yard import billboard_faces, haven_yard_faces, mast_faces, poster_quad, yard_faces
+from .outpost_yard import (billboard_faces, box_faces, docks_box_sets, haven_yard_faces, mast_faces, poster_quad,
+                           yard_faces)
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.outpost import Outpost
@@ -93,15 +100,38 @@ ANNEX_CAGE = (1416, 992, 128, 128)  # a cage's side
 YARD_REGIONS = {'dish': ANNEX_DISH, 'steel': ANNEX_STEEL, 'crate': ANNEX_CRATE, 'cage': ANNEX_CAGE}
 BILLBOARD_FROM_BACK = 3.0  # m, from the back edge of the concrete to the billboard
 
+REDDER = 8  # added to the red of the walls and roofs of the new Docks' buildings
+DOOR = (423, 128, 114, 112)  # the airlock of the old building's door wall, in its atlas
+DOOR_WIDTH = 4.0  # m, on a big block's wall
+DOOR_HEIGHT = 3.9
+NEW_DOCKS_FLAG = (64.0, -3.0)  # m, (x, z) of the flagpole on the second block's roof
+NEW_DOCKS_BILLBOARD = (74.0, -14.0, 90.0)  # between the second block and the containers, facing away from it
+# The big pad's paint, multiplied into the concrete's texture
+APRON_TINT = (170, 170, 180)
+BORDER_TINT = (255, 200, 50)
+IRIS_TINTS = ((118, 120, 126), (100, 102, 110))  # the metal leaves of the iris hatch, alternate
+HUB_TINT = (62, 64, 70)
+IRIS_BLADES = 8
+IRIS_TWIST = 0.35  # the leaves turn a little, as an iris does: the share of each leaf's sector
+PAD_LINE_TINT = (45, 45, 48)
+
+
+def _tile_uv(outpost: Outpost, lx: float, lz: float) -> Tuple[float, float]:
+    """The texture coordinates of a point of the concrete: its metres from the square's corner, over the tile."""
+    x0, _, z0, _ = outpost.concrete_box()
+    return (lx - x0) / CONCRETE_TILE_METRES, (lz - z0) / CONCRETE_TILE_METRES
+
 
 def _billboards(outpost: Outpost) -> List[Tuple[float, float, float]]:
     """Where the billboards of an outpost with a second pad stand, as (x, z, yaw). Below the haven size, one behind the
     far pad; a haven of size 8 and up has two: one behind the rear pads, and one standing on its edge beside the annex,
-    its face (yaw 90) turned away from the building."""
+    its face (yaw 90) turned away from the building. The new Docks have the second one past their second block."""
     _, _, back, _ = outpost.concrete_box()
     if outpost.size < outpost.REAR_PADS_FROM_SIZE:
         return [(outpost.pad_centres()[-1][0], back + BILLBOARD_FROM_BACK, 0.0)]
-    return [(-56.0, back + BILLBOARD_FROM_BACK, 0.0), (19.0, -22.25, 90.0)]
+    behind = (-56.0, back + BILLBOARD_FROM_BACK, 0.0)
+    return [behind, NEW_DOCKS_BILLBOARD if outpost.has_new_docks else (19.0, -22.25, 90.0)]
+
 
 # The flagpole stands on the front left corner of the roof and rises above it. It is only drawn: the
 # outpost's HEIGHT, its box for the scanner and the cleared ground do not include it.
@@ -119,6 +149,12 @@ CONCRETE_TILE_METRES = 2.0  # the photo's width on the ground, repeated over the
 RING_COLOUR = (38, 38, 40)  # very dark grey, painted on the concrete
 RING_SEGMENTS = 96
 LIFT_LIFT = 0.04  # metres, the lift platform over the square, as the ring
+# The flat paint lies a few centimetres over the concrete. At 2 km the depth buffer cannot tell such gaps apart, so each
+# layer of paint is drawn with a polygon offset of its own level (the higher, the nearer the camera), as the portal
+# base's decals are. The level is the kind's key in DECAL_LEVELS.
+DECAL_LEVELS = {'concrete': 1, 'ring': 2, 'lift': 2, 'paint border': 2, 'paint apron': 3, 'paint disc': 4,
+                'paint lines': 5, 'poster': 3}
+DECAL_OFFSET_UNITS = -8.0
 
 
 WHITE = np.array([255.0, 255.0, 255.0])
@@ -134,6 +170,8 @@ class Outposts:
     _concrete_texture_id: Optional[int] = None
     _annex_texture_id: Optional[int] = None
     _lift_texture_id: Optional[int] = None
+    _red_texture_id: Optional[int] = None
+    _red_annex_texture_id: Optional[int] = None
     _poster_texture_ids: Dict[str, int] = {}
     _parts: Dict[tuple, List[Tuple[Mesh, str, Optional[str]]]] = {}
 
@@ -146,7 +184,13 @@ class Outposts:
             GL.glMultMatrixd(matrix)
             for mesh, kind, path in Outposts._parts_of(outpost):
                 mesh.light(local_sun, WHITE)
+                level = DECAL_LEVELS.get(kind, 0)
+                if level:
+                    GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)
+                    GL.glPolygonOffset(-2.0, DECAL_OFFSET_UNITS * level)
                 mesh.draw(Outposts._texture_for(kind, path))
+                if level:
+                    GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
             GL.glPopMatrix()
 
     @staticmethod
@@ -174,12 +218,16 @@ class Outposts:
 
     @staticmethod
     def _texture_for(kind: str, path: Optional[str]) -> int:
-        if kind == 'concrete':
+        if kind == 'concrete' or kind == 'ring' or kind.startswith('paint'):
             return Outposts._get_concrete_texture()
         if kind == 'lift':
             return Outposts._get_lift_texture()
         if kind == 'annex':
             return Outposts._get_annex_texture()
+        if kind == 'building red':
+            return Outposts._get_red_texture()
+        if kind == 'annex red':
+            return Outposts._get_red_annex_texture()
         if kind == 'poster' and path is not None:
             return Outposts.poster_texture(path)
         return Outposts._get_texture()
@@ -196,9 +244,14 @@ class Outposts:
                     parts.append((Outposts._pad_mesh(outpost), 'concrete', None))
                     if outpost.has_annex:
                         parts.append((Outposts._lift_mesh(outpost), 'lift', None))
-                parts.append((Outposts._building_mesh(outpost), 'building', None))
+                    else:
+                        parts.append((Outposts._ring_mesh(outpost), 'ring', None))
+                    if outpost.has_new_docks:
+                        parts += [(mesh, kind, None) for mesh, kind in Outposts._big_pad_meshes(outpost)]
+                red = ' red' if outpost.has_new_docks else ''
+                parts.append((Outposts._building_mesh(outpost), 'building' + red, None))
                 if outpost.has_annex:
-                    parts.append((Outposts._annex_mesh(outpost), 'annex', None))
+                    parts.append((Outposts._annex_mesh(outpost), 'annex' + red, None))
                     if outpost.has_second_pad and outpost.poster is not None:
                         parts.append((Outposts._poster_mesh(outpost), 'poster', outpost.poster))
                 Outposts._parts[key] = parts
@@ -214,30 +267,79 @@ class Outposts:
 
     @staticmethod
     def _pad_mesh(outpost: Outpost) -> Mesh:
-        """The concrete square, with the outpost in its corner, and the landing pads' rings on it (the lift platforms
-        replace the rings: see _lift_mesh). The texture coordinates are the metres from the square's corner, over the
-        tile."""
+        """The concrete square, with the outpost in its corner. The texture coordinates are the metres from the square's
+        corner, over the tile."""
         quads = Quads()
         x0, x1, z0, z1 = outpost.concrete_box()
-
-        def uv(lx: float, lz: float) -> Tuple[float, float]:
-            return (lx - x0) / CONCRETE_TILE_METRES, (lz - z0) / CONCRETE_TILE_METRES
-
         corners = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
         quads.add([(lx, SQUARE_LIFT, lz) for lx, lz in corners], normal=(0.0, 1.0, 0.0), colour=(255, 255, 255),
-                  uvs=[uv(lx, lz) for lx, lz in corners])
-        if not outpost.has_annex:
-            inner = outpost.PAD_RADIUS - outpost.PAD_LINE / 2.0
-            outer = outpost.PAD_RADIUS + outpost.PAD_LINE / 2.0
-            for centre_x, centre_z in outpost.pad_centres():
-                for step in range(RING_SEGMENTS):
-                    ring = []
-                    for k, radius in ((step, inner), (step, outer), (step + 1, outer), (step + 1, inner)):
-                        angle = 2.0 * math.pi * k / RING_SEGMENTS
-                        ring.append((centre_x + radius * math.cos(angle), RING_LIFT,
-                                     centre_z + radius * math.sin(angle)))
-                    quads.add(ring, normal=(0.0, 1.0, 0.0), colour=RING_COLOUR, uvs=[uv(x, z) for x, _, z in ring])
+                  uvs=[_tile_uv(outpost, lx, lz) for lx, lz in corners])
         return quads.mesh(lit=True)
+
+    @staticmethod
+    def _ring_mesh(outpost: Outpost) -> Mesh:
+        """The landing pads' rings, where there are no lift platforms (see _lift_mesh)."""
+        quads = Quads()
+        inner = outpost.PAD_RADIUS - outpost.PAD_LINE / 2.0
+        outer = outpost.PAD_RADIUS + outpost.PAD_LINE / 2.0
+        for centre_x, centre_z in outpost.pad_centres():
+            for step in range(RING_SEGMENTS):
+                ring = []
+                for k, radius in ((step, inner), (step, outer), (step + 1, outer), (step + 1, inner)):
+                    angle = 2.0 * math.pi * k / RING_SEGMENTS
+                    ring.append((centre_x + radius * math.cos(angle), RING_LIFT, centre_z + radius * math.sin(angle)))
+                quads.add(ring, normal=(0.0, 1.0, 0.0), colour=RING_COLOUR,
+                          uvs=[_tile_uv(outpost, x, z) for x, _, z in ring])
+        return quads.mesh(lit=True)
+
+    @staticmethod
+    def _big_pad_meshes(outpost: Outpost) -> List[Tuple[Mesh, str]]:
+        """The big pad's paint, one mesh a layer (see DECAL_LEVELS): the border, the apron, the iris hatch of metal
+        leaves that the pad's doors are, and its rim."""
+        (cx, cz), half, radius = outpost.BIG_PAD_CENTRE, outpost.BIG_PAD_SIDE / 2.0, outpost.BIG_PAD_RADIUS
+
+        def bar(x0: float, x1: float, z0: float, z1: float) -> List[Tuple[float, float]]:
+            return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+
+        def circle(inner: float, outer: float) -> List[List[Tuple[float, float]]]:
+            def point(k: int, r: float) -> Tuple[float, float]:
+                angle = 2.0 * math.pi * k / RING_SEGMENTS
+                return cx + r * math.cos(angle), cz + r * math.sin(angle)
+
+            return [[point(k, r) for k, r in ((step, inner), (step, outer), (step + 1, outer), (step + 1, inner))]
+                    for step in range(RING_SEGMENTS)]
+
+        def layer(kind: str, lift: float, polygons: List[Tuple[List[Tuple[float, float]], Tuple[int, int, int]]]
+                  ) -> Tuple[Mesh, str]:
+            quads = Quads()
+            for corners, tint in polygons:
+                quads.add([(x, lift, z) for x, z in corners], normal=(0.0, 1.0, 0.0), colour=tint,
+                          uvs=[_tile_uv(outpost, x, z) for x, z in corners])
+            return quads.mesh(lit=True), kind
+
+        def blade(k: int) -> List[Tuple[float, float]]:
+            """One leaf of the iris: from the hub out to the rim, turned a little."""
+            step = 2.0 * math.pi / IRIS_BLADES
+            first, second = k * step, (k + 1) * step
+            twist = IRIS_TWIST * step
+            hub = radius * 0.12
+
+            def at(angle: float, r: float) -> Tuple[float, float]:
+                return cx + r * math.cos(angle), cz + r * math.sin(angle)
+
+            return [at(first, hub), at(first + twist, radius), at(second + twist, radius), at(second, hub)]
+
+        # the metal hatch: alternate leaves in two greys, so that the seams between them show
+        leaves = [(blade(k), IRIS_TINTS[k % 2]) for k in range(IRIS_BLADES)]
+        rim = [(corners, PAD_LINE_TINT) for corners in circle(radius - 0.5, radius + 0.5)]
+        hub = [(corners, HUB_TINT) for corners in circle(0.0, radius * 0.12)]
+        return [
+            layer('paint border', 0.05, [(bar(cx - half, cx + half, cz - half, cz + half), BORDER_TINT)]),
+            layer('paint apron', 0.07, [(bar(cx - half + 0.8, cx + half - 0.8, cz - half + 0.8, cz + half - 0.8),
+                                         APRON_TINT)]),
+            layer('paint disc', 0.09, leaves),
+            layer('paint lines', 0.11, rim + hub),
+        ]
 
     @staticmethod
     def _lift_mesh(outpost: Outpost) -> Mesh:
@@ -261,12 +363,9 @@ class Outposts:
 
     @staticmethod
     def _building_mesh(outpost: Outpost) -> Mesh:
-        """The building: flat walls with the door on the long +z one, the roof, and the flagpole with its flag on the
-        roof's front left corner."""
+        """What takes the old building's texture: the building (the link of the new Docks), the flagpole with its flag,
+        on the building's front left corner or on the second block of the new Docks, and the doors of the blocks."""
         quads = Quads()
-        width = outpost.WIDTH / 2.0
-        depth = outpost.DEPTH / 2.0
-        height = outpost.HEIGHT
         atlas = (ATLAS_WIDTH, ATLAS_HEIGHT)
         # Outward normals, in the outpost's frame: the door faces +z, the right wall +x.
         door_normal, back_normal = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0)
@@ -276,23 +375,21 @@ class Outposts:
                  points: List[Tuple[float, float, float]], uvs: List[Tuple[float, float]]) -> None:
             Outposts._atlas_quad(quads, region, atlas, normal, points, uvs)
 
-        # Door wall: long side on local +z (the door faces `orientation`).
-        quad(FRONT, door_normal, [(-width, 0, depth), (width, 0, depth), (width, height, depth),
-                                  (-width, height, depth)], [(0, 1), (1, 1), (1, 0), (0, 0)])
-        # Back wall: long side on local -z, seen from outside, so mirrored in u.
-        quad(BACK, back_normal, [(width, 0, -depth), (-width, 0, -depth), (-width, height, -depth),
-                                 (width, height, -depth)], [(0, 1), (1, 1), (1, 0), (0, 0)])
-        # Short walls, 6 m each.
-        quad(LEFT, left_normal, [(-width, 0, depth), (-width, 0, -depth), (-width, height, -depth),
-                                 (-width, height, depth)], [(0, 1), (1, 1), (1, 0), (0, 0)])
-        quad(RIGHT, right_normal, [(width, 0, -depth), (width, 0, depth), (width, height, depth),
-                                   (width, height, -depth)], [(0, 1), (1, 1), (1, 0), (0, 0)])
-        # Flat roof.
-        quad(ROOF, (0.0, 1.0, 0.0), [(-width, height, depth), (width, height, depth), (width, height, -depth),
-                                     (-width, height, -depth)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+        wall = [(0, 1), (1, 1), (1, 0), (0, 0)]
+        for x0, x1, z0, z1, height in (block for block in outpost.blocks() if block[4] == outpost.HEIGHT):
+            # Door wall: long side on local +z (the door faces `orientation`).
+            quad(FRONT, door_normal, [(x0, 0, z1), (x1, 0, z1), (x1, height, z1), (x0, height, z1)], wall)
+            # Back wall: long side on local -z, seen from outside, so mirrored in u.
+            quad(BACK, back_normal, [(x1, 0, z0), (x0, 0, z0), (x0, height, z0), (x1, height, z0)], wall)
+            # Short walls.
+            quad(LEFT, left_normal, [(x0, 0, z1), (x0, 0, z0), (x0, height, z0), (x0, height, z1)], wall)
+            quad(RIGHT, right_normal, [(x1, 0, z0), (x1, 0, z1), (x1, height, z1), (x1, height, z0)], wall)
+            # Flat roof.
+            quad(ROOF, (0.0, 1.0, 0.0), [(x0, height, z1), (x1, height, z1), (x1, height, z0), (x0, height, z0)],
+                 [(0, 0), (1, 0), (1, 1), (0, 1)])
 
         def box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> None:
-            """A steel box in the building's local coordinates: four sides and the top."""
+            """A steel box in the outpost's frame: four sides and the top."""
             uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
             quad(METAL, door_normal, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], uvs)
             quad(METAL, back_normal, [(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)], uvs)
@@ -300,7 +397,19 @@ class Outposts:
             quad(METAL, right_normal, [(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)], uvs)
             quad(METAL, (0.0, 1.0, 0.0), [(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)], uvs)
 
-        pole_x, pole_z = -width + POLE_INSET, depth - POLE_INSET
+        if outpost.has_new_docks:
+            height = outpost.ANNEX_HEIGHT
+            pole_x, pole_z = NEW_DOCKS_FLAG
+            # A door in the wall each big block turns to its pads: the central one's to the rear, the other's to the
+            # front. The world is left-handed: u is flipped.
+            for centre_x, side in ((outpost.NEW_DOCKS_CENTRAL_X, -1.0), (outpost.NEW_DOCKS_SECOND_X, 1.0)):
+                z = outpost.NEW_DOCKS_Z + side * (outpost.ANNEX_DEPTH / 2.0 + 0.05)
+                left, right = centre_x - side * DOOR_WIDTH / 2.0, centre_x + side * DOOR_WIDTH / 2.0
+                quad(DOOR, (0.0, 0.0, side), [(left, 0, z), (right, 0, z), (right, DOOR_HEIGHT, z),
+                                              (left, DOOR_HEIGHT, z)], [(1, 1), (0, 1), (0, 0), (1, 0)])
+        else:
+            height = outpost.HEIGHT
+            pole_x, pole_z = -outpost.WIDTH / 2.0 + POLE_INSET, outpost.DEPTH / 2.0 - POLE_INSET
         pole_top = height + POLE_RISE
         half = POLE_HALF_WIDTH
         box(pole_x - 0.3, pole_x + 0.3, height, height + 0.12, pole_z - 0.3, pole_z + 0.3)  # base plate
@@ -320,45 +429,72 @@ class Outposts:
 
     @staticmethod
     def _annex_mesh(outpost: Outpost) -> Mesh:
-        """The annex: a box behind the building, with the faces laid out as the building's (see _building_mesh), the
-        dish on its roof and, from the second pad on, the crates, masts and the billboard's stand."""
+        """What takes the annex's texture: the annex (the two big blocks of the new Docks), the dish on the first one's
+        roof and, from the second pad on, the boxes, masts, billboards' stands and the big pad's corner blocks."""
         quads = Quads()
-        width = outpost.ANNEX_WIDTH / 2.0
-        height = outpost.ANNEX_HEIGHT
-        front = outpost.ANNEX_CENTRE_Z + outpost.ANNEX_DEPTH / 2.0
-        back = outpost.ANNEX_CENTRE_Z - outpost.ANNEX_DEPTH / 2.0
         # The world is left-handed (x east, z north), so seen from outside the images run the other way than in a
         # right-handed one: u is flipped here, and in outpost_yard.poster_quad.
         uvs = [(1, 1), (0, 1), (0, 0), (1, 0)]
+        white = (255, 255, 255)
 
         def quad(region: Tuple[int, int, int, int], normal: Tuple[float, float, float],
-                 points: List[Tuple[float, float, float]], face_uvs: List[Tuple[float, float]]) -> None:
-            Outposts._atlas_quad(quads, region, ANNEX_ATLAS, normal, points, face_uvs)
+                 points: List[Tuple[float, float, float]], face_uvs: List[Tuple[float, float]],
+                 tint: Tuple[int, int, int] = white) -> None:
+            Outposts._atlas_quad(quads, region, ANNEX_ATLAS, normal, points, face_uvs, tint)
 
-        quad(ANNEX_FRONT, (0.0, 0.0, 1.0), [(-width, 0, front), (width, 0, front), (width, height, front),
-                                            (-width, height, front)], uvs)
-        quad(ANNEX_BACK, (0.0, 0.0, -1.0), [(width, 0, back), (-width, 0, back), (-width, height, back),
-                                            (width, height, back)], uvs)
-        quad(ANNEX_LEFT, (-1.0, 0.0, 0.0), [(-width, 0, back), (-width, 0, front), (-width, height, front),
-                                            (-width, height, back)], uvs)
-        quad(ANNEX_RIGHT, (1.0, 0.0, 0.0), [(width, 0, front), (width, 0, back), (width, height, back),
-                                            (width, height, front)], uvs)
-        quad(ANNEX_ROOF, (0.0, 1.0, 0.0), [(-width, height, front), (width, height, front), (width, height, back),
-                                           (-width, height, back)], [(1, 0), (0, 0), (0, 1), (1, 1)])
+        def block(x0: float, x1: float, z0: float, z1: float, height: float, turn: float) -> None:
+            """One of the annex's blocks; a `turn` of -1 turns it half round."""
+            centre_x, centre_z = (x0 + x1) / 2.0, (z0 + z1) / 2.0
+            width, depth = (x1 - x0) / 2.0, (z1 - z0) / 2.0
 
-        def faces(listed: Tuple, lift: float = 0.0, shift_z: float = 0.0) -> None:
+            def face(region: Tuple[int, int, int, int], normal: Tuple[float, float, float],
+                     points: List[Tuple[float, float, float]], face_uvs: List[Tuple[float, float]]) -> None:
+                quad(region, (turn * normal[0], normal[1], turn * normal[2]),
+                     [(centre_x + turn * x, y, centre_z + turn * z) for x, y, z in points], face_uvs)
+
+            face(ANNEX_FRONT, (0.0, 0.0, 1.0), [(-width, 0, depth), (width, 0, depth), (width, height, depth),
+                                                (-width, height, depth)], uvs)
+            face(ANNEX_BACK, (0.0, 0.0, -1.0), [(width, 0, -depth), (-width, 0, -depth), (-width, height, -depth),
+                                                (width, height, -depth)], uvs)
+            face(ANNEX_LEFT, (-1.0, 0.0, 0.0), [(-width, 0, -depth), (-width, 0, depth), (-width, height, depth),
+                                                (-width, height, -depth)], uvs)
+            face(ANNEX_RIGHT, (1.0, 0.0, 0.0), [(width, 0, depth), (width, 0, -depth), (width, height, -depth),
+                                                (width, height, depth)], uvs)
+            face(ANNEX_ROOF, (0.0, 1.0, 0.0), [(-width, height, depth), (width, height, depth),
+                                               (width, height, -depth), (-width, height, -depth)],
+                 [(1, 0), (0, 0), (0, 1), (1, 1)])
+
+        big = [each for each in outpost.blocks() if each[4] == outpost.ANNEX_HEIGHT]
+        for index, each in enumerate(big):
+            # the second of the new Docks is turned, so that its back wall, the one with the emblem, faces the front
+            # pads as the first one's faces the rear ones
+            block(*each, turn=-1.0 if index == 1 else 1.0)
+
+        def faces(listed: Tuple, lift: float = 0.0, shift_z: float = 0.0, shift_x: float = 0.0,
+                  tint: Tuple[int, int, int] = white) -> None:
             """Faces from the geometry modules, in the outpost's frame."""
             for kind, points, face_uvs, normal in listed:
-                quad(YARD_REGIONS[kind], normal, [(x, lift + y, shift_z + z) for x, y, z in points], face_uvs)
+                quad(YARD_REGIONS[kind], normal, [(shift_x + x, lift + y, shift_z + z) for x, y, z in points],
+                     face_uvs, tint)
 
-        faces(dish_faces(), height, outpost.ANNEX_CENTRE_Z)  # the dish in the middle of the roof (annex_dish.py)
-        if outpost.has_second_pad:  # crates, masts and the billboards' stands (outpost_yard.py)
-            if outpost.size >= outpost.REAR_PADS_FROM_SIZE:
-                faces(haven_yard_faces(outpost.seed))
+        x0, x1, z0, z1, height = big[0]
+        faces(dish_faces(), height, (z0 + z1) / 2.0, (x0 + x1) / 2.0)  # in the middle of the roof (annex_dish.py)
+        if outpost.has_second_pad:  # boxes, masts and the billboards' stands (outpost_yard.py)
+            if outpost.has_new_docks:
+                for tint, listed in docks_box_sets(outpost.seed):
+                    faces(listed, tint=tint)
+                faces(mast_faces(outpost.HEIGHT), shift_z=outpost.NEW_DOCKS_Z, shift_x=outpost.NEW_DOCKS_LINK_X)
+                (big_x, big_z), corner = outpost.BIG_PAD_CENTRE, outpost.BIG_PAD_SIDE / 2.0 - 2.0
+                for side_x in (-1.0, 1.0):
+                    for side_z in (-1.0, 1.0):
+                        faces(tuple(box_faces('steel', big_x + side_x * corner, big_z + side_z * corner,
+                                              (3.0, 0.8, 3.0))))
             else:
-                x0, x1, z0, z1 = outpost.concrete_box()
-                faces(yard_faces(outpost.seed, x0, x1, z0, z1))
-            faces(mast_faces(outpost.HEIGHT))
+                if outpost.size >= outpost.REAR_PADS_FROM_SIZE:
+                    faces(haven_yard_faces(outpost.seed))
+                else:
+                    faces(yard_faces(outpost.seed, *outpost.concrete_box()))
+                faces(mast_faces(outpost.HEIGHT))
             board = board_width(outpost.poster)
             for board_x, board_z, yaw in _billboards(outpost):
                 faces(billboard_faces(board_x, board_z, board, yaw))
@@ -445,6 +581,23 @@ class Outposts:
         return Outposts._annex_texture_id
 
     @staticmethod
+    def _get_red_texture() -> int:
+        if Outposts._red_texture_id is None:
+            with frame_watch.timed('red outpost texture'):
+                Outposts._red_texture_id = Outposts._upload(TEXTURE_PATH, 'Outpost', (ATLAS_WIDTH, ATLAS_HEIGHT),
+                                                            (90, 94, 102), (FRONT, BACK, LEFT, RIGHT, ROOF))
+        return Outposts._red_texture_id
+
+    @staticmethod
+    def _get_red_annex_texture() -> int:
+        if Outposts._red_annex_texture_id is None:
+            with frame_watch.timed('red annex texture'):
+                Outposts._red_annex_texture_id = Outposts._upload(
+                    ANNEX_TEXTURE_PATH, 'Annex', ANNEX_ATLAS, (200, 204, 208),
+                    (ANNEX_FRONT, ANNEX_BACK, ANNEX_LEFT, ANNEX_RIGHT, ANNEX_ROOF))
+        return Outposts._red_annex_texture_id
+
+    @staticmethod
     def poster_texture(path: str) -> int:
         if path not in Outposts._poster_texture_ids:
             with frame_watch.timed('poster texture'):
@@ -460,14 +613,18 @@ class Outposts:
         return Outposts._lift_texture_id
 
     @staticmethod
-    def _upload(path: str, label: str, fallback_size: Tuple[int, int], fallback_colour: Tuple[int, int, int]) -> int:
-        """An image as a clamped, mipmapped texture, or a plain colour if the file is missing."""
+    def _upload(path: str, label: str, fallback_size: Tuple[int, int], fallback_colour: Tuple[int, int, int],
+                reddened: Tuple[Tuple[int, int, int, int], ...] = ()) -> int:
+        """An image as a clamped, mipmapped texture, or a plain colour if the file is missing, with REDDER added to the
+        red of the `reddened` regions."""
         if os.path.exists(path):
             surface = pygame.image.load(path).convert_alpha()
         else:
             logger.error(f"{label} texture missing: {path}. Using a plain texture.")
             surface = pygame.Surface(fallback_size).convert()
             surface.fill(fallback_colour)
+        for region in reddened:
+            surface.fill((REDDER, 0, 0), region, special_flags=pygame.BLEND_RGB_ADD)
         width, height = surface.get_size()
         pixels = pygame.image.tostring(surface, 'RGBA', False)
         texture = GL.glGenTextures(1)

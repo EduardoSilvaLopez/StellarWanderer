@@ -113,27 +113,24 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-06 (11/13)
 
-> STARTED: Extra time: 221h' + 13:15 - 16:30 + 20:00 - 
+### 2026-12-07 (12/13)
+
+### 2026-12-08 (13/13)
+
+> STARTED: Extra time: 219h00' + 14:30 -
 
   * talk_: LIEUTENANT (ongoing now, talk_protection)
   * Haven 8: Present. Eight pads.
   * Save freezes:  step 4 of the regeneration plan.
-
-
-
   * Haven 8: Enter.
-  * Haven 9: Enter.
   * Haven 9: Present. Eight pads, a more consistent building between them, a huge pad on the right.
-  * Haven 10: Enter.
-  * Haven 10: Present. The surface of the platform of the main dome is in concrete, a pit shows the metro station.
-  * Haven 11: Enter.
-  * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
-  * Haven 12: Enter.
-  * Haven 12: Present. Advanced construction of the center of the main dome.
-  * talk_: TEACHER
-  * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
-  * Extra: Places like shops, schools and so on.
-  * Extra: NPCs cycle of activities between the places - where to find them.
+
+
+
+
+  * Haven 9: Enter - THE BIG MEGAPOLIS MODEL.
+  * talk_: surnemals
+  * talk_: teacher
 
 
 
@@ -141,12 +138,23 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 > BACKLOG
 
 * TRIP TO KAISELIN
+  * Haven 10: Enter.
+  * Haven 10: Present. The surface of the platform of the main dome is in concrete, a pit shows the metro station.
+  * Haven 11: Enter.
+  * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
+  * Haven 12: Enter.
+  * Haven 12: Present. Advanced construction of the center of the main dome.
+  * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
+  * Extra: Role: DOCTOR
+  * Extra: Settlement with focus Medicine (after DOCTOR)
   * Open: contacts work somewhere... they should really.
   * Names of cities: "WU's KINdness" (City)
   * City: Present.
   * Extra: Fellows.
   * Extra: Polischools.
   * City: Enter.
+  * Extra: Places like shops, schools and so on.
+  * Extra: NPCs cycle of activities between the places - where to find them.
   * Names of metropolis: "WU's KINdness" => "Wukin" (Metropolis)
   * Metropolis: Present.
   * Metropolis: Enter.

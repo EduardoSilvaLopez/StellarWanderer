@@ -276,7 +276,7 @@ def _natural_grid(seed: int, radius: float, xs: np.ndarray, zs: np.ndarray, deta
 # endregion
 
 
-ROOF_MARGIN = 15.0  # m, the block of a roofed pit reaches this far beyond its footprint
+ROOF_MARGIN = 17.0  # m, the block of a roofed pit reaches this far beyond its footprint
 
 
 class Pit(NamedTuple):

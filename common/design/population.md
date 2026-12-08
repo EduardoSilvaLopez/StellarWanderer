@@ -18,13 +18,7 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
   teams are added and `DRAWN_TEAMS_ON_REACHING` (30) teams are drawn at once, about 4 of the arrivals' Unemployed for
   each team (per 100 families: about 209 people, 33 children up to 15, about 119 Unemployed). The drawn teams use the
   portal base's method, with the specialists of the outpost's focus at x20 (`Outpost.FOCUS_WEIGHTS`) instead of its x50.
-- The haven grows to size 8 with teams: at size 7, `Outpost.HAVEN_TEAMS_A_MONTH` (2) teams open each month, and stop
-  while the haven has the population of size 8 (`Outpost.POPULATION_ON_REACHING`, 800, varied by the seed by half
-  either way: 400 to 1200, `Settlement.POPULATION_SPREAD`). On reaching 8 the haven is brought up to that population
-  at once, as the portal base is at size 5. Measured (3 seeds, the game's code): from about 330 to 460 people at the
-  end of size 7's first year to the target, it takes about 45 to 105 teams after the 30 on reaching size 7, that is
-  about 6 people per team (the naive 800 - population, over 4, is too many teams). Which number depends on the gap to
-  size 8 (3 or 6 years) and on the seed's target.
+- The haven grows size by size with teams (see Growth of a haven, below).
 - A haven has a Major instead of the outposts' Coordinator, elected and not hired (`Role.elected`, `Staffing._elect`):
   on reaching size 7, every 6 years, and at once (the 6 years start again) when the post is free. The 5 residents of
   highest sociability x reputation stand, one is drawn by those weights, and the Major in office may be drawn again. The
@@ -32,6 +26,28 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
 - A vacancy goes to a jobless resident drawn among those the role accepts, with weight reputation x fit
   (`Staffing._applicant`): the Unemployed lose chances as their reputation falls, which is intended.
 - Nothing about people is saved except what the pilot changed. Everyone else is replayed from the seeds.
+
+## Growth of a haven
+
+Each size from 8 on has its people (`Outpost.POPULATION_ON_REACHING`), varied from the seed by a share of them
+(`Outpost.POPULATION_SPREAD`). While the haven is of the size before, `Outpost.TEAMS_A_MONTH` teams open each month, and
+stop at that population; on reaching the size it is brought up to it at once. The monthly teams are for the mean time
+the history takes: most havens grow sooner (the top-up then does most of it), a few much later (they wait, full).
+
+| Size | People | Spread | Teams a month before it | Teams from the size before | Mean years in the history |
+|---|---|---|---|---|---|
+| 8 | 800 | 50% | 2 (at size 7) | about 45 to 105, after the 30 on reaching 7 | not set from it |
+| 9 | 15,600 | 40% | 18 (at size 8) | about 2,460 (6.0 people a team) | 11.7 (median 3.3) |
+
+To add the next size, N+1 (the user gives its people and spread):
+
+1. `python -m tools.haven_growth history N`: the mean years from N to N+1.
+2. Add N+1 to `POPULATION_ON_REACHING` and `POPULATION_SPREAD`.
+3. `python -m tools.haven_growth teams N`: the teams needed. Divided by the mean months, they are `TEAMS_A_MONTH[N]`.
+4. `python -m tools.haven_growth check N --years Y` for the median and mean years: the people and the replay's time.
+5. Check `staffing.TEAMS_GUARD` is above the teams of the highest target, add the row above, delete `data/Cache`.
+
+The cold replay of a haven grows with its people: 20 to 110 s for one of size 9 (2026-12-06).
 
 ## Who lives where
 

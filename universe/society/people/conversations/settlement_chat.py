@@ -201,6 +201,7 @@ class SettlementChat(Conversation):
             'space': self.talk_space,
             'stevedore': self.talk_stevedore,
             'Surnemals': self.talk_surnemals,
+            'teacher': self.talk_teacher,
             'the network': self.talk_the_network,
             'The Shining Throne, Shining Throne, TST': self.talk_the_shining_throne,
             'Those-Who-Share, TWS': self.talk_those_who_share,
@@ -1397,25 +1398,38 @@ class SettlementChat(Conversation):
         return f"{body} {closing}"
 
     def talk_surnemals(self) -> str:
-        # Sympathy: a brush-off below 20. Sociability: the length of the answer.
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the person's
+        # seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'surnemals'))
         soc: float = self.interlocutor.sociability100
         if self.interlocutor.sympathy100 < 20:
             return random.choice(self.unfriendly_rejections(soc))
         if soc < 20:
-            return (
-                "Ancient stuff. Now it's TST."
-            )
+            return my_random.choice([
+                "None here.",
+                "A cult. With priests.",
+                "Old stuff.",
+                "There are some in UniDiv.",
+                "This is a TST thing.",
+            ])
         if soc < 80:
-            return (
-                "Ancient stuff. In the beginning it was about being born naturally. But later it was about ancestors."
-                " Big families, around the third century. 'Concesions'. They say in UniDiv there are still some, but"
-                " most must have integrated in The Shining Throne."
-            )
-        return (
+            return my_random.choice([
+                "Ancient stuff. Some people were born from frozen eggs and so. They did not like it.",
+                "Very old stuff. People had important ancestors, dynasties, that was very important.",
+                "Very old stuff. They invented the surnames, they got even two of them, like TST.",
+                "They say they were the first Community, but the Charismatic Revolution sounds more like TST."
+                " Confusing.",
+                "That was... like the big families. Third century stuff. Concessions.",
+                "That's the... Church, I think. Like a Community but totally different <laugh>.",
+                "We have no Church here. So, strange rituals and priests and stuff. We have the Community.",
+                "They... had no money. But were very rich. Very confusing, sorry, I really don't know.",
+                "They are a cult. UniDiv and TST has them. Mini-communities with strange rituals and dynasties.",
+            ])
+        return my_random.choice([
             "Ancient stuff, I know, but I find it interesting. People born naturally when many came from the tube."
             " Lineages. Ruled, lost, rose again around the third century. They say in UniDiv there are still some,"
-            " but most must have gone to The Shining Throne."
-        )
+            " but most must have gone to The Shining Throne.",
+        ])
 
     def talk_the_network(self) -> str:
         # Sympathy: a brush-off below 20. Sociability: the length of the answer.

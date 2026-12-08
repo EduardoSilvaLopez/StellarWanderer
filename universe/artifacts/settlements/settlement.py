@@ -113,8 +113,8 @@ class Settlement(Updatable):
     DRAWN_TEAMS_A_YEAR: int = 5  # opened each 1 January, unless a kind says otherwise
     # The people a size brings it up to on the day it reaches that size, by opening teams at once (see staffing.py).
     POPULATION_ON_REACHING: Dict[int, int] = {}
-    # How far that population may vary from one settlement to the next, as a share of it (see population_on_reaching).
-    POPULATION_SPREAD: float = 0.0
+    # How far each of those may vary from one settlement to the next, as a share of it (see population_on_reaching).
+    POPULATION_SPREAD: Dict[int, float] = {}
     # The teams a size opens, drawn, on the day it reaches that size, to give work to the families that moved in.
     DRAWN_TEAMS_ON_REACHING: Dict[int, int] = {}
     # How many times its frequency a role weighs in the ideal staff, by focus: a kind with its own roles for each focus
@@ -293,7 +293,8 @@ class Settlement(Updatable):
         if base is None:
             return None
         draw = random.Random(seeds.derive(self.seed, 'population', size))
-        return round(base * draw.uniform(1.0 - self.POPULATION_SPREAD, 1.0 + self.POPULATION_SPREAD))
+        spread: float = self.POPULATION_SPREAD.get(size, 0.0)
+        return round(base * draw.uniform(1.0 - spread, 1.0 + spread))
 
     def team_weight(self, role: Role, size: int) -> float:
         """The weight of `role` in the ideal staff here at `size`, against the other roles (see DRAWN_TEAMS_FROM_SIZE):
