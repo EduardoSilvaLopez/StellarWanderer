@@ -125,13 +125,14 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-09 (1/14)
 
-> STARTED: Extra time: 218h30' + 11:45-
+> STARTED: Extra time: 218h30' + 11:45-12:30 + 16:15 -
+
+  * talk_: surnemals
 
 
 
 
   * Haven 9: Enter - THE BIG MEGAPOLIS MODEL.
-  * talk_: surnemals
   * talk_: teacher
 
 

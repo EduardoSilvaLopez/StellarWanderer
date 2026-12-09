@@ -694,6 +694,83 @@ class SettlementChat(Conversation):
             )
         return random.choice(replies)
 
+    def _family(self) -> Tuple[str, Optional[Person], int, Optional[List[Person]]]:
+        """The family the person has here, from the residents' record: whether they have a partner ('none', 'here' or
+        'away'), the partner when they are here, the children of theirs who live here, and, for one who lives with
+        their progenitors (a child, a student), those of them who are here, the Main Progenitor first (None: not one of
+        them, the list empty: none here)."""
+        residents = self.place.staffing.residents
+        resident = residents.by_seed.get(self.interlocutor.seed)
+        partner_seed: Optional[int] = resident.couple.other(resident.life).seed \
+            if resident is not None and resident.couple is not None else None
+        status: str = 'none'
+        partner: Optional[Person] = None
+        if partner_seed is not None:
+            partner_resident = residents.by_seed.get(partner_seed)
+            if partner_resident is not None and not partner_resident.gone:
+                status, partner = 'here', residents.person_of(partner_resident, self.date_time)
+            else:
+                status = 'away'
+        parents = {self.interlocutor.seed} | ({partner_seed} if partner_seed is not None else set())
+        children = sum(1 for child in residents.by_seed.values() if not child.gone and child.main_progenitor in parents)
+        progenitors: Optional[List[Person]] = None
+        if resident is not None and resident.main_progenitor is not None:
+            kin = [residents.by_seed.get(resident.main_progenitor)]
+            main = kin[0]
+            if main is not None and main.couple is not None:
+                kin.append(residents.by_seed.get(main.couple.other(main.life).seed))
+            progenitors = [residents.person_of(one, self.date_time)
+                           for one in kin if one is not None and not one.gone]
+        return status, partner, children, progenitors
+
+    def talk_family(self) -> str:
+        """Who the person lives with here, and the children of theirs who live here. The residents keep no past
+        couples, so only the present is told."""
+        # Short names to make the rest more legible
+        soc: float = self.interlocutor.sociability100
+        sym: float = self.interlocutor.sympathy100
+        emp: float = self.interlocutor.empathy100
+        # Sociability sets the length; sympathy the brush-off (under 20) and the confidence about a partner who left
+        # (80 and up); empathy the tone of the last remark: harsh about family when low, warm when high.
+        if sym < 20:
+            return "My family is none of your business."
+        status, partner, children, progenitors = self._family()
+        lines: List[str] = []
+        if progenitors is not None:  # one who lives with their progenitors says so, not that they are on their own
+            if not progenitors:
+                lines.append("My parents are not here.")
+            elif len(progenitors) == 1:
+                lines.append(f"I live with my parent, {progenitors[0].name} {progenitors[0].surname}.")
+            else:
+                lines.append(f"I live with my parents, {progenitors[0].name} {progenitors[0].surname} "
+                             f"and {progenitors[1].name}.")
+        if status == 'none':
+            partner_line = "I am on my own."
+        elif partner is not None:
+            partner_line = f"I live with {partner.name}."
+        else:
+            partner_line = "My partner is not here anymore."
+            if sym >= 80:
+                partner_line += " <Whispers> It still hurts, if you want to know."
+        if progenitors is None or status != 'none':
+            lines.append(partner_line)
+        if children == 0:
+            children_line = "No children here."
+        elif children == 1:
+            children_line = "I have one child here."
+        else:
+            children_line = f"I have {children} children here."
+        head: str = " ".join(lines)
+        if soc < 20:
+            return lines[0]
+        if soc < 80:
+            return f"{head} {children_line}"
+        if emp < 20:
+            return f"{head} {children_line} Family is a burden, and I will say no more about it."
+        if emp < 80:
+            return f"{head} {children_line}"
+        return f"{head} {children_line} I love them, and I care about them every day."
+
     def talk_founders(self) -> str:
         # Sympathy: a brush-off below 20. Sociability: the length of the answer.
         soc: float = self.interlocutor.sociability100
@@ -1411,6 +1488,10 @@ class SettlementChat(Conversation):
                 "Old stuff.",
                 "There are some in UniDiv.",
                 "This is a TST thing.",
+                "No idea, honestly.",
+                "No idea, honestly.",
+                "What is that?",
+                "What is that?",
             ])
         if soc < 80:
             return my_random.choice([
@@ -1424,11 +1505,31 @@ class SettlementChat(Conversation):
                 "We have no Church here. So, strange rituals and priests and stuff. We have the Community.",
                 "They... had no money. But were very rich. Very confusing, sorry, I really don't know.",
                 "They are a cult. UniDiv and TST has them. Mini-communities with strange rituals and dynasties.",
+                "I have no idea, I have heard about them but they are not around here. Have you met any?",
+                "I have no idea, I have heard about them but they are not around here. Have you met any?",
+                "This is like... caring a lot about surnames or something.",
+                "This is like... caring a lot about surnames or something.",
             ])
         return my_random.choice([
-            "Ancient stuff, I know, but I find it interesting. People born naturally when many came from the tube."
-            " Lineages. Ruled, lost, rose again around the third century. They say in UniDiv there are still some,"
-            " but most must have gone to The Shining Throne.",
+            "Ancient stuff indeed, right after the Disaster. Somebody was far-seeing enough to freeze some eggs and"
+            " sperm. When the shit hit the fan, some people could be born from the tube. I guess we would not have"
+            " survived else. But the concieved naturally had a problem with it, and kept their surnames. Surnemalists.",
+            "Ancient stuff... after the Disaster, there was the people who had surnames and the ones from the tube,"
+            " who had not. The ones who had thought they were better. Surname, surnemalists, you get it?",
+            "That's... from the old times. Some people were descendents of somebody important, and like worshipped"
+            " them. Dynasties, like in The Shining Throne. But different. They are still different.",
+            "Very old stuff! Some people were like heroes, and the descendants then picked a word and made them the"
+            " mark that they descended from those people. This was the invention of the surnames, and they used two!",
+            "Very confusing people. I heard they are like... priests. But also ancient dynasties. And they invented"
+            " surnames, which is actually cool. And they were a kind of Community. I know, it makes no sense.",
+            "That's... the Charismatic Revolution, I think. Big leaders for a first Community, but organised around"
+            " families. Very old, very, and I am not an expect.",
+            "That's the people who built the Concessions, in the times of the Charismatic Revolution. I learned about"
+            " that but damn if I remmember. But they are also a Church now, no?",
+            "This is a... Church, a Community based on faith and worship and rituals regarding ancestors of... like,"
+            " centuries ago. But they origins are even older.",
+            "They believed in ancestry, so big families, honoring their ancestors. Which is nothing bad, actually. But"
+            " I think they are now the entity cult of The Shining Throne or something. Which, well, clicks, yes?",
         ])
 
     def talk_the_network(self) -> str:
@@ -2073,6 +2174,12 @@ class SettlementChat(Conversation):
         return my_random.choice(short)
 
     def talk_builder(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'builder'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.BUILDER:
             return self.talk_of_own_role(
                 (
@@ -2096,7 +2203,7 @@ class SettlementChat(Conversation):
                     "One day we are sweating our suits through poisonous nanodust. Three months later you walk your"
                     " kid playing in the same spot.",
                     "It's not easy. Radiation, storms, pressure, gas chambers, tectonics, nanodust, corrosion. But"
-                    " it's satisfactory. We makes homes.",
+                    " it's satisfactory. We make homes.",
                     "Every world is different, you can't imagine how different. The first thing your next team asks"
                     " you. Where exactly have you worked already?"
                 ),
@@ -2119,11 +2226,28 @@ class SettlementChat(Conversation):
                     " need wildly different approaches. And mistakes can kill you.",
                 ),
             )
-        return (
-            "Administration, inspection, requests, complaints... to keep the machine of the Community going."
-        )
+        if soc < 20:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+            ])
+        if soc < 80:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+            ])
+        # TODO: a text of its own for this sociability, the one here is copied
+        return my_random.choice([
+            "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+        ])
 
     def talk_bureaucrat(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'bureaucrat'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.BUREAUCRAT:
             return self.talk_of_own_role(
                 (
@@ -2155,11 +2279,28 @@ class SettlementChat(Conversation):
                     " Good ideas can come from anywhere.",
                 ),
             )
-        return (
-            "Administration, inspection, requests, complaints... to keep the machine of the Community going."
-        )
+        if soc < 20:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+            ])
+        if soc < 80:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+            ])
+        # TODO: a text of its own for this sociability, the one here is copied
+        return my_random.choice([
+            "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+        ])
 
     def talk_communication_officer(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'communication_officer'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.COM_OFFICER:
             return self.talk_of_own_role(
                 (
@@ -2195,18 +2336,18 @@ class SettlementChat(Conversation):
                     " must react FAST.",
                 ),
             )
-        # Only sociability matters here: it sets the verbosity.
-        soc: float = self.interlocutor.sociability100
-
         if soc < 20:
-            return "Sit and talk."
-        elif soc < 80:
-            return "Take care of communications with the ship. Spread news."
-        else:
-            return (
-                "Talk with the ships and other places. Belongs to defence, Ministry of Protection, they have to"
-                " wear uniform."
-            )
+            return my_random.choice([
+                "Sit and talk.",
+            ])
+        if soc < 80:
+            return my_random.choice([
+                "Take care of communications with the ship. Spread news.",
+            ])
+        return my_random.choice([
+            "Talk with the ships and other places. Belongs to defence, Ministry of Protection, they have to "
+                "wear uniform.",
+        ])
 
     def talk_coordinator(self) -> str:
         # Sociability sets the verbosity; loyalty, the tone towards the entity.
@@ -2279,6 +2420,12 @@ class SettlementChat(Conversation):
                 )
 
     def talk_dockmaster(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'dockmaster'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.DOCKMASTER:
             return self.talk_of_own_role(
                 (
@@ -2304,24 +2451,32 @@ class SettlementChat(Conversation):
                     " making reparations myself. Sometimes a ship comes with a leak. Or the seal was done poorly.",
                 ),
             )
-        # Only sociability matters here: it sets the verbosity.
-        soc: float = self.interlocutor.sociability100
-
         if soc < 20:
-            return "Load. Unload. Repair."
-        elif soc < 80:
-            return "Take care of the ships landing there."
-        else:
-            return "Responsible for ship maintanance and the cargo."
+            return my_random.choice([
+                "Load. Unload. Repair.",
+            ])
+        if soc < 80:
+            return my_random.choice([
+                "Take care of the ships landing there.",
+            ])
+        return my_random.choice([
+            "Responsible for ship maintenance and the cargo.",
+        ])
 
     def talk_engineer(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'engineer'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.ENGINEER:
             return self.talk_of_own_role(
                 (
                     "Machines. Heavy stuff.",
                     "Not only industrial machines",
                     "Fix it. Build it.",
-                    "Designs. Machines. Noise."
+                    "Designs. Machines. Noise.",
                     "Build, enhance, share.",
                 ),
                 (
@@ -2350,88 +2505,28 @@ class SettlementChat(Conversation):
                     " old-fashioned. I think it's respect.",
                 ),
             )
-        return (
-            "Design and handle all kinds of machinery, above all heavy industry."
-        )
-
-    def _family(self) -> Tuple[str, Optional[Person], int, Optional[List[Person]]]:
-        """The family the person has here, from the residents' record: whether they have a partner ('none', 'here' or
-        'away'), the partner when they are here, the children of theirs who live here, and, for one who lives with
-        their progenitors (a child, a student), those of them who are here, the Main Progenitor first (None: not one of
-        them, the list empty: none here)."""
-        residents = self.place.staffing.residents
-        resident = residents.by_seed.get(self.interlocutor.seed)
-        partner_seed: Optional[int] = resident.couple.other(resident.life).seed \
-            if resident is not None and resident.couple is not None else None
-        status: str = 'none'
-        partner: Optional[Person] = None
-        if partner_seed is not None:
-            partner_resident = residents.by_seed.get(partner_seed)
-            if partner_resident is not None and not partner_resident.gone:
-                status, partner = 'here', residents.person_of(partner_resident, self.date_time)
-            else:
-                status = 'away'
-        parents = {self.interlocutor.seed} | ({partner_seed} if partner_seed is not None else set())
-        children = sum(1 for child in residents.by_seed.values() if not child.gone and child.main_progenitor in parents)
-        progenitors: Optional[List[Person]] = None
-        if resident is not None and resident.main_progenitor is not None:
-            kin = [residents.by_seed.get(resident.main_progenitor)]
-            main = kin[0]
-            if main is not None and main.couple is not None:
-                kin.append(residents.by_seed.get(main.couple.other(main.life).seed))
-            progenitors = [residents.person_of(one, self.date_time)
-                           for one in kin if one is not None and not one.gone]
-        return status, partner, children, progenitors
-
-    def talk_family(self) -> str:
-        """Who the person lives with here, and the children of theirs who live here. The residents keep no past
-        couples, so only the present is told."""
-        # Short names to make the rest more legible
-        soc: float = self.interlocutor.sociability100
-        sym: float = self.interlocutor.sympathy100
-        emp: float = self.interlocutor.empathy100
-        # Sociability sets the length; sympathy the brush-off (under 20) and the confidence about a partner who left
-        # (80 and up); empathy the tone of the last remark: harsh about family when low, warm when high.
-        if sym < 20:
-            return "My family is none of your business."
-        status, partner, children, progenitors = self._family()
-        lines: List[str] = []
-        if progenitors is not None:  # one who lives with their progenitors says so, not that they are on their own
-            if not progenitors:
-                lines.append("My parents are not here.")
-            elif len(progenitors) == 1:
-                lines.append(f"I live with my parent, {progenitors[0].name} {progenitors[0].surname}.")
-            else:
-                lines.append(f"I live with my parents, {progenitors[0].name} {progenitors[0].surname} "
-                             f"and {progenitors[1].name}.")
-        if status == 'none':
-            partner_line = "I am on my own."
-        elif partner is not None:
-            partner_line = f"I live with {partner.name}."
-        else:
-            partner_line = "My partner is not here anymore."
-            if sym >= 80:
-                partner_line += " <Whispers> It still hurts, if you want to know."
-        if progenitors is None or status != 'none':
-            lines.append(partner_line)
-        if children == 0:
-            children_line = "No children here."
-        elif children == 1:
-            children_line = "I have one child here."
-        else:
-            children_line = f"I have {children} children here."
-        head: str = " ".join(lines)
         if soc < 20:
-            return lines[0]
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Design and handle all kinds of machinery, above all heavy industry.",
+            ])
         if soc < 80:
-            return f"{head} {children_line}"
-        if emp < 20:
-            return f"{head} {children_line} Family is a burden, and I will say no more about it."
-        if emp < 80:
-            return f"{head} {children_line}"
-        return f"{head} {children_line} I love them, and I care about them every day."
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Design and handle all kinds of machinery, above all heavy industry.",
+            ])
+        # TODO: a text of its own for this sociability, the one here is copied
+        return my_random.choice([
+            "Design and handle all kinds of machinery, above all heavy industry.",
+        ])
 
     def talk_farmer(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'farmer'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.FARMER:
             return self.talk_of_own_role(
                 (
@@ -2440,7 +2535,7 @@ class SettlementChat(Conversation):
                     "Food. Medicines. Luminaria.",
                     "Algae are my thing. They don't chatter.",
                     "Crops and orchards. Calm.",
-                    "Noninses. Tasty."
+                    "Noninses. Tasty.",
                     "It's insects for me.",
                     "Booze. Nice.",
                     "Pot. In pots. Hence the name.",
@@ -2480,11 +2575,28 @@ class SettlementChat(Conversation):
                     " too. Biology is very complex, the most complex thing there is.",
                 ),
             )
-        return (
-            "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones."
-        )
+        if soc < 20:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones.",
+            ])
+        if soc < 80:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones.",
+            ])
+        # TODO: a text of its own for this sociability, the one here is copied
+        return my_random.choice([
+            "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones.",
+        ])
 
     def talk_gunner(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'gunner'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.GUNNER:
             return self.talk_of_own_role(
                 (
@@ -2513,24 +2625,30 @@ class SettlementChat(Conversation):
                     " human being if it's necessary.",
                 ),
             )
-        # Only sociability matters here: it sets the verbosity.
-        soc: float = self.interlocutor.sociability100
-
         if soc < 20:
-            return "Do nothing. Good."
-        elif soc < 80:
-            return "Sit, drill, wait. Until the shit hits the fan."
-        else:
-            return (
-                "Well, when things go really bad, a Gunner's responsibility is be the ones who pull"
-                " the trigger. A hard decision taken in seconds."
-            )
+            return my_random.choice([
+                "Do nothing. Good.",
+            ])
+        if soc < 80:
+            return my_random.choice([
+                "Sit, drill, wait. Until the shit hits the fan.",
+            ])
+        return my_random.choice([
+            "Well, when things go really bad, a Gunner's responsibility is be the ones who pull the trigger. "
+                "A hard decision taken in seconds.",
+        ])
 
     def talk_janitor(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'janitor'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.JANITOR:
             return self.talk_of_own_role(
                 (
-                    "<Points around> Keeping this alive."
+                    "<Points around> Keeping this alive.",
                     "Maintenance. Not cleaners.",
                     "Repairs. Air. Power. Checks.",
                     "Fix things. Don't ask for more."
@@ -2557,17 +2675,18 @@ class SettlementChat(Conversation):
                     " fine, but that's not how it works, is it?",
                 ),
             )
-        # Only sociability matters here: it sets the verbosity.
-        soc: float = self.interlocutor.sociability100
         if soc < 20:
-            return "Maintenance. Not cleaners."
-        elif soc < 80:
-            return "Base maintenance. Repairs, devices, checks, life support. Not here to clean our room, though."
-        else:
-            return (
-                "Caring about base maintenance. Running around, checking the life support, devices, repairs."
-                " Not our servants, not to cook for us."
-            )
+            return my_random.choice([
+                "Maintenance. Not cleaners.",
+            ])
+        if soc < 80:
+            return my_random.choice([
+                "Base maintenance. Repairs, devices, checks, life support. Not here to clean our room, though.",
+            ])
+        return my_random.choice([
+            "Caring about base maintenance. Running around, checking the life support, devices, repairs. Not "
+                "our servants, not to cook for us.",
+        ])
 
     def talk_komisar(self) -> str:
         # Sociability sets the verbosity; loyalty, the tone towards the entity.
@@ -2901,6 +3020,12 @@ class SettlementChat(Conversation):
         )
 
     def talk_researcher(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'researcher'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.RESEARCHER:
             return self.talk_of_own_role(
                 (
@@ -2949,11 +3074,12 @@ class SettlementChat(Conversation):
                     " aligned with us.",
                     "Memetics is a wide field, it's not all about 'the three this' and 'the five that' <laugh>. And"
                     " we can only go so far... people need their identity, their creativity, they must be able to"
-                    " question anything. It is ironic that the socities which let corporations inject propaganda or"
-                    " which relentlessy tout the glory of theirs in primary school, dare to accuse us of brainwashing.",
+                    " question anything. It is ironic that the societies which let corporations inject propaganda or"
+                    " which relentlessly tout the glory of theirs in primary school, dare to accuse us of"
+                    " brainwashing.",
                     "For us, the human mind is bigger than the stars. A simple human brain has more complexity than a"
                     " whole stellar system. And we understand some things... we do this, it reacts that way. But what"
-                    " is really inside? Get get glimpses sometimes. We are far away from understanding a single mind.",
+                    " is really inside? We get glimpses sometimes. We are far away from understanding a single mind.",
                     "Reconstructing history PosDis is sometimes hard, but not impossible. Not only the Alpha"
                     " adventurers or the civil war, even the Charismatic Revolution has some documents. But... PreDis?"
                     " That's really hard. Digital archives got corrupted, lots of knowledge is lost. Was there really"
@@ -2962,7 +3088,7 @@ class SettlementChat(Conversation):
                     "I am an historian. My field is PreDis, the history on Earth and the Alpha and the two colonies."
                     " It is a huge fields, thousands of years of history of a full planet much larger than the Moon."
                     " You would not believe how much we lost with the Disaster.",
-                    "I am an historian. My field is the Disasster to the Charismatic Revolution. Dark times and few"
+                    "I am an historian. My field is the Disaster to the Charismatic Revolution. Dark times and few"
                     " records. They had a Rush of their own, in the first generations. For a while they could use"
                     " PreDis technology. The first generations were very different from each other, and the"
                     " Proto-Surnemalism was very different from what happened later.",
@@ -2978,7 +3104,7 @@ class SettlementChat(Conversation):
                     "I am an historian. Fourth century, well, from Chen-Ning, to the Surnemalism you and me would"
                     " recognize, and the emergence of Federalism. Yes, that Federalism, 'Cultural Parallax' is from"
                     " that time, you though it was older, yes?",
-                    "It's histroy for me. I specialise in the war, the Exterminating Mother's War of course, and"
+                    "It's history for me. I specialise in the war, the Exterminating Mother's War of course, and"
                     " the Rush. But you must study the brutal conflicts between Federalists and Militarists in the"
                     " years prior to understand how this affected us. We were in the brink of a war by ourselves"
                     " when she appeared.",
@@ -2987,9 +3113,20 @@ class SettlementChat(Conversation):
                     " historical perspective. I try to remain neutral.",
                 ),
             )
-        return (
-            "From pure scientific theory to engineering research. But more of the latter."
-        )
+        if soc < 20:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "From pure scientific theory to engineering research. But more of the latter.",
+            ])
+        if soc < 80:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "From pure scientific theory to engineering research. But more of the latter.",
+            ])
+        # TODO: a text of its own for this sociability, the one here is copied
+        return my_random.choice([
+            "From pure scientific theory to engineering research. But more of the latter.",
+        ])
 
     def talk_ringmaster(self) -> str:
         # Sociability sets the verbosity; loyalty, the tone towards the entity.
@@ -3117,6 +3254,12 @@ class SettlementChat(Conversation):
                 )
 
     def talk_smith(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'smith'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.SMITH:
             return self.talk_of_own_role(
                 (
@@ -3134,7 +3277,7 @@ class SettlementChat(Conversation):
                 ),
                 (
                     "To take ores from miner pilots, from our own mines, from scavengers. We are chemists, we are"
-                    " conjurers. Fournaces with the temperature of the corona. Whan comes out is mostly parts."
+                    " conjurers. Fournances with the temperature of the corona. What comes out is mostly parts."
                     " the things a 3D printer cannot build.",
                     "The nanotechnological revolution is here. No longer blind tapping, now we understand the"
                     " structures and we are using them. Get ready for new materials - soon. It's a good time to be"
@@ -3147,18 +3290,40 @@ class SettlementChat(Conversation):
                     " we are in the brink of a revolution.",
                     "They say quantity has a quality of its own. When you see one million parts produced in one day,"
                     " you understand that.",
-                    "Do us a favor... if you visit us, folllow the instructions. And no, you can NOT bring children"
+                    "Do us a favor... if you visit us, follow the instructions. And no, you can NOT bring children"
                     " there, this is no hydroponic garden and we have no small suits.",
                     "Every bar I make goes into something else: a ship, a pump, a frame. It's a long chain. I like"
                     " being at the start of it.",
                 ),
             )
-        return (
-            "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts or" \
-            " ingots. It is not only melting, they use chemicals. The products go to industry, construction..."
-        )
+        if soc < 20:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts "
+                    "or ingots. It is not only melting, they use chemicals. The products go to industry, "
+                    "construction...",
+            ])
+        if soc < 80:
+            # TODO: a text of its own for this sociability, the one here is copied
+            return my_random.choice([
+                "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts "
+                    "or ingots. It is not only melting, they use chemicals. The products go to industry, "
+                    "construction...",
+            ])
+        # TODO: a text of its own for this sociability, the one here is copied
+        return my_random.choice([
+            "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts "
+                "or ingots. It is not only melting, they use chemicals. The products go to industry, "
+                "construction...",
+        ])
 
     def talk_stevedore(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the
+        # person's seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'stevedore'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.STEVEDORE:
             return self.talk_of_own_role(
                 (
@@ -3188,18 +3353,37 @@ class SettlementChat(Conversation):
                     " docks, ships and warehouses. Normally for silent people... I am the exception <laugh>."
                 ),
             )
-        # Only sociability matters here: it sets the verbosity.
-        soc: float = self.interlocutor.sociability100
-
         if soc < 20:
-            return "Haul stuff. Simple job."
-        elif soc < 80:
-            return "Move cargo from and to ships. A solitary job, they say. Not for social people."
-        else:
-            return (
-                "Take cargo from the ship, some equipment too. A solitary job if it was not for your colleague."
-                " They never work alone. Too dangerous, with the inertia."
+            return my_random.choice([
+                "Haul stuff. Simple job.",
+            ])
+        if soc < 80:
+            return my_random.choice([
+                "Move cargo from and to ships. A solitary job, they say. Not for social people.",
+            ])
+        return my_random.choice([
+            "Take cargo from the ship, some equipment too. A solitary job if it was not for your colleague. "
+                "They never work alone. Too dangerous, with the inertia.",
+        ])
+
+    def talk_teacher(self) -> str:
+        # Sympathy: a brush-off below 20. Sociability: the length of the answer. The option is drawn from the person's
+        # seed, so each person keeps their own.
+        my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'teacher'))
+        soc: float = self.interlocutor.sociability100
+        if self.interlocutor.sympathy100 < 20:
+            return my_random.choice(self.unfriendly_rejections(soc))
+        if self.interlocutor.role is roles.TEACHER:
+            return self.talk_of_own_role(
+                ("TODO: teacher, very short (sociability under 20).",),
+                ("TODO: teacher, short (sociability 20 to 79).",),
+                ("TODO: teacher, long (sociability 80 and up).",),
             )
+        if soc < 20:
+            return my_random.choice(["TODO: teacher, sociability under 20."])
+        if soc < 80:
+            return my_random.choice(["TODO: teacher, sociability 20 to 79."])
+        return my_random.choice(["TODO: teacher, sociability 80 and up."])
 
 # endregion
 
