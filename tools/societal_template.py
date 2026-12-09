@@ -6,12 +6,13 @@ built on them. Run from the project root:
 
 The quarter is a haven made here (no history), whose families come at the cut-off. Its arrival period opens teams each
 month until about `--start` people live there; from then a team opens only while the jobless are more than `--share` of
-the people of working age. The game's code is not changed: the rules are a subclass of Outpost, here.
+the people of working age. The focus has faded: the roles are drawn by their frequency alone. The game's code is not changed: the rules are a subclass of Outpost, here.
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import os
 import sys
 import time
@@ -39,6 +40,7 @@ class TemplateQuarter(Outpost):
     START = 3000
     SHARE = 0.08
     UNIVERSITY_FROM_SIZE = Outpost.HAVEN_FROM_SIZE  # a city has one: its students stay
+    FOCUS_WEIGHTS = {}  # a big settlement is "just another city": the roles by their frequency alone
     POPULATION_ON_REACHING = {}
     DRAWN_TEAMS_ON_REACHING = {Outpost.HAVEN_FROM_SIZE: 30}
     arrived: bool = False
@@ -97,6 +99,8 @@ def run(seed: int) -> None:
         seen = [len(residents.history), len(residents.returns), len(residents.departures), len(residents.deaths),
                 len(residents.chronicle)]
         previous = people
+    reasons = collections.Counter(why for _, _, why in residents.departures)
+    print("  left, by reason, over the run: " + ", ".join(f"{why} {count}" for why, count in reasons.most_common()))
 
 
 def main() -> None:

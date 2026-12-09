@@ -117,13 +117,15 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-08 (13/13)
 
-> STARTED: Extra time: 219h00' + 14:30 -
-
   * talk_: LIEUTENANT (ongoing now, talk_protection)
   * Haven 8: Present. Eight pads.
   * Save freezes:  step 4 of the regeneration plan.
   * Haven 8: Enter.
   * Haven 9: Present. Eight pads, a more consistent building between them, a huge pad on the right.
+
+### 2026-12-09 (1/14)
+
+> STARTED: Extra time: 218h30' + 11:45-
 
 
 

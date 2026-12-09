@@ -36,8 +36,11 @@ the history takes: most havens grow sooner (the top-up then does most of it), a 
 
 | Size | People | Spread | Teams a month before it | Teams from the size before | Mean years in the history |
 |---|---|---|---|---|---|
-| 8 | 800 | 50% | 2 (at size 7) | about 45 to 105, after the 30 on reaching 7 | not set from it |
-| 9 | 15,600 | 40% | 18 (at size 8) | about 2,460 (6.0 people a team) | 11.7 (median 3.3) |
+| 8 | 800 | 50% | 1 (at size 7) | about 110 (5.5 people a team) | 10.6 (median 2.9) |
+| 9 | 3,000 | 15% | 3 (at size 8) | about 364 (6.0 people a team) | 11.7 (median 3.3) |
+
+Size 7 brings about 190 people (163 to 208; 3 drawn teams, the guide has 178), size 8 about 800, size 9 about 3,000
+(below 3,500). The guide's capacities and the plan beyond size 9 (templates) are in `temp/ideas/megapolis_generation_plan.md`.
 
 To add the next size, N+1 (the user gives its people and spread):
 
@@ -47,7 +50,7 @@ To add the next size, N+1 (the user gives its people and spread):
 4. `python -m tools.haven_growth check N --years Y` for the median and mean years: the people and the replay's time.
 5. Check `staffing.TEAMS_GUARD` is above the teams of the highest target, add the row above, delete `data/Cache`.
 
-The cold replay of a haven grows with its people: 20 to 110 s for one of size 9 (2026-12-06).
+The cold replay of a haven grows with its people: 20 to 110 s for one of 15,600 people (2026-12-06); about 7 s for size 9 now (3,000).
 
 ## Who lives where
 
@@ -164,7 +167,7 @@ The cold replay of a haven grows with its people: 20 to 110 s for one of size 9 
 - **A portal base** (seeds 1, 2, 3, 5, the game's own code, cache off): about 250 people at size 4 (159 staff); about 400
   just before size 5 (about 280 staff); about 800 on reaching size 5; about 935 a year later; about 1,470 after 5 years;
   about 2,100 after 10 years; about 3,500 after 20 years. The four seeds differ by a few percent.
-- **A haven of size 7** (30 settlements of galaxy 5 reaching size 7 from 620 to 659, the game's own code, cache off,
+- **A haven of size 7, before the retune of 2026-12-09 (30 drawn teams; now 3 and about 190 people)** (30 settlements of galaxy 5 reaching size 7 from 620 to 659, the game's own code, cache off,
   2026-12-05): about 330 people on reaching it (305 to 365): 220 working, 46 children up to 15, 63 retired. About 330
   after 10 years and 380 after 40 (with 94 children), the staff staying at 220. A year: about 5.4 births, 4.4 deaths,
   9.6 couples, 1.4 returners.

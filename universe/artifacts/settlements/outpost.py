@@ -74,12 +74,12 @@ class Outpost(Settlement):
     HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
-    DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 30}  # about 4 of the families' Unemployed for each team
+    DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 3}  # work for a few of the Unemployed families (178 people)
     # How a haven grows, size by size: the people of each size (varied by the seed) and the teams that open each month
     # while it is of a size, which stop at the people of the next one. To add a size, see common/design/population.md.
-    POPULATION_ON_REACHING = {8: 800, 9: 15_600}
-    POPULATION_SPREAD = {8: 0.5, 9: 0.4}
-    TEAMS_A_MONTH: Dict[int, int] = {7: 2, 8: 18}
+    POPULATION_ON_REACHING = {8: 800, 9: 3_000}
+    POPULATION_SPREAD = {8: 0.5, 9: 0.15}
+    TEAMS_A_MONTH: Dict[int, int] = {7: 1, 8: 3}
     HEIGHT = 6.0
     WIDTH = 24.0
     DEPTH = 12.0
