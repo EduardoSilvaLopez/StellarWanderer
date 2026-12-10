@@ -1,25 +1,27 @@
 """The map of a haven (an outpost of size 7 and up, see Outpost.chat_sections), shown in the Stroll in place of
-the rings of a portal base. A blueprint of a city, as the sketches in temp/ideas/haven_size7/map_v1: the Docks, three
-layers one over the next, each with a north and a south part (sections Docks1 to Docks6; the top layer is one square,
-its two parts only divided on the map), and the Vault, four columns with a north and a south row (sections Vault1 to
-Vault8) round the pit, where buildings are set into the rock and reach into the pit. The streets and blocks are
-drawn from the seed of the haven. A click chooses the section under the mouse, which is lit; the keyboard focus outlines
-one."""
+the rings of a portal base. A blueprint of a city, as the sketches in temp/ideas/haven_size7/map_v1: the Docks, up to
+three layers one over the next, each with a north and a south part, and the Vault, four columns with a north and a south
+row round the pit, where buildings are set into the rock and reach into the pit. What a size shows (LAYOUTS) is decided
+size by size, with the blocks of Outpost.HAVEN_BLOCKS: size 7 has the top layer of the Docks in two blocks and the whole
+Vault in one; size 8 two layers (four blocks, then two) and the Vault in eight; size 9 three layers (four, two and
+two blocks) and the Vault in sixteen; the others have the first layout (three layers of two blocks and the Vault in
+eight) until they are set. The streets and buildings are drawn from the
+seed of the haven. A click chooses the block under the mouse, which is lit; the keyboard focus outlines one."""
 
 from __future__ import annotations
 import random
 import string
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 import pygame
 
-from universe.artifacts.settlements.outpost import HAVEN_SECTIONS
 from universe.structure import seeds
 from .dialog_fonts import title_font
 from .message_dialog import ACCENT, ACCENT_DIM, TEXT_COLOR
 from .mission_board_dialog import ROW_FILL
 
-HEADING = 'Select Section:'
+HEADING = 'Select Block:'
 HEADING_SIZE = 22
 LABEL_SIZE = 16
 TITLE_SIZE = 24
@@ -49,7 +51,6 @@ VAULT_COLUMNS = (820.0, 928.0, 1165.0, 1370.0, 1505.0)
 VAULT_SPLIT = 355.0
 PIT: Box = (855.0, 292.0, 1465.0, 420.0)
 AXIS_Y = 355.0
-VAULT_LINES = (928.0, 1165.0, 1370.0)
 DOCK_LABELS = (('Docks1', (395.0, 165.0)), ('Docks2', (420.0, 395.0)), ('Docks3', (535.0, 245.0)),
                ('Docks4', (535.0, 445.0)), ('Docks5', (625.0, 345.0)), ('Docks6', (630.0, 545.0)))
 VAULT_LABELS = (('Vault1', (865.0, 170.0)), ('Vault2', (1120.0, 170.0)), ('Vault3', (1190.0, 170.0)),
@@ -57,27 +58,57 @@ VAULT_LABELS = (('Vault1', (865.0, 170.0)), ('Vault2', (1120.0, 170.0)), ('Vault
                 ('Vault7', (1190.0, 530.0)), ('Vault8', (1400.0, 530.0)))
 
 
-def _section_boxes() -> List[Tuple[str, Box]]:
-    """Each section's box, the ones in front first: a click on a hidden part of a layer finds the layer over it."""
+@dataclass(frozen=True)
+class Layout:
+    """What a size of haven shows: the layers of the Docks, front first, as (index in LAYERS, blocks across each half of
+    the layer), and the columns of the Vault (0: the whole Vault is one block; else two blocks to a column)."""
+    layers: Tuple[Tuple[int, int], ...]
+    vault_columns: int
+
+
+FIRST_LAYOUT = Layout(((2, 1), (1, 1), (0, 1)), 4)  # the sizes not set yet
+LAYOUTS: Dict[int, Layout] = {7: Layout(((2, 1),), 0), 8: Layout(((2, 2), (1, 1)), 4),
+                              9: Layout(((2, 2), (1, 1), (0, 1)), 8)}
+
+
+def _vault_edges(columns: int) -> List[float]:
+    """The x of the edges of the Vault's columns: those of the drawing for four, else equal columns, so that each has
+    about as many buildings."""
+    if columns == len(VAULT_COLUMNS) - 1:
+        return list(VAULT_COLUMNS)
+    return [VAULT[0] + (VAULT[2] - VAULT[0]) * i / columns for i in range(columns + 1)]
+
+
+def _blocks_of(layout: Layout) -> List[Tuple[str, Box]]:
+    """Each block's box, the ones in front first: a click on a hidden part of a layer finds the layer over it. The
+    Docks are numbered from the front layer, its north half west to east, then its south half."""
     boxes: List[Tuple[str, Box]] = []
-    for (x0, y0, x1, y1), split, north, south, _, _ in reversed(LAYERS):
-        boxes += [(north, (x0, y0, x1, split)), (south, (x0, split, x1, y1))]
-    for i in range(4):
-        boxes.append((f'Vault{i + 1}', (VAULT_COLUMNS[i], VAULT[1], VAULT_COLUMNS[i + 1], VAULT_SPLIT)))
-        boxes.append((f'Vault{i + 5}', (VAULT_COLUMNS[i], VAULT_SPLIT, VAULT_COLUMNS[i + 1], VAULT[3])))
+    for index, across in layout.layers:
+        (x0, y0, x1, y1), split = LAYERS[index][:2]
+        width = (x1 - x0) / across
+        for top, bottom in ((y0, split), (split, y1)):
+            for k in range(across):
+                boxes.append((f'Docks{len(boxes) + 1}', (x0 + k * width, top, x0 + (k + 1) * width, bottom)))
+    if layout.vault_columns:
+        edges = _vault_edges(layout.vault_columns)
+        for i in range(layout.vault_columns):
+            boxes.append((f'Vault{i + 1}', (edges[i], VAULT[1], edges[i + 1], VAULT_SPLIT)))
+            boxes.append((f'Vault{i + 1 + layout.vault_columns}', (edges[i], VAULT_SPLIT, edges[i + 1], VAULT[3])))
+    else:
+        boxes.append(('Vault', VAULT))
     return boxes
 
 
-SECTION_BOXES: List[Tuple[str, Box]] = _section_boxes()
-
-
 class HavenMap:
-    """The sections of a haven's map (HAVEN_SECTIONS), drawn from the haven's seed. Used as RingMap is by the Stroll:
-    `places` are what can be chosen, `choose_at` a click's section, `draw` the map."""
+    """The blocks of a haven's map for its size (see Layout), drawn from the haven's seed. Used as RingMap is by the
+    Stroll: `places` are what can be chosen (the blocks of Outpost.HAVEN_BLOCKS), `choose_at` a click's block, `draw`
+    the map."""
 
-    def __init__(self, seed: int) -> None:
+    def __init__(self, seed: int, size: int) -> None:
         self.seed: int = seed
-        self.places: Tuple[str, ...] = HAVEN_SECTIONS
+        self.layout: Layout = LAYOUTS.get(size, FIRST_LAYOUT)
+        self._boxes: List[Tuple[str, Box]] = _blocks_of(self.layout)
+        self.places: Tuple[str, ...] = tuple(name for name, _ in self._boxes)
         self._plan: Optional[pygame.Rect] = None  # the drawing's rectangle as last drawn, on the screen
         self._scale: float = 1.0  # pixels a unit of the drawing, and its origin, in the drawing's rectangle
         self._left: float = 0.0
@@ -95,7 +126,7 @@ class HavenMap:
             return None
         x = (position[0] - self._plan.left - self._left) / self._scale
         y = (position[1] - self._plan.top - self._top) / self._scale
-        return next((name for name, (x0, y0, x1, y1) in SECTION_BOXES if x0 <= x <= x1 and y0 <= y <= y1), None)
+        return next((name for name, (x0, y0, x1, y1) in self._boxes if x0 <= x <= x1 and y0 <= y <= y1), None)
 
     def draw(self, surface: pygame.Surface, area: pygame.Rect, focus: Optional[str],
              mouse: Optional[Tuple[int, int]] = None) -> None:
@@ -124,19 +155,27 @@ class HavenMap:
             surface.blit(self._lit[1], plan.topleft)
         if focus is not None:
             surface.blit(self._edge(focus, plan.size), plan.topleft)
-        for text, at in DOCK_LABELS + VAULT_LABELS:
+        for text, at in self._labels():
             label = title_font(LABEL_SIZE).render(text.lstrip(string.ascii_letters), True, TEXT_COLOR)
-            x, y = self._px(*at)
-            surface.blit(label, (plan.left + x - label.get_width() // 2, plan.top + y - label.get_height() // 2))
+            surface.blit(label, (plan.left + at[0] - label.get_width() // 2,
+                                 plan.top + at[1] - label.get_height() // 2))
         for text, at in (('DOCKS', (60.0, 60.0)), ('VAULT', (840.0, 60.0))):
             surface.blit(title_font(TITLE_SIZE).render(text, True, TEXT_COLOR),
                          (plan.left + self._px(*at)[0], plan.top + self._px(*at)[1]))
+
+    def _labels(self) -> List[Tuple[str, Tuple[int, int]]]:
+        """The numbers shown on the blocks, in pixels of the drawing: placed by hand on the first layout, else at the
+        middle of what each block shows of itself."""
+        if self.layout is FIRST_LAYOUT:
+            return [(text, self._px(*at)) for text, at in DOCK_LABELS + VAULT_LABELS]
+        return [(name, (round(mask.centroid()[0]), round(mask.centroid()[1])))
+                for name, mask in self._visible.items() if name[-1].isdigit()]
 
     def _visible_masks(self, size: Tuple[int, int]) -> Dict[str, pygame.mask.Mask]:
         """Each section's part that is not hidden by a layer or a section in front of it, as a mask of the drawing."""
         claimed = pygame.mask.Mask(size)
         masks: Dict[str, pygame.mask.Mask] = {}
-        for name, box in SECTION_BOXES:
+        for name, box in self._boxes:
             shape = pygame.Surface(size, pygame.SRCALPHA)
             shape.fill((255, 255, 255, 255), self._rect(box))
             visible = pygame.mask.from_surface(shape)
@@ -194,12 +233,14 @@ class HavenMap:
             pygame.draw.line(surface, GRID, self._px(x, EXTENT[1]), self._px(x, EXTENT[3]))
         for y in range(int(EXTENT[1]), int(EXTENT[3]) + 1, 40):
             pygame.draw.line(surface, GRID, self._px(EXTENT[0], y), self._px(EXTENT[2], y))
-        for box, split, _, _, number, square in LAYERS:
-            self._layer(surface, box, split, number, square)
+        across = {index: parts for index, parts in self.layout.layers}
+        for index in sorted(across):
+            box, split, _, _, number, square = LAYERS[index]
+            self._layer(surface, box, split, number, square, across[index])
         self._vault(surface)
         return surface
 
-    def _layer(self, surface: pygame.Surface, box: Box, split: float, number: int, square: bool) -> None:
+    def _layer(self, surface: pygame.Surface, box: Box, split: float, number: int, square: bool, across: int) -> None:
         x0, y0, x1, y1 = box
         self._box(surface, box, BACKGROUND, None)
         if square:
@@ -208,6 +249,9 @@ class HavenMap:
             self._city(surface, (x0, y0, x1, split), random.Random(seeds.derive(self.seed, 'docks', number, 'north')))
             self._city(surface, (x0, split, x1, y1), random.Random(seeds.derive(self.seed, 'docks', number, 'south')))
         pygame.draw.line(surface, LINE, self._px(x0, split), self._px(x1, split), 3)
+        for k in range(1, across):
+            x = x0 + (x1 - x0) * k / across
+            pygame.draw.line(surface, LINE, self._px(x, y0), self._px(x, y1), 3)
         self._box(surface, box, None, LINE, 3)
 
     def _city(self, surface: pygame.Surface, box: Box, rng: random.Random) -> None:
@@ -272,6 +316,8 @@ class HavenMap:
                 ext = rng.randint(16, 34)
                 y = PIT[1] - 8 if above else PIT[3] + 8 - ext
                 self._box(surface, (x, y, x + width, y + ext), BLOCK, FAINT)
+        if not self.layout.vault_columns:
+            return
         pygame.draw.line(surface, LINE, self._px(735.0, AXIS_Y), self._px(1600.0, AXIS_Y), 3)
-        for x in VAULT_LINES:
+        for x in _vault_edges(self.layout.vault_columns)[1:-1]:
             pygame.draw.line(surface, LINE, self._px(x, 160.0), self._px(x, 620.0), 3)

@@ -549,7 +549,8 @@ class SettlementScreenDialog(Dialog):
         listing = _list_in_panel(surface, people, _margin(height))
         if self._ring is not None and (self.settlement.chat_sections() or self.settlement.chat_by_section()):
             font = body_font(max(13, height // 50))
-            caption = font.render(f"Sector: {self._ring}", True, TEXT_COLOR)
+            kind = 'Block' if self.settlement.chat_sections() else 'Sector'  # a haven's blocks; a portal base's sectors
+            caption = font.render(f"{kind}: {self._ring}", True, TEXT_COLOR)
             surface.blit(caption, (listing.left, listing.top))
             line = caption.get_height() + _margin(height) // 2
             listing = pygame.Rect(listing.left, listing.top + line, listing.width, listing.height - line)
@@ -1215,7 +1216,7 @@ class SettlementScreenDialog(Dialog):
         self._ring_map = None
         if BUTTON_LABELS[self.selected] == 'Stroll':
             if sections:
-                self._ring_map = HavenMap(self.settlement.seed)
+                self._ring_map = HavenMap(self.settlement.seed, self.settlement.size)
             elif rings:
                 self._ring_map = RingMap(rings, self.settlement.chat_plan_seed(), self.settlement.chat_by_section())
         self._chat_tags = ChatTags(self._start_tag, self._delete_tag, self._toggle_pin)

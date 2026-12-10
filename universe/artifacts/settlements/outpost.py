@@ -33,9 +33,15 @@ if TYPE_CHECKING:
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 
-# The sections of a haven's map (presentation/dialogs/haven_map.py): Docks1 to Docks6, Vault1 to Vault8.
+# The blocks of a haven's map (presentation/dialogs/haven_map.py, its LAYOUTS), set size by size: a size 7 haven has
+# three, the two of its Docks and its Vault; size 8 has fourteen, HAVEN_SECTIONS: Docks1 to Docks6 (four in the first
+# layer of the Docks, two in the second), Vault1 to Vault8; size 9 has twenty-four: Docks1 to Docks8 (four, two and two
+# by layer), Vault1 to Vault16. The sizes not set yet have the names of size 8.
 HAVEN_SECTIONS: Tuple[str, ...] = (tuple(f"Docks{number}" for number in range(1, 7))
                                    + tuple(f"Vault{number}" for number in range(1, 9)))
+HAVEN_BLOCKS: Dict[int, Tuple[str, ...]] = {
+    7: ('Docks1', 'Docks2', 'Vault'), 8: HAVEN_SECTIONS,
+    9: tuple(f"Docks{number}" for number in range(1, 9)) + tuple(f"Vault{number}" for number in range(1, 17))}
 FOCUS_INTENSITY = 10.0  # a haven's specialists of its focus weigh this many times their frequency in its ideal staff
 
 
@@ -70,7 +76,7 @@ class Outpost(Settlement):
     """
 
     kind = SettlementKind.OUTPOST
-    TBD_FROM_SIZE = 7
+    TBD_FROM_SIZE = 10
     HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
@@ -295,9 +301,9 @@ class Outpost(Settlement):
         return self.planet.surface_type is not SurfaceType.ICE
 
     def chat_sections(self) -> Tuple[str, ...]:
-        """The haven's sections, from the size of a haven on: the Stroll then shows its map and lists the people of the
-        section the pilot chooses (see chat_place_of)."""
-        return HAVEN_SECTIONS if self.size >= self.HAVEN_FROM_SIZE else ()
+        """The haven's blocks (HAVEN_BLOCKS), from the size of a haven on: the Stroll then shows its map and lists the
+        people of the block the pilot chooses (see chat_place_of)."""
+        return HAVEN_BLOCKS.get(self.size, HAVEN_SECTIONS) if self.size >= self.HAVEN_FROM_SIZE else ()
 
     def chat_place_of(self, person: Person) -> Optional[str]:
         """Where a person lives and works, for the haven's map (see haven_section_of); the base's rule elsewhere."""
@@ -306,12 +312,13 @@ class Outpost(Settlement):
         return self.haven_section_of(person.seed)
 
     def haven_section_of(self, seed: int) -> str:
-        """The section of the household of the resident with `seed`: every household has one, all its members share
-        it. It is drawn from the household's seed (Residents.household_seed), every section alike."""
+        """The block of the household of the resident with `seed`: every household has one, all its members share it.
+        It is drawn from the household's seed (Residents.household_seed), every block alike."""
         self.generate_staff()
         household = self.staffing.residents.household_seed(seed)
         draw = random.Random(seeds.derive(household, 'haven section'))
-        return HAVEN_SECTIONS[draw.randrange(len(HAVEN_SECTIONS))]
+        blocks = self.chat_sections()
+        return blocks[draw.randrange(len(blocks))]
 
     def residency_line(self, person: Person) -> str:
         return (f"Outpost {self.name}, planet {self.planet.name}"

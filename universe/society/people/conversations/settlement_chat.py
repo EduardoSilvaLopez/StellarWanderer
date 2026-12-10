@@ -2227,18 +2227,23 @@ class SettlementChat(Conversation):
                 ),
             )
         if soc < 20:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+                "They made this <point around>.",
+                "They listen to the walls. I get that.",
             ])
         if soc < 80:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+                "They are romantic people, I tell you. They way to enjoy life is not ours.",
+                "Don't underestimate them. Real engineers of the rock and the habitat.",
             ])
-        # TODO: a text of its own for this sociability, the one here is copied
         return my_random.choice([
-            "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+            "I like them. Great people. And with a strange sense of romanticism. The way they see the world, the"
+            " metropolis or the small outpost, is not like ours. They imagine the future, remember the past or can"
+            " read it from the walls.",
+            "Practical people, a bit like the smiths. But I must say, the way they look a wall... that's not how"
+            " a janitor looks at it, and janitors are great too, but... a builder is another level.",
+            "You know how you see a couple of stevedores working and it looks like they are dancing around your ship?"
+            " Well, these guys do it in groups. Our ants, pad in the hand and auriculars, ER glasses and sharp eyes.",
         ])
 
     def talk_bureaucrat(self) -> str:
@@ -2280,18 +2285,16 @@ class SettlementChat(Conversation):
                 ),
             )
         if soc < 20:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+                "Lots of power in few hands.",
             ])
         if soc < 80:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
                 "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
             ])
-        # TODO: a text of its own for this sociability, the one here is copied
         return my_random.choice([
-            "Administration, inspection, requests, complaints... to keep the machine of the Community going.",
+            "Well, they organise it all somehow. Take work away from other people. Project management, inspections"
+            " and audits, complains from anyone. Some love paper, some love digital, but they all love order.",
         ])
 
     def talk_communication_officer(self) -> str:
@@ -2493,7 +2496,7 @@ class SettlementChat(Conversation):
                     "You know our philosophy... practical designs, cheap and robust. But it is not only so, you can"
                     " think about ergonomy and even some decoration here and there. As long as the costs don't"
                     " explode, it is ok. We are no longer in the First Phase, are you?",
-                    "Things here must last. Micrometeoroids, dust, radiation, extreme temperatures, you name it."
+                    "Things must last. Micrometeoroids, dust, radiation, extreme temperatures, you name it."
                     " But I like the challenge. And we are the best. That's why The Shining Throne has to beg to us"
                     " for expansion equipment",
                     "Our industry is the biggest of mankind, and somebody has to keep it like that. Designs, machines,"
@@ -2506,18 +2509,26 @@ class SettlementChat(Conversation):
                 ),
             )
         if soc < 20:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "Design and handle all kinds of machinery, above all heavy industry.",
+                "Design machines.",
+                "Hithel in the factory.",
+                "They made your ship.",
             ])
         if soc < 80:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "Design and handle all kinds of machinery, above all heavy industry.",
+                "They design and handle all kinds of machinery, above all heavy industry.",
+                "They designed and mostly constructed your ship. The little ants in the big factories, surrounded by"
+                " bots.",
+                "Build things meant to last. Not for a beauty prize, mind you, but to be useful. Even if some are also"
+                " quite beautiful, we are not in the First Phase after all.",
             ])
-        # TODO: a text of its own for this sociability, the one here is copied
         return my_random.choice([
-            "Design and handle all kinds of machinery, above all heavy industry.",
+            "They build our machines, things that last. You know we are the best in the network, yes? Well, not on"
+            " glasses and spoons <laugh>. In the things that really matter. Your ship is not there to win a beauty"
+            " contest, is it? It is there to keep you alive.",
+            "You heard of the hidden ones, yes? I mean, somebody must build the nukes for the EAF. And nobody wants"
+            " to imagine if *that* falls in the wrong hands, say some Neomilitarists or even our own radical"
+            " Polyvalents.",
         ])
 
     def talk_farmer(self) -> str:
@@ -3039,7 +3050,6 @@ class SettlementChat(Conversation):
                 (
                     "I test what the miners bring. Samples, measures, numbers. Useful is what counts here.",
                     "Scans are very useful. We must know what is out there, and it is every time something different.",
-                    "From pure scientific theory to engineering research. But but it must have some use.",
                     "Astrocartography. You see those 'scan this, scoop that' missions in the board? That's us.",
                     "I am a biologist. Keep plants, insects and noninses healthy, develop new ones.",
                     "We try to understand every planet. And in a sense, every planet is a universe. You cannot imagine"
@@ -3121,6 +3131,7 @@ class SettlementChat(Conversation):
         if soc < 80:
             # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
+                "From pure scientific theory to engineering research. But it must have some use.",
                 "From pure scientific theory to engineering research. But more of the latter.",
             ])
         # TODO: a text of its own for this sociability, the one here is copied

@@ -78,6 +78,12 @@ FOCUS_TEAM_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
 }
 
 
+# TEMPORARY test switch (search TEST_SIZE_LIMIT to remove it, with its one use in Settlement.__init__): no settlement
+# grows beyond this size, so that the sizes can be tested one by one in a game whose history goes further. None: no
+# limit.
+TEST_SIZE_LIMIT: Optional[int] = 9
+
+
 class Settlement(Updatable):
     """What a settlement does for the pilot's ship, and who works there. Its place (`stellar_position`), its save
     key and the world it is saved with are the subclass's (see Outpost)."""
@@ -136,7 +142,7 @@ class Settlement(Updatable):
         self.seed: int = seed
         # The date of each enlargement in its system's history, from 0 to 1 (the founding) on; the last ones may be
         # still to come. Not saved: the history gives them again.
-        self.enlargement_dates: List[datetime] = list(enlargement_dates)
+        self.enlargement_dates: List[datetime] = list(enlargement_dates)[:TEST_SIZE_LIMIT]
         self.is_altered: bool = False
         self._focus: SettlementFocus = SettlementFocus.RESOURCE_EXTRACTION  # default: a kind sets its own
         self.staffing: Staffing = Staffing(self)  # who works here, hired and retired through the game's history
