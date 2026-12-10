@@ -127,8 +127,6 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-09 (2/14)
 
-> STARTED: Extra time: 218h45'
-
   * talk_: surnemals
   * The Big Megapolis Model: templates, quarters and more. Huge.
   * Haven 9: Enter - THE BIG MEGAPOLIS MODEL.
@@ -136,8 +134,12 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 
 
+> STARTED: Extra time: 218h45' + 17:00 -
+
   * Haven 10: Enter.
   * talk_: teacher (and other TODOs)
+  * talk_: eaf
+  * Extract science from talk_ into wiki.
 
 
 

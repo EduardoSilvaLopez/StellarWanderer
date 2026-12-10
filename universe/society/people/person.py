@@ -302,7 +302,8 @@ class Person:
         without a job (a pseudo-role: a minor, `dependent` under 16, or UNEMPLOYED). Born before their role, their
         ethnicity does not lean to it; a child born in a household takes what its Heritage says from its progenitors,
         whom `progenitor` gives by their seed. The role's nudges and the retirement come with the hire, as for the
-        staff. One `born_here` was born into a household of `residency`, which is their birthplace."""
+        staff. One `born_here` was born into a household of `residency`, which is their birthplace. The Core is
+        the life's own, not drawn again: a societal template's people have the traits that drove their society."""
         person: Person = cls.__new__(cls)
         my_random = random.Random(life.seed)
         person.seed = life.seed
@@ -312,7 +313,8 @@ class Person:
         entity: political_entity.PoliticalEntity | None = residency.stellar_system.political_entity
         assert entity is not None, "Settlements, and so their people, exist only in systems with a political entity"
         person.entity = entity
-        person._take_core(_roll_core(life.seed, my_random, life.looks, life.degree))
+        _roll_core(life.seed, my_random, life.looks, life.degree)  # drawn only to leave the later draws unchanged
+        person._take_core(life.core)
         person._roll_identity(my_random, born_before_role=True)
         person._roll_traits(my_random, dependent=dependent)
         if life.heritage is not None:
@@ -323,6 +325,23 @@ class Person:
         person._roll_end(my_random)
         person._init_state(residency)
         person._apply_alterations()
+        return person
+
+    @classmethod
+    def listed_from_life(cls, life: Life, entity: political_entity.PoliticalEntity, role: Role, hired_at: datetime,
+                         progenitor: Callable[[int], Person], dependent: bool = False) -> Person:
+        """Only what a list of people shows (name, surname, age, role): the same draws as `from_life` up to the name and
+        no more, so that the name is the one the full Person will have when they are spoken to."""
+        person: Person = cls.__new__(cls)
+        my_random = random.Random(life.seed)
+        person.seed, person.role, person.dob = life.seed, role, life.dob
+        person.hired_at, person.entity = hired_at, entity
+        _roll_core(life.seed, my_random, life.looks, life.degree)  # drawn only to leave the later draws unchanged
+        person._take_core(life.core)
+        person._roll_identity(my_random, born_before_role=True)
+        person._roll_traits(my_random, dependent=dependent)
+        if life.heritage is not None:
+            person._inherit(life.heritage, progenitor, my_random)
         return person
 
     @classmethod

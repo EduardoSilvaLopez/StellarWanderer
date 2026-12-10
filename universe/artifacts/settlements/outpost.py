@@ -11,6 +11,7 @@ from common.vector3 import Vector3
 
 from universe.structure import seeds
 from universe.artifacts.settlements.focus_weights import FocusReason, focus_reasons, focus_weights
+from universe.artifacts.settlements.haven_sectors import HavenSectors
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COORDINATOR, ENGINEER, FARMER, CHIEF_KOMISAR, \
@@ -36,12 +37,15 @@ __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 # The blocks of a haven's map (presentation/dialogs/haven_map.py, its LAYOUTS), set size by size: a size 7 haven has
 # three, the two of its Docks and its Vault; size 8 has fourteen, HAVEN_SECTIONS: Docks1 to Docks6 (four in the first
 # layer of the Docks, two in the second), Vault1 to Vault8; size 9 has twenty-four: Docks1 to Docks8 (four, two and two
-# by layer), Vault1 to Vault16. The sizes not set yet have the names of size 8.
+# by layer), Vault1 to Vault16. From size 10 a haven has more sectors: its core is the Docks (Docks1 to Docks18: nine,
+# four, four and one by layer) and the people of the Vault come from a template sector. The sizes not set yet have the
+# names of size 8.
 HAVEN_SECTIONS: Tuple[str, ...] = (tuple(f"Docks{number}" for number in range(1, 7))
                                    + tuple(f"Vault{number}" for number in range(1, 9)))
 HAVEN_BLOCKS: Dict[int, Tuple[str, ...]] = {
     7: ('Docks1', 'Docks2', 'Vault'), 8: HAVEN_SECTIONS,
-    9: tuple(f"Docks{number}" for number in range(1, 9)) + tuple(f"Vault{number}" for number in range(1, 17))}
+    9: tuple(f"Docks{number}" for number in range(1, 9)) + tuple(f"Vault{number}" for number in range(1, 17)),
+    10: tuple(f"Docks{number}" for number in range(1, 19))}
 FOCUS_INTENSITY = 10.0  # a haven's specialists of its focus weigh this many times their frequency in its ideal staff
 
 
@@ -110,7 +114,8 @@ class Outpost(Settlement):
     NEW_DOCKS_CENTRAL_X = 0.0
     NEW_DOCKS_LINK_X = 27.0
     NEW_DOCKS_SECOND_X = 54.0
-    BIG_PAD_CENTRE = (-60.0, -40.0)  # m, (x, z); there is room for a second one in front of it
+    BIG_PADS_FROM_SIZE = 10
+    BIG_PAD_CENTRES = ((-60.0, -40.0), (-60.0, 12.0))  # m, (x, z): the second one, below the first, from size 10
     BIG_PAD_SIDE = 44.0  # m, the square apron
     BIG_PAD_RADIUS = 20.0  # m, to the middle of the outer ring
     ANNEX_FROM_SIZE = 3
@@ -175,6 +180,8 @@ class Outpost(Settlement):
     FOCUS_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
         focus: dict.fromkeys(roles, FOCUS_INTENSITY) for focus, roles in _FOCUS_SPECIALISTS.items()
     }
+    # Researchers are rare (frequency 1 against 20), so a research haven needs ten times the intensity to show.
+    FOCUS_WEIGHTS[SettlementFocus.RESEARCH] = {RESEARCHER: 10 * FOCUS_INTENSITY}
 
     def __init__(self, planet: RockyWorld, number: int, saved_alterations: Optional[dict],
                  enlargement_dates: list[datetime]) -> None:
@@ -305,11 +312,20 @@ class Outpost(Settlement):
         people of the block the pilot chooses (see chat_place_of)."""
         return HAVEN_BLOCKS.get(self.size, HAVEN_SECTIONS) if self.size >= self.HAVEN_FROM_SIZE else ()
 
+    @cached_property
+    def sectors(self) -> HavenSectors:
+        """The sectors made from a template, from size 10 (the core is the Docks)."""
+        return HavenSectors(self)
+
+    def chat_sector_people(self, place: str) -> Optional[List[Person]]:
+        import game_environment as gem  # local: the environment imports the galaxy
+        return self.sectors.people(place, gem.current_environment.date_time)
+
     def chat_place_of(self, person: Person) -> Optional[str]:
         """Where a person lives and works, for the haven's map (see haven_section_of); the base's rule elsewhere."""
         if not self.chat_sections():
             return super().chat_place_of(person)
-        return self.haven_section_of(person.seed)
+        return self.sectors.block_of(person) or self.haven_section_of(person.seed)
 
     def haven_section_of(self, seed: int) -> str:
         """The block of the household of the resident with `seed`: every household has one, all its members share it.
@@ -353,6 +369,10 @@ class Outpost(Settlement):
     @property
     def has_new_docks(self) -> bool:
         return self.size >= self.NEW_DOCKS_FROM_SIZE
+
+    def big_pad_centres(self) -> List[Tuple[float, float]]:
+        """The centres of the big pads of the new Docks, (x, z) in the outpost's frame."""
+        return list(self.BIG_PAD_CENTRES if self.size >= self.BIG_PADS_FROM_SIZE else self.BIG_PAD_CENTRES[:1])
 
     def blocks(self) -> List[Tuple[float, float, float, float, float]]:
         """The buildings of the surface complex in the outpost's frame, each as (x0, x1, z0, z1, height)."""

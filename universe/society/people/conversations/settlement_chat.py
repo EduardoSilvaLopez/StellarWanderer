@@ -2587,18 +2587,23 @@ class SettlementChat(Conversation):
                 ),
             )
         if soc < 20:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones.",
+                "Food. Luminaria. Domouses.",
+                "Algae. Crops. Orchrads. Pot.",
+                "Noninses. Insects. Booze.",
             ])
         if soc < 80:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
                 "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones.",
+                "They do the funny things... booze, pot...",
+                "The Luminaria is what I like the most. At night it looks beautiful, all the colors...",
             ])
-        # TODO: a text of its own for this sociability, the one here is copied
         return my_random.choice([
-            "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones.",
+            "They care about everything living, I would say. The crop plantations, champignons,  the herbs"
+            " hydroponics, fruit orchards, algae... to eat, to decorate, medicine... and well, booze too."
+            " And the other stuff. I am vegan. Let's forget that part, ok?",
+            "They care about everything living, I would say. Plants, insects, noninses, our domouses but also"
+            " the tasty ones. I love a good sandwich of demomlette with champignons. Yummy!",
         ])
 
     def talk_gunner(self) -> str:
@@ -3041,7 +3046,7 @@ class SettlementChat(Conversation):
             return self.talk_of_own_role(
                 (
                     "Trying to be practical.",
-                    "Astrocartography. We look around.",
+                    "Cartography. We look around.",
                     "Mineralogy. I like minerals. They don't talk <looks at you>.",
                     "I love bugs <stares at you>. Crawling ones.",
                     "Botanic. Plants don't talk.",
@@ -3050,7 +3055,7 @@ class SettlementChat(Conversation):
                 (
                     "I test what the miners bring. Samples, measures, numbers. Useful is what counts here.",
                     "Scans are very useful. We must know what is out there, and it is every time something different.",
-                    "Astrocartography. You see those 'scan this, scoop that' missions in the board? That's us.",
+                    "Cartography. You see those 'scan this, scoop that' missions in the board? That's us.",
                     "I am a biologist. Keep plants, insects and noninses healthy, develop new ones.",
                     "We try to understand every planet. And in a sense, every planet is a universe. You cannot imagine"
                     " how different every single one is from any other - moons included.",
@@ -3067,7 +3072,7 @@ class SettlementChat(Conversation):
                 (
                     "Biology, in my case. We try to keep the noninses healthy, develop new species, also plants in"
                     " collaboration with the farmers. Speak with the farmers. They can tell you a lot of things.",
-                    "Astrocartography. People outside the field tend to think every rocky planet is more or less the"
+                    "Cartography. People outside the field tend to think every rocky planet is more or less the"
                     " same, maybe saving the ice ones. In reality, every planet has its own singular story, depending"
                     " on so many factors that you will never, ever, find two planets which are really 'the same'.",
                     "Mineralogy. If you started as a miner, you know what I am talking about. Those missions about"
@@ -3094,7 +3099,7 @@ class SettlementChat(Conversation):
                     " adventurers or the civil war, even the Charismatic Revolution has some documents. But... PreDis?"
                     " That's really hard. Digital archives got corrupted, lots of knowledge is lost. Was there really"
                     " a Democratic Popular Republic which was no democracy, not popular and not a republic? Who was"
-                    " Stalin Hitler? Maybe we will never know.",
+                    " Hitler Stalin? Maybe we will never know.",
                     "I am an historian. My field is PreDis, the history on Earth and the Alpha and the two colonies."
                     " It is a huge fields, thousands of years of history of a full planet much larger than the Moon."
                     " You would not believe how much we lost with the Disaster.",
@@ -3103,40 +3108,39 @@ class SettlementChat(Conversation):
                     " PreDis technology. The first generations were very different from each other, and the"
                     " Proto-Surnemalism was very different from what happened later.",
                     "I am an historian. Second century. From Carela... Carelia is the city, she was Carela... to the"
-                    " rise of Elitism, Saganism... that's the early Militarism... to the Concessions, Sánchez"
-                    " Shilníkov and the rest.",
+                    " rise of Elitism, Saganism... that's the early Militarism... to the Concessions, Sanchez"
+                    " Shilnikov and the rest.",
                     "I am an historian. Third century, basically, the golden age of Militarism, the expansion around"
                     " the moon, the first semi-transparent domes... that kind of stuff. In a way, those years the"
                     " whole mankind was strangely similar to our Community. Chen-Ning was the end, of course. 290.",
-                    "I am an historian. Third century, basically, the golden age of Militarism, the expansion around"
-                    " the moon, the first semi-transparent domes... that kind of stuff. In a way, those years the"
-                    " whole mankind was strangely similar to our Community. Chen-Ning was the end, of course. 290.",
-                    "I am an historian. Fourth century, well, from Chen-Ning, to the Surnemalism you and me would"
+                    "I am an historian. Fourth century, well, from Chen-Ning to the Surnemalism you and me would"
                     " recognize, and the emergence of Federalism. Yes, that Federalism, 'Cultural Parallax' is from"
                     " that time, you though it was older, yes?",
-                    "It's history for me. I specialise in the war, the Exterminating Mother's War of course, and"
+                    "It's history for me. I specialise in the war, the Exterminating Mother's War, and"
                     " the Rush. But you must study the brutal conflicts between Federalists and Militarists in the"
-                    " years prior to understand how this affected us. We were in the brink of a war by ourselves"
+                    " years prior to understand how this affected us. We were in the brink of a civil war"
                     " when she appeared.",
                     "I am an historian of our Community. Starting with Catherine Fan... by the way, it's Catherine,"
                     " not really 'Kaiselin'... to the Diversification and then, well, current affairs. From an"
-                    " historical perspective. I try to remain neutral.",
+                    " historical perspective. I try to remain neutral but, let's say, I am no Prepper.",
                 ),
             )
         if soc < 20:
-            # TODO: a text of its own for this sociability, the one here is copied
-            return my_random.choice([
-                "From pure scientific theory to engineering research. But more of the latter.",
+            return my_random.choice([  # TODO: Bring this into the wiki - sciences.
+                "Cartographers. Politicians. Biologists.",
+                "Pychologists. Nanologists. Geologists.",
+                "Mineralogues. Memeticists. Philosophers.",
+                "Historians. Mathematicians. Sociologists.",
             ])
         if soc < 80:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
                 "From pure scientific theory to engineering research. But it must have some use.",
                 "From pure scientific theory to engineering research. But more of the latter.",
             ])
-        # TODO: a text of its own for this sociability, the one here is copied
         return my_random.choice([
-            "From pure scientific theory to engineering research. But more of the latter.",
+            "Well, they study everything, yes? From the nanologists designing new materials to the the politicians"
+            " investigating how we can organise better. Biologists, memeticists, cartographers... talk with them,"
+            " every one has a story to tell, specially the historians.",
         ])
 
     def talk_ringmaster(self) -> str:
@@ -3288,7 +3292,7 @@ class SettlementChat(Conversation):
                 ),
                 (
                     "To take ores from miner pilots, from our own mines, from scavengers. We are chemists, we are"
-                    " conjurers. Fournances with the temperature of the corona. What comes out is mostly parts."
+                    " conjurers. Foundries with the temperature of the corona. What comes out is mostly parts."
                     " the things a 3D printer cannot build.",
                     "The nanotechnological revolution is here. No longer blind tapping, now we understand the"
                     " structures and we are using them. Get ready for new materials - soon. It's a good time to be"
@@ -3308,24 +3312,21 @@ class SettlementChat(Conversation):
                 ),
             )
         if soc < 20:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts "
-                    "or ingots. It is not only melting, they use chemicals. The products go to industry, "
-                    "construction...",
+                "Foundries, metals, alloys. <Eyes shining>",
+                "They smell.",
+                "Dangerous job.",
             ])
         if soc < 80:
-            # TODO: a text of its own for this sociability, the one here is copied
             return my_random.choice([
-                "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts "
-                    "or ingots. It is not only melting, they use chemicals. The products go to industry, "
-                    "construction...",
+                "Foundries as hot as a star's core. They make the parts everbody else uses.",
+                "Not only foundries, they use chemical and electrical methods too. They make the domes.",
+                "Be careful when you visit them. Do what they say. And don't bring the kids this time.",
             ])
-        # TODO: a text of its own for this sociability, the one here is copied
         return my_random.choice([
             "They use raw ore, minerals, rocks but also scavengers and imports, to transform them into parts "
-                "or ingots. It is not only melting, they use chemicals. The products go to industry, "
-                "construction...",
+            "or ingots. It is not only melting, they use chemicals. The products go to industry, "
+            "construction...",
         ])
 
     def talk_stevedore(self) -> str:

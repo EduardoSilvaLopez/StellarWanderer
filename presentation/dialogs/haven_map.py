@@ -6,7 +6,11 @@ size by size, with the blocks of Outpost.HAVEN_BLOCKS: size 7 has the top layer 
 Vault in one; size 8 two layers (four blocks, then two) and the Vault in eight; size 9 three layers (four, two and
 two blocks) and the Vault in sixteen; the others have the first layout (three layers of two blocks and the Vault in
 eight) until they are set. The streets and buildings are drawn from the
-seed of the haven. A click chooses the block under the mouse, which is lit; the keyboard focus outlines one."""
+seed of the haven. A click chooses the block under the mouse, which is lit; the keyboard focus outlines one.
+
+From size 10 a haven has more than one sector (SECTOR_LAYOUTS): the map first shows the sectors, the Docks and the
+Vault (with the tunnels), and a click on one opens the map of its blocks (`enter`, `leave`). Sketches:
+temp/ideas/haven_size10."""
 
 from __future__ import annotations
 import random
@@ -25,6 +29,8 @@ HEADING = 'Select Block:'
 HEADING_SIZE = 22
 LABEL_SIZE = 16
 TITLE_SIZE = 24
+SECTOR_TITLE_SIZE = 36  # the name of the haven, or of the sector, above its map
+SECTOR_NAME_SIZE = 30  # the names of the sectors on the general map
 MARGIN = 16
 HEADING_BAND = 48  # px, above the drawing
 LIT_ALPHA = 70  # of the accent, filling the section under the mouse
@@ -58,6 +64,29 @@ VAULT_LABELS = (('Vault1', (865.0, 170.0)), ('Vault2', (1120.0, 170.0)), ('Vault
                 ('Vault7', (1190.0, 530.0)), ('Vault8', (1400.0, 530.0)))
 
 
+# What a haven with several sectors shows (size 10 and up): the layers of the Docks as (columns, rows) of blocks, the
+# upper one first, and the columns of the pit (two rows of blocks); each tunnel is one block.
+@dataclass(frozen=True)
+class SectorMaps:
+    layers: Tuple[Tuple[int, int], ...]
+    pit_columns: int
+
+
+SECTOR_LAYOUTS: Dict[int, SectorMaps] = {10: SectorMaps(((3, 3), (2, 2), (2, 2), (1, 1)), 8)}
+BLOCK_UNIT = 140.0  # the side of a block of the Docks, in the units of the drawing
+LAYER_ORIGINS = ((60.0, 60.0), (540.0, 60.0), (60.0, 540.0), (540.0, 540.0))  # a square: upper, second, third, bottom
+LAYER_TITLES = ('Upper layer', 'Second layer', 'Third layer', 'Bottom layer')
+DOCKS_EXTENT: Box = (0.0, 0.0, 880.0, 880.0)
+VAULT_EXTENT: Box = (560.0, 110.0, 1790.0, 600.0)
+TUNNEL_LENGTH = 220.0
+TUNNEL_HEIGHT = 70.0
+GENERAL_EXTENT: Box = (0.0, 0.0, 1700.0, 640.0)
+GENERAL_DOCKS: Box = (60.0, 170.0, 360.0, 470.0)  # the upper layer only, plain
+GENERAL_PIT: Box = (1000.0, 170.0, 1400.0, 470.0)
+GENERAL_TUNNEL = 60.0  # the height of a tunnel on the general map
+SECTOR_HEADING_BAND = 72  # px, above the drawing: the name of the haven or of the sector, and what to do
+
+
 @dataclass(frozen=True)
 class Layout:
     """What a size of haven shows: the layers of the Docks, front first, as (index in LAYERS, blocks across each half of
@@ -69,6 +98,10 @@ class Layout:
 FIRST_LAYOUT = Layout(((2, 1), (1, 1), (0, 1)), 4)  # the sizes not set yet
 LAYOUTS: Dict[int, Layout] = {7: Layout(((2, 1),), 0), 8: Layout(((2, 2), (1, 1)), 4),
                               9: Layout(((2, 2), (1, 1), (0, 1)), 8)}
+
+
+def _centre(box: Box) -> Tuple[float, float]:
+    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
 
 
 def _vault_edges(columns: int) -> List[float]:
@@ -104,11 +137,14 @@ class HavenMap:
     Stroll: `places` are what can be chosen (the blocks of Outpost.HAVEN_BLOCKS), `choose_at` a click's block, `draw`
     the map."""
 
-    def __init__(self, seed: int, size: int) -> None:
+    def __init__(self, seed: int, size: int, name: str = '') -> None:
         self.seed: int = seed
-        self.layout: Layout = LAYOUTS.get(size, FIRST_LAYOUT)
-        self._boxes: List[Tuple[str, Box]] = _blocks_of(self.layout)
-        self.places: Tuple[str, ...] = tuple(name for name, _ in self._boxes)
+        self.name: str = name
+        self.sectors: Optional[SectorMaps] = SECTOR_LAYOUTS.get(size)
+        self.layout: Layout = Layout((), self.sectors.pit_columns) if self.sectors else LAYOUTS.get(size, FIRST_LAYOUT)
+        self.view: str = 'general' if self.sectors else 'blocks'  # 'general', 'docks' or 'vault' from size 10
+        self._extent: Box = EXTENT
+        self._boxes: List[Tuple[str, Box]] = []
         self._plan: Optional[pygame.Rect] = None  # the drawing's rectangle as last drawn, on the screen
         self._scale: float = 1.0  # pixels a unit of the drawing, and its origin, in the drawing's rectangle
         self._left: float = 0.0
@@ -119,6 +155,75 @@ class HavenMap:
         self._visible: Dict[str, pygame.mask.Mask] = {}
         self._lit: Optional[Tuple[str, pygame.Surface]] = None  # the lit section and its drawing, kept while it is lit
         self._edges: Dict[str, pygame.Surface] = {}  # the outline of each section's visible part, as drawn for focus
+        self._set_view(self.view)
+
+    @property
+    def places(self) -> Tuple[str, ...]:
+        """What can be chosen now: the sectors, or the blocks (of the whole map, or of the sector opened)."""
+        return tuple(dict.fromkeys(name for name, _ in self._boxes))
+
+    def _set_view(self, view: str) -> None:
+        self.view = view
+        if view == 'blocks':
+            self._extent, self._boxes = EXTENT, _blocks_of(self.layout)
+        elif view == 'general':
+            self._extent = GENERAL_EXTENT
+            self._boxes = [('Docks', GENERAL_DOCKS), ('Vault', GENERAL_PIT)]
+            self._boxes += [('Vault', box) for box in self._general_tunnels()]
+        elif view == 'docks':
+            self._extent, self._boxes = DOCKS_EXTENT, self._dock_blocks()
+        else:
+            self._extent, self._boxes = VAULT_EXTENT, self._vault_blocks()
+        self._base = None
+        self._lit = None
+        self._edges = {}
+
+    def enter(self, place: str) -> bool:
+        """Opens the map of a sector chosen on the general map: True if `place` was one (and nothing is chosen yet)."""
+        if self.view != 'general' or place not in ('Docks', 'Vault'):
+            return False
+        self._set_view(place.lower())
+        return True
+
+    def leave(self) -> bool:
+        """Back from the map of a sector to the general map: True if there was one open."""
+        if self.view not in ('docks', 'vault'):
+            return False
+        self._set_view('general')
+        return True
+
+    def _general_tunnels(self) -> Tuple[Box, Box]:
+        middle = (GENERAL_DOCKS[1] + GENERAL_DOCKS[3]) / 2
+        return ((GENERAL_DOCKS[2], middle - GENERAL_TUNNEL / 2, GENERAL_PIT[0], middle + GENERAL_TUNNEL / 2),
+                (GENERAL_PIT[2], middle - GENERAL_TUNNEL / 2, GENERAL_PIT[2] + 230.0, middle + GENERAL_TUNNEL / 2))
+
+    def _dock_blocks(self) -> List[Tuple[str, Box]]:
+        """The blocks of the Docks, numbered layer by layer, each layer row by row."""
+        assert self.sectors is not None
+        boxes: List[Tuple[str, Box]] = []
+        for (columns, rows), (x, y) in zip(self.sectors.layers, LAYER_ORIGINS):
+            for row in range(rows):
+                for column in range(columns):
+                    left, top = x + column * BLOCK_UNIT, y + row * BLOCK_UNIT
+                    boxes.append((f'Docks{len(boxes) + 1}', (left, top, left + BLOCK_UNIT, top + BLOCK_UNIT)))
+        return boxes
+
+    def _vault_blocks(self) -> List[Tuple[str, Box]]:
+        """The blocks of the Vault: the pit's north row, its south row, then the two tunnels."""
+        assert self.sectors is not None
+        columns = self.sectors.pit_columns
+        edges = _vault_edges(columns)
+        boxes: List[Tuple[str, Box]] = [(f'Vault{i + 1}', (edges[i], VAULT[1], edges[i + 1], VAULT_SPLIT))
+                                        for i in range(columns)]
+        boxes += [(f'Vault{i + 1 + columns}', (edges[i], VAULT_SPLIT, edges[i + 1], VAULT[3])) for i in range(columns)]
+        for number, box in enumerate(self._vault_tunnels(), 2 * columns + 1):
+            boxes.append((f'Vault{number}', box))
+        return boxes
+
+    @staticmethod
+    def _vault_tunnels() -> Tuple[Box, Box]:
+        top, bottom = AXIS_Y - TUNNEL_HEIGHT / 2, AXIS_Y + TUNNEL_HEIGHT / 2
+        return (VAULT[0] - TUNNEL_LENGTH, top, VAULT[0], bottom), (VAULT[2], top, VAULT[2] + TUNNEL_LENGTH, bottom)
 
     def choose_at(self, position: Tuple[int, int]) -> Optional[str]:
         """The section under `position`, as last drawn, or None."""
@@ -133,9 +238,18 @@ class HavenMap:
         """The map in `area`: `focus` is the section the keyboard is on, if any; the one under `mouse` is lit."""
         pygame.draw.rect(surface, ROW_FILL, area)
         pygame.draw.rect(surface, ACCENT_DIM, area, 1)
-        surface.blit(title_font(HEADING_SIZE).render(HEADING, True, ACCENT), (area.left + MARGIN, area.top + MARGIN))
-        plan = pygame.Rect(area.left + MARGIN, area.top + HEADING_BAND, area.width - 2 * MARGIN,
-                           area.height - HEADING_BAND - MARGIN)
+        band = HEADING_BAND if self.view == 'blocks' else SECTOR_HEADING_BAND
+        if self.view == 'blocks':
+            surface.blit(title_font(HEADING_SIZE).render(HEADING, True, ACCENT),
+                         (area.left + MARGIN, area.top + MARGIN))
+        else:
+            title = {'general': self.name, 'docks': 'Docks', 'vault': 'Vault'}[self.view]
+            heading = title_font(SECTOR_TITLE_SIZE).render(title, True, TEXT_COLOR)
+            surface.blit(heading, (area.left + MARGIN, area.top + MARGIN // 2))
+            if self.view == 'general':
+                surface.blit(title_font(LABEL_SIZE).render('Choose a sector', True, FAINT),
+                             (area.left + MARGIN + 2, area.top + MARGIN // 2 + heading.get_height()))
+        plan = pygame.Rect(area.left + MARGIN, area.top + band, area.width - 2 * MARGIN, area.height - band - MARGIN)
         self._plan = plan
         self._fit(plan.size)
         if self._base is None or self._base_size != plan.size:
@@ -159,17 +273,31 @@ class HavenMap:
             label = title_font(LABEL_SIZE).render(text.lstrip(string.ascii_letters), True, TEXT_COLOR)
             surface.blit(label, (plan.left + at[0] - label.get_width() // 2,
                                  plan.top + at[1] - label.get_height() // 2))
-        for text, at in (('DOCKS', (60.0, 60.0)), ('VAULT', (840.0, 60.0))):
-            surface.blit(title_font(TITLE_SIZE).render(text, True, TEXT_COLOR),
-                         (plan.left + self._px(*at)[0], plan.top + self._px(*at)[1]))
+        if self.view == 'blocks':
+            for text, at in (('DOCKS', (60.0, 60.0)), ('VAULT', (840.0, 60.0))):
+                surface.blit(title_font(TITLE_SIZE).render(text, True, TEXT_COLOR),
+                             (plan.left + self._px(*at)[0], plan.top + self._px(*at)[1]))
+        for text, at in self._captions():
+            label = title_font(LABEL_SIZE).render(text, True, TEXT_COLOR)
+            surface.blit(label, (plan.left + at[0] - label.get_width() // 2,
+                                 plan.top + at[1] - label.get_height() // 2))
 
     def _labels(self) -> List[Tuple[str, Tuple[int, int]]]:
         """The numbers shown on the blocks, in pixels of the drawing: placed by hand on the first layout, else at the
         middle of what each block shows of itself."""
+        if self.view == 'general':
+            return []  # the names of the sectors are drawn with the map
         if self.layout is FIRST_LAYOUT:
             return [(text, self._px(*at)) for text, at in DOCK_LABELS + VAULT_LABELS]
         return [(name, (round(mask.centroid()[0]), round(mask.centroid()[1])))
                 for name, mask in self._visible.items() if name[-1].isdigit()]
+
+    def _captions(self) -> List[Tuple[str, Tuple[int, int]]]:
+        """The texts that are no block's number, in pixels of the drawing: the titles of the Docks' layers."""
+        if self.view != 'docks' or self.sectors is None:
+            return []
+        return [(title, self._px(x + columns * BLOCK_UNIT / 2, y - 18.0))
+                for title, (columns, _), (x, y) in zip(LAYER_TITLES, self.sectors.layers, LAYER_ORIGINS)]
 
     def _visible_masks(self, size: Tuple[int, int]) -> Dict[str, pygame.mask.Mask]:
         """Each section's part that is not hidden by a layer or a section in front of it, as a mask of the drawing."""
@@ -181,7 +309,10 @@ class HavenMap:
             visible = pygame.mask.from_surface(shape)
             visible.erase(claimed, (0, 0))
             claimed.draw(visible, (0, 0))
-            masks[name] = visible
+            if name in masks:  # a place of several boxes (the Vault and its tunnels on the general map)
+                masks[name].draw(visible, (0, 0))
+            else:
+                masks[name] = visible
         return masks
 
     def _edge(self, name: str, size: Tuple[int, int]) -> pygame.Surface:
@@ -203,10 +334,11 @@ class HavenMap:
 
     def _fit(self, size: Tuple[int, int]) -> None:
         """Sets the scale and the origin of the drawing to fit `size` pixels, its extent centred."""
-        width, height = EXTENT[2] - EXTENT[0], EXTENT[3] - EXTENT[1]
+        extent = self._extent
+        width, height = extent[2] - extent[0], extent[3] - extent[1]
         self._scale = min(size[0] / width, size[1] / height)
-        self._left = (size[0] - self._scale * width) / 2.0 - self._scale * EXTENT[0]
-        self._top = (size[1] - self._scale * height) / 2.0 - self._scale * EXTENT[1]
+        self._left = (size[0] - self._scale * width) / 2.0 - self._scale * extent[0]
+        self._top = (size[1] - self._scale * height) / 2.0 - self._scale * extent[1]
 
     def _px(self, x: float, y: float) -> Tuple[int, int]:
         """A point of the drawing, in pixels from the drawing's rectangle."""
@@ -229,16 +361,75 @@ class HavenMap:
         """The blueprint: the grid, the Docks layer by layer, the Vault."""
         surface = pygame.Surface(size)
         surface.fill(BACKGROUND)
-        for x in range(int(EXTENT[0]), int(EXTENT[2]) + 1, 40):
-            pygame.draw.line(surface, GRID, self._px(x, EXTENT[1]), self._px(x, EXTENT[3]))
-        for y in range(int(EXTENT[1]), int(EXTENT[3]) + 1, 40):
-            pygame.draw.line(surface, GRID, self._px(EXTENT[0], y), self._px(EXTENT[2], y))
+        x0, y0, x1, y1 = self._extent
+        for x in range(int(x0) // 40 * 40, int(x1) + 1, 40):
+            pygame.draw.line(surface, GRID, self._px(x, y0), self._px(x, y1))
+        for y in range(int(y0) // 40 * 40, int(y1) + 1, 40):
+            pygame.draw.line(surface, GRID, self._px(x0, y), self._px(x1, y))
+        if self.view == 'general':
+            self._render_general(surface)
+            return surface
+        if self.view == 'docks':
+            self._render_docks(surface)
+            return surface
+        if self.view == 'vault':
+            self._vault(surface)
+            for number, box in enumerate(self._vault_tunnels()):
+                self._tunnel(surface, box, random.Random(seeds.derive(self.seed, 'tunnel', number)))
+            return surface
         across = {index: parts for index, parts in self.layout.layers}
         for index in sorted(across):
             box, split, _, _, number, square = LAYERS[index]
             self._layer(surface, box, split, number, square, across[index])
         self._vault(surface)
         return surface
+
+    def _render_general(self, surface: pygame.Surface) -> None:
+        """The sectors as shapes: the upper layer of the Docks, the pit, and the tunnels that join them, with no wall
+        where a tunnel meets the pit (the tunnel is the way in)."""
+        tunnels = self._general_tunnels()
+        for box in (GENERAL_DOCKS, *tunnels, GENERAL_PIT):
+            self._box(surface, box, PIT_FILL, LINE, 3)
+        for x in (GENERAL_PIT[0], GENERAL_PIT[2]):
+            pygame.draw.line(surface, PIT_FILL, self._px(x, tunnels[0][1] + 1), self._px(x, tunnels[0][3] - 1), 7)
+        for name, centre in (('Docks', _centre(GENERAL_DOCKS)), ('Vault', _centre(GENERAL_PIT))):
+            label = title_font(SECTOR_NAME_SIZE).render(name, True, TEXT_COLOR)
+            surface.blit(label, (self._px(*centre)[0] - label.get_width() // 2,
+                                 self._px(*centre)[1] - label.get_height() // 2))
+
+    def _render_docks(self, surface: pygame.Surface) -> None:
+        """The layers of the Docks, each a city cut into its blocks by lines over it."""
+        assert self.sectors is not None
+        for number, ((columns, rows), (x, y)) in enumerate(zip(self.sectors.layers, LAYER_ORIGINS)):
+            box = (x, y, x + columns * BLOCK_UNIT, y + rows * BLOCK_UNIT)
+            self._box(surface, box, BACKGROUND, None)
+            self._city(surface, box, random.Random(seeds.derive(self.seed, 'docks', number + 1)))
+            for k in range(1, columns):
+                at = x + k * BLOCK_UNIT
+                pygame.draw.line(surface, LINE, self._px(at, y), self._px(at, box[3]), 3)
+            for k in range(1, rows):
+                at = y + k * BLOCK_UNIT
+                pygame.draw.line(surface, LINE, self._px(x, at), self._px(box[2], at), 3)
+            self._box(surface, box, None, LINE, 3)
+
+    def _tunnel(self, surface: pygame.Surface, box: Box, rng: random.Random) -> None:
+        """A tunnel of the Vault: rock, hatched, with its buildings in two rows and a street between them."""
+        x0, y0, x1, y1 = box
+        surface.set_clip(self._rect(box))
+        self._box(surface, box, BACKGROUND, None)
+        for k in range(-200, 400, 14):
+            pygame.draw.line(surface, GRID, self._px(x0 + k, y0), self._px(x0 + k + 70, y1))
+        middle = (y0 + y1) / 2
+        for top, bottom in ((y0 + 8, middle - 8), (middle + 8, y1 - 8)):
+            x = x0 + 8
+            while x < x1 - 8:
+                step = rng.randint(22, 37)
+                if rng.random() < 0.8:
+                    self._box(surface, (x, top, min(x + step - 5, x1 - 8), bottom), BLOCK, FAINT)
+                x += step
+        self._box(surface, (x0 + 4, middle - 6, x1 - 4, middle + 6), STREET, LINE)
+        surface.set_clip(None)
+        self._box(surface, box, None, LINE, 3)
 
     def _layer(self, surface: pygame.Surface, box: Box, split: float, number: int, square: bool, across: int) -> None:
         x0, y0, x1, y1 = box

@@ -643,13 +643,17 @@ class SettlementScreenDialog(Dialog):
         made_from = self._ring_people_of
         if made_from is None or made_from[0] is not people or made_from[1] != self._ring:
             ring = self._ring
-            self._ring_people = [person for person in people if self.settlement.chat_place_of(person) == ring]
+            sector_people = self.settlement.chat_sector_people(ring)  # a sector made from a template has its own
+            self._ring_people = sector_people if sector_people is not None else [
+                person for person in people if self.settlement.chat_place_of(person) == ring]
             self._ring_people_of = (people, ring)
         return self._ring_people
 
     def _choose_ring(self, ring: str) -> None:
         """Chooses a ring or a section on the map: the map goes, and the Stroll lists the people there."""
         audio.play('ui_click')
+        if isinstance(self._ring_map, HavenMap) and self._ring_map.enter(ring):  # a sector: its map opens
+            return
         self._ring = ring
 
     def _back_to_rings(self, event: pygame.event.Event) -> bool:
@@ -665,7 +669,11 @@ class SettlementScreenDialog(Dialog):
         return True
 
     def _ring_event(self, event: pygame.event.Event) -> bool:
-        """The map's events: a click on a ring, or on a section, chooses it. True if the event was used."""
+        """The map's events: a click on a ring, or on a section, chooses it; a right-click on a sector's map goes back
+        to the sectors. True if the event was used."""
+        if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3 and isinstance(self._ring_map, HavenMap)
+                and self._ring_map.leave()):
+            return True
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self._ring_map is not None:
             ring = self._ring_map.choose_at(event.pos)
             if ring is not None:
@@ -1216,7 +1224,7 @@ class SettlementScreenDialog(Dialog):
         self._ring_map = None
         if BUTTON_LABELS[self.selected] == 'Stroll':
             if sections:
-                self._ring_map = HavenMap(self.settlement.seed, self.settlement.size)
+                self._ring_map = HavenMap(self.settlement.seed, self.settlement.size, self.settlement.name)
             elif rings:
                 self._ring_map = RingMap(rings, self.settlement.chat_plan_seed(), self.settlement.chat_by_section())
         self._chat_tags = ChatTags(self._start_tag, self._delete_tag, self._toggle_pin)

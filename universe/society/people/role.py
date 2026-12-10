@@ -188,7 +188,7 @@ RESEARCHER = Role(
     'researcher',
     'Researcher',
     degree_required = True,
-    age_raise=10,
+    age_raise=5,
     reputation_bonus=50,
     personality_bonus=(5, -10, -10),  #loy, emp, soc
     ideal_for=(50, 45, 40),
@@ -267,7 +267,7 @@ CHIEF_CAPTAIN = Role(
     ideal_for=(65, 45, 60),
     shifts=1,
     vacation=0.0,
-    frequency=0.2,
+    frequency=0.1,
     )
 CHIEF_KOMISAR = Role(
     'chief_komisar',

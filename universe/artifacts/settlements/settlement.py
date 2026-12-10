@@ -81,7 +81,7 @@ FOCUS_TEAM_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
 # TEMPORARY test switch (search TEST_SIZE_LIMIT to remove it, with its one use in Settlement.__init__): no settlement
 # grows beyond this size, so that the sizes can be tested one by one in a game whose history goes further. None: no
 # limit.
-TEST_SIZE_LIMIT: Optional[int] = 9
+TEST_SIZE_LIMIT: Optional[int] = 10
 
 
 class Settlement(Updatable):
@@ -536,6 +536,16 @@ class Settlement(Updatable):
                     latest = start if latest is None else max(latest, start)
                     break
         return latest is None or self._is_free(now - latest)
+
+    def is_free_in_shift(self, role: Role, shift: int, now: datetime) -> bool:
+        """Whether somebody of `role` on its `shift` (an index of `role.starts`) is free to be listed at `now`: not
+        working, not resting (see _is_free). For the people whose rota is not kept (see sector.py)."""
+        return self._is_free(now - self._shift_start(now, role.starts[shift]))
+
+    def chat_sector_people(self, place: str) -> Optional[List[Person]]:
+        """The people the Stroll lists in `place` when it belongs to a sector made from a template (see
+        haven_sectors.py); None when the place is the ordinary staff's."""
+        return None
 
     def is_available(self, person: Person, now: datetime) -> bool:
         """Whether `person` is listed for a chat at `now`: not on vacation (the substitute covers their shift), not

@@ -40,8 +40,8 @@ two billboards: the one behind the rear pads, and one standing on its edge besid
 From Outpost.NEW_DOCKS_FROM_SIZE the buildings are the ones of Outpost.blocks, a little redder (REDDER): two blocks of
 the annex's look, each turned to its own pad row with a door in that wall, the central one with the dish and the other
 with the flag, and a link of the old building's look with the masts. The boxes are five sets of their own shapes and
-colours (outpost_yard.docks_box_sets), and the big pad is painted on the concrete, with an iris hatch of metal leaves in
-its middle (the doors) and a low block at each corner.
+colours (outpost_yard.docks_box_sets), and the big pad (two from size 10, one below the other) is painted on the
+concrete, with an iris hatch of metal leaves in its middle (the doors) and a low block at each corner.
 
 Each outpost is built once into GPU buffers (static_mesh.py), in its own frame, and a frame only places and draws
 it; the same buffers are drawn into the shadow cascades. Drawing it vertex by vertex every frame, and again for each
@@ -294,14 +294,14 @@ class Outposts:
 
     @staticmethod
     def _big_pad_meshes(outpost: Outpost) -> List[Tuple[Mesh, str]]:
-        """The big pad's paint, one mesh a layer (see DECAL_LEVELS): the border, the apron, the iris hatch of metal
-        leaves that the pad's doors are, and its rim."""
-        (cx, cz), half, radius = outpost.BIG_PAD_CENTRE, outpost.BIG_PAD_SIDE / 2.0, outpost.BIG_PAD_RADIUS
+        """The big pads' paint, one mesh a layer (see DECAL_LEVELS): the borders, the aprons, the iris hatches of metal
+        leaves that the pads' doors are, and their rims."""
+        half, radius = outpost.BIG_PAD_SIDE / 2.0, outpost.BIG_PAD_RADIUS
 
         def bar(x0: float, x1: float, z0: float, z1: float) -> List[Tuple[float, float]]:
             return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 
-        def circle(inner: float, outer: float) -> List[List[Tuple[float, float]]]:
+        def circle(cx: float, cz: float, inner: float, outer: float) -> List[List[Tuple[float, float]]]:
             def point(k: int, r: float) -> Tuple[float, float]:
                 angle = 2.0 * math.pi * k / RING_SEGMENTS
                 return cx + r * math.cos(angle), cz + r * math.sin(angle)
@@ -309,15 +309,7 @@ class Outposts:
             return [[point(k, r) for k, r in ((step, inner), (step, outer), (step + 1, outer), (step + 1, inner))]
                     for step in range(RING_SEGMENTS)]
 
-        def layer(kind: str, lift: float, polygons: List[Tuple[List[Tuple[float, float]], Tuple[int, int, int]]]
-                  ) -> Tuple[Mesh, str]:
-            quads = Quads()
-            for corners, tint in polygons:
-                quads.add([(x, lift, z) for x, z in corners], normal=(0.0, 1.0, 0.0), colour=tint,
-                          uvs=[_tile_uv(outpost, x, z) for x, z in corners])
-            return quads.mesh(lit=True), kind
-
-        def blade(k: int) -> List[Tuple[float, float]]:
+        def blade(cx: float, cz: float, k: int) -> List[Tuple[float, float]]:
             """One leaf of the iris: from the hub out to the rim, turned a little."""
             step = 2.0 * math.pi / IRIS_BLADES
             first, second = k * step, (k + 1) * step
@@ -329,16 +321,27 @@ class Outposts:
 
             return [at(first, hub), at(first + twist, radius), at(second + twist, radius), at(second, hub)]
 
-        # the metal hatch: alternate leaves in two greys, so that the seams between them show
-        leaves = [(blade(k), IRIS_TINTS[k % 2]) for k in range(IRIS_BLADES)]
-        rim = [(corners, PAD_LINE_TINT) for corners in circle(radius - 0.5, radius + 0.5)]
-        hub = [(corners, HUB_TINT) for corners in circle(0.0, radius * 0.12)]
+        def layer(kind: str, lift: float, polygons: List[Tuple[List[Tuple[float, float]], Tuple[int, int, int]]]
+                  ) -> Tuple[Mesh, str]:
+            quads = Quads()
+            for corners, tint in polygons:
+                quads.add([(x, lift, z) for x, z in corners], normal=(0.0, 1.0, 0.0), colour=tint,
+                          uvs=[_tile_uv(outpost, x, z) for x, z in corners])
+            return quads.mesh(lit=True), kind
+
+        borders, aprons, leaves, rims = [], [], [], []
+        for cx, cz in outpost.big_pad_centres():
+            borders.append((bar(cx - half, cx + half, cz - half, cz + half), BORDER_TINT))
+            aprons.append((bar(cx - half + 0.8, cx + half - 0.8, cz - half + 0.8, cz + half - 0.8), APRON_TINT))
+            # the metal hatch: alternate leaves in two greys, so that the seams between them show
+            leaves += [(blade(cx, cz, k), IRIS_TINTS[k % 2]) for k in range(IRIS_BLADES)]
+            rims += [(corners, PAD_LINE_TINT) for corners in circle(cx, cz, radius - 0.5, radius + 0.5)]
+            rims += [(corners, HUB_TINT) for corners in circle(cx, cz, 0.0, radius * 0.12)]
         return [
-            layer('paint border', 0.05, [(bar(cx - half, cx + half, cz - half, cz + half), BORDER_TINT)]),
-            layer('paint apron', 0.07, [(bar(cx - half + 0.8, cx + half - 0.8, cz - half + 0.8, cz + half - 0.8),
-                                         APRON_TINT)]),
+            layer('paint border', 0.05, borders),
+            layer('paint apron', 0.07, aprons),
             layer('paint disc', 0.09, leaves),
-            layer('paint lines', 0.11, rim + hub),
+            layer('paint lines', 0.11, rims),
         ]
 
     @staticmethod
@@ -484,11 +487,12 @@ class Outposts:
                 for tint, listed in docks_box_sets(outpost.seed):
                     faces(listed, tint=tint)
                 faces(mast_faces(outpost.HEIGHT), shift_z=outpost.NEW_DOCKS_Z, shift_x=outpost.NEW_DOCKS_LINK_X)
-                (big_x, big_z), corner = outpost.BIG_PAD_CENTRE, outpost.BIG_PAD_SIDE / 2.0 - 2.0
-                for side_x in (-1.0, 1.0):
-                    for side_z in (-1.0, 1.0):
-                        faces(tuple(box_faces('steel', big_x + side_x * corner, big_z + side_z * corner,
-                                              (3.0, 0.8, 3.0))))
+                corner = outpost.BIG_PAD_SIDE / 2.0 - 2.0
+                for big_x, big_z in outpost.big_pad_centres():
+                    for side_x in (-1.0, 1.0):
+                        for side_z in (-1.0, 1.0):
+                            faces(tuple(box_faces('steel', big_x + side_x * corner, big_z + side_z * corner,
+                                                  (3.0, 0.8, 3.0))))
             else:
                 if outpost.size >= outpost.REAR_PADS_FROM_SIZE:
                     faces(haven_yard_faces(outpost.seed))

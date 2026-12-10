@@ -3,6 +3,7 @@ keeps of a replayed society so that it can be read at any date without replaying
 project root:
 
     python -m tools.template_format export FILE [--share 0.015] [--seed 0]   replay one template and write FILE (.npz)
+                                                  (for the game: common/resources/templates/<entity>_<n>.npz)
     python -m tools.template_format read FILE                                 sizes, and the time to read a block
     python -m tools.template_format verify FILE                               the record against the replay's answers
 
@@ -30,9 +31,9 @@ from tools import societal_template  # noqa: E402
 from tools.population_model import full  # noqa: E402
 from universe.artifacts.settlements.outpost import Outpost  # noqa: E402
 from universe.society.people.household import years  # noqa: E402
+from universe.society.people.template_record import TemplateRecord  # noqa: E402
 
 NEVER = 2 ** 30  # a day that does not come
-MINOR_AGE_DAYS = 16 * 365
 CHECK_YEARS = (3, 5, 20, 40, 70, 99)
 
 
@@ -157,54 +158,29 @@ def export(path: str, share: float, seed: int) -> None:
           f"{os.path.getsize(path) / 1e6:.2f} MB zipped ({os.path.basename(path)})")
 
 
-def households_at(data: Any, day: int) -> Tuple[np.ndarray, np.ndarray]:
-    """Who is here on `day`, and the household of each: a couple shares one, a minor takes their mother's."""
-    stays = data['stays']
-    here = np.unique(stays[(stays[:, 1] <= day) & (stays[:, 2] > day), 0])
-    household = np.arange(len(data['dob']), dtype=np.int64)
-    couples = data['couples']
-    active = couples[(couples[:, 2] <= day) & (couples[:, 3] > day)]
-    household[active[:, 1]] = household[active[:, 0]]
-    minors = here[(day - data['dob'][here]) < MINOR_AGE_DAYS]
-    mothers = data['parents'][minors, 0]
-    known = mothers >= 0
-    household[minors[known]] = household[mothers[known]]
-    return here, household[here]
-
-
-def block_of(household: np.ndarray, sector_seed: int, blocks: int) -> np.ndarray:
-    """A household's block: a hash of its number and the sector's seed, modulo the number of blocks."""
-    mixed = (household.astype(np.uint64) + np.uint64(sector_seed)) * np.uint64(0x9E3779B97F4A7C15)
-    return ((mixed >> np.uint64(33)) % np.uint64(blocks)).astype(np.int64)
-
-
 def read(path: str) -> None:
-    data = dict(np.load(path))  # read once: an .npz unzips on every access
-    print({name: f"{array.nbytes / 1e6:.2f} MB" for name, array in data.items()})
+    record = TemplateRecord(path)
+    print({name: f"{array.nbytes / 1e6:.2f} MB" for name, array in record.data.items()})
     for years_in in (0, 20, 40, 70, 100):
         day = min(int(years_in * 365.25), _day(societal_template.END))
         started = time.perf_counter()
-        here, household = households_at(data, day)
+        here, household = record.households_at(day)
         blocks = max(1, len(here) // 50)
-        block = block_of(household, 12345, blocks)
+        block = record.block_of(household, 12345, blocks)
         mine = here[block == 3]
         spent = (time.perf_counter() - started) * 1000
         print(f"year {years_in:3d}: {len(here):6d} people, {len(set(household.tolist())):6d} households, "
               f"{blocks:4d} blocks, block 3 has {len(mine)} people, read in {spent:.1f} ms")
 
 
-def working_at(data: Any, day: int) -> np.ndarray:
-    jobs = data['jobs']
-    return np.unique(jobs[(jobs[:, 2] <= day) & (jobs[:, 3] > day), 0])
-
-
 def verify(path: str) -> None:
     """The record against what the replay said at the dates of CHECK_YEARS."""
-    data = dict(np.load(path))
+    record = TemplateRecord(path)
+    data = record.data
     for check_year in CHECK_YEARS:
         day = _day(societal_template.CUT_OFF + years(check_year))
-        here = households_at(data, day)[0]
-        working = np.intersect1d(working_at(data, day), here)
+        here = record.households_at(day)[0]
+        working = np.intersect1d(record.working_at(day), here)
         for name, mine, theirs in (('here', here, data[f'check_here_{check_year}']),
                                    ('working', working, data[f'check_working_{check_year}'])):
             missing, extra = len(np.setdiff1d(theirs, mine)), len(np.setdiff1d(mine, theirs))

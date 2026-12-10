@@ -1,9 +1,10 @@
-"""The outposts and havens seen from beyond the near pass (MAX_DEPTH), where the detailed models are not drawn. Every one
-has its surface complex (a haven's Docks) as a few flat boxes, only as far as COMPLEX_RANGE. A haven also has its
-Vault's roof as a slab arched over the pit, as far as the ground is drawn, grey glass over a plan of what lies under it,
-with its own colours whatever the sun. The pits of the smaller outposts have no far model. Static meshes made once, drawn
-in the terrain's far pass (TerrainGl.draw's `far_extras`), placed on the ground as its shader shows it there
-(TerrainGl.shown_height). Simple on purpose: a few thousand faces a haven, a few dozen an outpost.
+"""The outposts and havens seen from beyond the near pass (MAX_DEPTH), where the detailed models are not drawn.
+Every one has its surface complex (a haven's Docks) as a few flat boxes, only as far as COMPLEX_RANGE. A haven
+also has its Vault's roof as a slab arched over the pit, as far as the ground is drawn, grey glass over a plan of
+what lies under it, with its own colours whatever the sun. The pits of the smaller outposts have no far model.
+Static meshes made once, drawn in the terrain's far pass (TerrainGl.draw's `far_extras`), placed on the ground as
+its shader shows it there (TerrainGl.shown_height). Simple on purpose: a few thousand faces a haven, a few dozen an
+outpost.
 """
 
 from __future__ import annotations
@@ -29,8 +30,8 @@ if TYPE_CHECKING:
 
 COMPLEX_RANGE = 2800.0  # m: the surface complex is drawn this far (the detailed ones end at MAX_DEPTH)
 SLAB_CELLS = (100, 24)  # the slab's cells along and across the pit, each with the colour of what lies under it
-LIFT = (3.0, 0.001, 60.0)  # m: the far ground is coarse, so what stands on it is lifted: a constant, a share of the distance,
-# and at most
+LIFT = (3.0, 0.001, 60.0)  # m: the far ground is coarse, so what stands on it is lifted: a constant, a share of the
+# distance, at most this much.
 GLASS = np.array([150.0, 160.0, 178.0])  # the roof's glass: grey with a hint of blue
 ARC_SHADE = 0.6  # how much darker the slab is at its sides than at its crest
 END_WALL = (120, 120, 126)
@@ -176,8 +177,9 @@ class FarOutposts:
                 for pad_x, pad_z in outpost.pad_centres():
                     FarOutposts._box(quads, pad_x - half, pad_x + half, pad_z - half, pad_z + half, 0.1, PAD)
             if outpost.has_new_docks:
-                (big_x, big_z), side = outpost.BIG_PAD_CENTRE, outpost.BIG_PAD_SIDE / 2.0
-                FarOutposts._box(quads, big_x - side, big_x + side, big_z - side, big_z + side, 0.1, PAD)
+                side = outpost.BIG_PAD_SIDE / 2.0
+                for big_x, big_z in outpost.big_pad_centres():
+                    FarOutposts._box(quads, big_x - side, big_x + side, big_z - side, big_z + side, 0.1, PAD)
             for x0, x1, z0, z1, height in outpost.blocks():
                 FarOutposts._box(quads, x0, x1, z0, z1, height, ANNEX if height > outpost.HEIGHT else BUILDING)
             FarOutposts._complexes[outpost.size] = quads.mesh(lit=True)
