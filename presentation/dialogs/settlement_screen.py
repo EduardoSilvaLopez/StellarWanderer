@@ -222,7 +222,8 @@ class SettlementScreenDialog(Dialog):
     their profile is over the log, which starts with their welcome (OFFICE_WELCOME). An office that lists its people
     (Settlement.office_lists_people, the Komisariat) has a list of them under the buttons instead, as Stroll does:
     nothing
-    starts until a card is selected and a tag pressed."""
+    starts until a card is selected and a tag pressed. A settlement with sectors (Settlement.office_sectors) first
+    shows their map, to choose the sector whose offices (Settlement.offices_in) are shown; a right-click goes back."""
 
     OPEN_SOUND = 'ui_open'
     CLOSE_SOUND = 'ui_close'
@@ -286,7 +287,7 @@ class SettlementScreenDialog(Dialog):
         self._chat_log: Optional[ChatLog] = None  # the chat with the person selected (see _sync_chat_log)
         self._chat_conversation: Optional[SettlementChat] = None  # the conversation the last tag started
         self._chat_areas: List[pygame.Rect] = []  # the three areas of Stroll (tags, log, people), where last drawn
-        self._offices: Tuple[Role, ...] = settlement.offices_at_size(settlement.size)
+        self._offices: Tuple[Role, ...] = settlement.offices_at_size(settlement.size)  # those of the sector chosen
         self._office: int = 0  # the radio group of Offices: the office selected
         # its holder on duty when it was selected, who stays the one chatted with while it is
         self._office_person: Optional[Person] = None
@@ -560,6 +561,9 @@ class SettlementScreenDialog(Dialog):
     def _draw_offices(self, surface: pygame.Surface, right: pygame.Rect, height: int) -> None:
         """Offices: as Stroll, with the office buttons in place of the people, and the profile of the one chatted with
         over the chat log. An office that lists its people has the list under the buttons, and no profile."""
+        if self._awaiting_ring():
+            self._draw_ring_map(surface, right, height)
+            return
         _, conversation, offices = self._layout_chat(surface, right, height)
         margin = _margin(height)
         if self._office_list is not None:
@@ -585,7 +589,9 @@ class SettlementScreenDialog(Dialog):
                                panel.width - 2 * margin, button_height)
             self._office_rects.append(rect)
             focused = self._focus_visible and self._focus == ('office', index)
-            _draw_radio_button(surface, rect, self.settlement.office_name(role), index == self._office, focused, font)
+            sector = self._ring if self.settlement.office_sectors() else None
+            _draw_radio_button(surface, rect, self.settlement.office_name(role, sector), index == self._office, focused,
+                               font)
         if self._office_list is not None:
             below = pygame.Rect(offices.left, panel.bottom + margin, offices.width,
                                 offices.bottom - panel.bottom - margin)
@@ -629,8 +635,9 @@ class SettlementScreenDialog(Dialog):
         self._chat_view.draw(surface, self._chat_log, reply_focus, self._chat_active())
 
     def _awaiting_ring(self) -> bool:
-        """Stroll shows the map of the rings, not its panels, while the settlement has rings and none is chosen yet."""
-        return self._shows_chat() and self._ring_map is not None and self._ring is None
+        """Stroll (and Offices, for the sectors) shows the map of the rings, not its panels, while the settlement has
+        them and none is chosen yet."""
+        return (self._shows_chat() or self._shows_offices()) and self._ring_map is not None and self._ring is None
 
     def _chat_people(self) -> List[Person]:
         """The people the Stroll lists: everyone it lists (see chat_staff), or, where the settlement has rings, those
@@ -655,16 +662,21 @@ class SettlementScreenDialog(Dialog):
         if isinstance(self._ring_map, HavenMap) and self._ring_map.enter(ring):  # a sector: its map opens
             return
         self._ring = ring
+        if self._shows_offices():
+            self._offices = self.settlement.offices_in(ring)
+            self._choose_office(0)
 
     def _back_to_rings(self, event: pygame.event.Event) -> bool:
         """A right-click in the Stroll, outside its tags (whose right-click deletes a tag), brings the map of the rings
         back: the conversation ends and the pilot chooses a ring again. True if the event was used."""
-        if event.type != pygame.MOUSEBUTTONDOWN or event.button != 3 or self._chat is None:
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button != 3 or (self._chat is None) == self._shows_chat():
             return False
         if self._chat_areas and self._chat_areas[0].collidepoint(event.pos):
             return False
         self._end_chat()
-        self._chat.selected = None
+        if self._chat is not None:
+            self._chat.selected = None
+        self._office_list = self._office_person = None
         self._ring = None
         return True
 
@@ -722,9 +734,13 @@ class SettlementScreenDialog(Dialog):
         """The office `index` of Offices as the one selected: its list of people, or else its holder on duty. Nobody is
         chatted with yet when it has a list."""
         self._office = index
+        if index >= len(self._offices):
+            self._office_list = self._office_person = None
+            return
         role = self._offices[index]
-        if self.settlement.office_lists_people(role):
-            self._office_list = StaffList(self.settlement, lambda: self.settlement.people_in_office(role))
+        sector = self._ring if self.settlement.office_sectors() else None
+        if self.settlement.office_lists_people(role, sector):
+            self._office_list = StaffList(self.settlement, lambda: self.settlement.people_in_office(role, sector))
             self._office_person = None
         else:
             self._office_list = None
@@ -1234,8 +1250,13 @@ class SettlementScreenDialog(Dialog):
         self._office = 0
         self._office_person = None
         self._office_list = None
-        if self._chat is None:
-            self._choose_office(0)
+        if BUTTON_LABELS[self.selected] == 'Offices':
+            if self.settlement.office_sectors():  # the offices are those of the sector chosen on the map
+                self._ring_map = HavenMap(self.settlement.seed, self.settlement.size, self.settlement.name, True)
+                self._offices = ()
+            else:
+                self._offices = self.settlement.offices_in(None)
+                self._choose_office(0)
 
     def _open_missions(self) -> None:
         """Missions: the board's offers are brought up to date, and their list is made (see OutpostMissions). The list

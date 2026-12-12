@@ -8,15 +8,15 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 import numpy as np
 
 from universe.society.people.household import Life
 from universe.society.people.person import DEPENDENT_AGE_MAX, Person
-from universe.society.people.role import (CHILD, CHILD_AGE_MAX, ROLES_BY_SEED_KIND, STUDENT, STUDENT_AGE_MAX,
-                                          UNEMPLOYED, Role)
-from universe.society.people.role_mapping import mapped_role
+from universe.society.people.role import (BUREAUCRAT, CHILD, CHILD_AGE_MAX, CHIEF_KOMISAR, KOMISAR, MAJOR, ROLES_BY_SEED_KIND,
+                                          STUDENT, STUDENT_AGE_MAX, UNEMPLOYED, Role)
+from universe.society.people.role_mapping import GROUPS, mapped_role
 from universe.society.people.template_record import TEMPLATE_START, TemplateRecord
 from universe.structure import seeds
 
@@ -37,6 +37,7 @@ class Sector:
         self._listed: Dict[int, Person] = {}
         self._made: Dict[int, Person] = {}
         self._cache_day: int = -1  # the people made are kept for one day: their roles change with the date
+        self.major: Optional[int] = None  # the template person who is the municipality's Major: not on the lists
 
     def seed_of(self, index: int) -> int:
         seed = seeds.derive(self.seed, 'template person', index)
@@ -107,10 +108,88 @@ class Sector:
         day = self.day_of(when)
         if day != self._cache_day:
             self._cache_day, self._listed, self._made = day, {}, {}
-        working = set(self.record.working_at(day).tolist())
+        working = set(self.record.working_at(day).tolist()) - set(self._komisars(day).tolist()) - {self.major}
         people = [self.person(int(index), when) for index in self.indices_in_block(when, blocks, block)
                   if int(index) in working]
         return [person for person in people if self.is_available(person, when)]
+
+    def _komisars(self, day: int) -> np.ndarray:
+        """The sector's komisars on `day`: its Komisariat, the template's chief komisars among them."""
+        return self.record.holding_at(day, (KOMISAR.seed_kind, CHIEF_KOMISAR.seed_kind))
+
+    def komisars_on_duty(self, when: datetime) -> List[Person]:
+        """The komisars of the sector's Komisariat who are on duty at `when`, as full Persons."""
+        day = self.day_of(when)
+        if day != self._cache_day:
+            self._cache_day, self._listed, self._made = day, {}, {}
+        people = [self.person(int(index), when) for index in self._komisars(day)]
+        return [person for person in people if self.is_available(person, when)]
+
+    def bureaucrats_on_duty(self, when: datetime) -> List[Person]:
+        """The bureaucrats of the sector on duty at `when`: the Municipality's staff when its Major lives here. The
+        role mapping may have made a template's engineer or researcher a bureaucrat, so those are looked at too."""
+        day = self.day_of(when)
+        if day != self._cache_day:
+            self._cache_day, self._listed, self._made = day, {}, {}
+        candidates = self.record.holding_at(day, tuple(role.seed_kind for role in GROUPS[0]) + (MAJOR.seed_kind,))
+        people = [self.person(int(index), when) for index in candidates
+                  if int(index) != self.major and self._role_at(int(index), day, self._life_of(int(index)), when)[0]
+                  is BUREAUCRAT]
+        return [person for person in people if self.is_available(person, when)]
+
+    def _fresh(self, index: int, role: Role, hired: datetime, when: datetime) -> Person:
+        """The full Person of template person `index` in `role` since `hired`, made now and not kept (an election at a
+        past date must not leave its people in the day's lists)."""
+        return Person.from_life(self._life_of(index), self.settlement, role, hired,
+                                lambda parent: self._as_they_were(self._indices[parent], when),
+                                self._life_of(index).age_at(when) < DEPENDENT_AGE_MAX)
+
+    def _as_they_were(self, index: int, when: datetime) -> Person:
+        life = self._life_of(index)
+        role, hired = self._role_at(index, self.day_of(when), life, when)
+        return self._fresh(index, role, hired, when)
+
+    def reputation_at(self, person: Person, when: datetime) -> float:
+        """The reputation of a template person who works: what their hire gave them and the raises of each 1 January
+        since (as the staff's, see Staffing._raise_staff). A template keeps no more history of it: the fall of a
+        jobless person's is not followed, they have the one of the role they hold."""
+        settlement = self.settlement
+        years_worked = max(0, when.year - person.hired_at.year) if person.role not in (CHILD, STUDENT, UNEMPLOYED) \
+            else 0
+        city = settlement.size_at(when) >= settlement.CITY_FROM_SIZE
+        return person.reputation + years_worked * (person.yearly_reputation_gain(city) if years_worked else 0.0)
+
+    def candidates(self, when: datetime, role: Role, pool: int = 60) -> List[Tuple[int, float, Person]]:
+        """The people of the sector an election for `role` may choose at `when` (not retired): each with the weight
+        they have in it, sociability times reputation (see Residents.electable), among the `pool` most sociable who
+        the role accepts."""
+        from universe.society.people.residents import WEIGHT_FLOOR  # local: the residents load the staffing
+        day = self.day_of(when)
+        if day < 0:
+            return []
+        data = self.record.data
+        here, _ = self.record.households_at(day)
+        order = here[np.argsort(-data['traits'][here, 1], kind='stable')]
+        found: List[Tuple[int, float, Person]] = []
+        for index in order.tolist():
+            age = (day - int(data['dob'][index])) / 365.2425
+            if not role.accepts(age, float(data['education'][index])):
+                continue
+            person = self._as_they_were(index, when)
+            if person.retirement_at <= when:
+                continue
+            person.reputation = self.reputation_at(person, when)
+            found.append((index, (person.sociability100 + WEIGHT_FLOOR) * (max(person.reputation, 0.0) + WEIGHT_FLOOR),
+                          person))
+            if len(found) >= pool:
+                break
+        return found
+
+    def major_person(self, index: int, since: datetime, reputation: float) -> Person:
+        """Template person `index` as the municipality's Major, elected on `since`."""
+        person = self._fresh(index, MAJOR, since, since)
+        person.reputation = reputation
+        return person
 
     def is_available(self, person: Person, when: datetime) -> bool:
         """Whether somebody who works is listed at `when`: the staff's rule (Settlement.is_available) with the shift of

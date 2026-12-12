@@ -375,11 +375,17 @@ class SettlementChat(Conversation):
                 elif sym < 80:
                     return f"Hello, Pilot, I am {self_present}. How are you? How's life going?"
                 else:
+                    if self.place.size <= 6:
+                        return (
+                            f"Nice to meet you, {you}! How are you doing? How is space being to you?"
+                            f"\n\nMe, I prefer to remain between the outpost and the portal base. Less risky, you know?"
+                            f" And people are nice here."
+                            )
                     return (
-                        f"Nice to meet you, {you}! How are you doing? How is space being to you?"
-                        f"\n\nMe, I prefer to remain between the outpost and the portal base. Less risky, you know?"
-                        f" And people are nice here."
-                    )
+                            f"Nice to meet you, {you}! How are you doing? How is space being to you?"
+                            f"\n\nMe, I prefer to remain here. Less risky, you know?"
+                            f" And people are nice in my quarter."
+                        )
             else:  # noqa: PLR5501 - High soc
                 if sym < 20:
                     return (
@@ -598,10 +604,18 @@ class SettlementChat(Conversation):
             "Have you been there lately? People say Miners do not need it like us. I miss getting out of this"
             " uniform, I tell you. My shorts and a cocktail, looking at a garden. That's life."
             " Almost like a planet."
+        ) if self.place.size <= 6 else (
+            "Have you been there lately? The frontier must be exciting. But also dangerous, yes? I have my job"
+            " here, I like it, but I admire the people in the outposts and the pilots. You are brave."
         )
+
         # The small outposts have no Komisar: somebody who likes the Community's advisers misses one.
-        if (self.interlocutor.loyalty100 > 20 and self.interlocutor.sociability100 > 20
-                and roles.CHIEF_KOMISAR not in self.interlocutor.residency.teams_now() and random.random() < 0.3):
+        if (self.interlocutor.loyalty100 > 20
+                and self.interlocutor.sociability100 > 20
+                and roles.CHIEF_KOMISAR not in self.interlocutor.residency.teams_now()
+                and roles.KOMISAR not in self.interlocutor.residency.teams_now()
+                and random.random() < 0.3
+                ):
             text += " I miss having a Komisar to talk with."
         return text
 
@@ -659,9 +673,6 @@ class SettlementChat(Conversation):
             )
 
     def talk_eaf(self) -> str:
-        # TODO: the talk of the Earthean Armed Forces, from the wiki (United Diversity, ideologies, the past). Stump
-        # only: the replies are a first draft, the talk is still to be finished. The Forces are respected and well
-        # paid, and never used against other humans. Empathy below 20: the generic brush-off.
         soc: float = self.interlocutor.sociability100
         emp: float = self.interlocutor.empathy100
         if emp < 20:
@@ -1290,8 +1301,10 @@ class SettlementChat(Conversation):
                 "The base has more people than a small outpost, and you should meet them. Go and see"
                 f" {colleague.name} {colleague.surname}, the {colleague.role.name}. Tell them I sent you."
             )
-        else:
+        elif self.place.size <= 6:
             people_text = "A normal outpost has a handful of people. The base has more, go and meet them."
+        else:
+            people_text = "A base is very... protection-oriented. Go there to find that kind of people."
 
         topics: dict[str, tuple[float, str, str]] = {
             'the crossing': (40, "Overwhelming. Then disappointing.", (
@@ -3383,19 +3396,42 @@ class SettlementChat(Conversation):
         # seed, so each person keeps their own.
         my_random: random.Random = random.Random(seeds.derive(self.interlocutor.seed, 'teacher'))
         soc: float = self.interlocutor.sociability100
+        rising_arr: list[str] = []
+        if self.interlocutor.rising == Person.Rising.FAMILY:
+            rising_arr = [
+                "My teachers were ok. With some exceptions.",
+                "I went to good school, it was ok."
+                ]
+        else:
+            rising_arr = [
+                "My tutors were ok. With some exceptions.",
+                "I lived in a good collective, it was ok."
+                ]
+
         if self.interlocutor.sympathy100 < 20:
             return my_random.choice(self.unfriendly_rejections(soc))
         if self.interlocutor.role is roles.TEACHER:
             return self.talk_of_own_role(
-                ("TODO: teacher, very short (sociability under 20).",),
+                (
+                    "TODO: teacher, very short (sociability under 20).",
+                ),
                 ("TODO: teacher, short (sociability 20 to 79).",),
                 ("TODO: teacher, long (sociability 80 and up).",),
             )
         if soc < 20:
-            return my_random.choice(["TODO: teacher, sociability under 20."])
+            return my_random.choice([
+                "Teachers, tutors. They're good.",
+                "I hated them.",
+                "Schools. Collective Homes.",
+                ])
         if soc < 80:
-            return my_random.choice(["TODO: teacher, sociability 20 to 79."])
-        return my_random.choice(["TODO: teacher, sociability 80 and up."])
+            return my_random.choice(rising_arr + [
+                "No, of course they have no custodian third.",
+                "Some tutors end up getting the custodian third.",
+                ])
+        return my_random.choice(rising_arr + [
+            "TODO: teacher, sociability 80 and up."
+            ])
 
 # endregion
 
@@ -3424,7 +3460,7 @@ class SettlementChat(Conversation):
             self.player.flags.add(promotion.MISSIONS_FLAG)
             text = (
                 "We have spoken about you and think can trust you to do something more than collect ore.\n\n"
-                "Anytime you want, check the mission board of any outpost. But be careful you really can"
+                "Anytime you want, check the mission board of any settlement. But be careful you really can"
                 " do the thing.\n\n"
                 f"{long_live}"
                 )

@@ -76,6 +76,14 @@ class TemplateRecord:
         jobs = self.data['jobs']
         return np.unique(jobs[(jobs[:, 2] <= day) & (jobs[:, 3] > day), 0])
 
+    def holding_at(self, day: int, kinds: Tuple[str, ...]) -> np.ndarray:
+        """The template people whose job on `day` is one of `kinds` (role kinds, as job_at gives them)."""
+        jobs = self.data['jobs']
+        wanted = [number + 1 for number, kind in enumerate(self.data['role_kinds']) if str(kind) in kinds]
+        rows = jobs[(jobs[:, 2] <= day) & (jobs[:, 3] > day) & np.isin(jobs[:, 1], wanted), 0]
+        return np.array([index for index in np.unique(rows)
+                         if (job := self.job_at(int(index), day)) is not None and job[0] in kinds], dtype=np.int64)
+
     @staticmethod
     def block_of(household: np.ndarray, sector_seed: int, blocks: int) -> np.ndarray:
         """A household's block: a hash of its number and the sector's seed, modulo the number of blocks."""

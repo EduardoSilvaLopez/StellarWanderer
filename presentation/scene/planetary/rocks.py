@@ -14,6 +14,7 @@ from presentation.constants import (
 from .ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
 from presentation.scene.artificial.outposts import Outposts
+from presentation.scene.artificial.city_basement_gl import CityBasementGl
 from presentation.scene.artificial.excavation_gl import ExcavationGl
 from presentation.scene.artificial.far_outposts import FarOutposts
 from .rock_batches import RockBatches
@@ -89,12 +90,17 @@ class Rocks:
             Rocks._cast(shadow, cascade, ship, km2s, outposts, light)
 
         excavations = [o.excavation for o in outposts if o.excavation is not None] if world is not None else []
+        # a basement is 10 km across: it is cut and drawn wherever its settlement is, not only when that is near
+        basements = [o.city_basement for o in getattr(world, 'outposts', {}).values()
+                     if o.city_basement is not None] if world is not None else []
         with frame_watch.timed('excavation cut'):
-            ExcavationGl.mask(excavations, world, ship.position.x, ship.position.z)  # the pits are cut out of the ground
+            # the pits and the city basements are cut out of the ground
+            ExcavationGl.mask(excavations, world, ship.position.x, ship.position.z, basements)
         def far_outposts() -> None:
             FarOutposts.draw(world, ship, light)
 
-        if world is None or not TerrainGl.draw(world, ship, light, shadows, casters, far_outposts):  # relief: its ground
+        # relief: its ground
+        if world is None or not TerrainGl.draw(world, ship, light, shadows, casters, far_outposts):
             Rocks._draw_ground(light)
         ExcavationGl.unmask()
         frame_watch.mark('ground')
@@ -108,6 +114,8 @@ class Rocks:
                 ExcavationGl.draw(excavations, world, ship.position.x, ship.position.z, light)
                 frame_watch.mark('excavations')
         ExcavationGl.draw_unlit(excavations, ship.position.x, ship.position.z)
+        if world is not None:
+            CityBasementGl.draw(basements, world, ship.position.x, ship.position.z, light)
         frame_watch.mark('ore fields, mines, outposts')
 
         RockBatches.draw(km2s, ship.position.x, ship.position.z, light, ship.position.y, shadow, rotation)
@@ -152,7 +160,8 @@ class Rocks:
         GL.glPushMatrix()
         GL.glLoadIdentity()
         GL.glTranslatef(0.0, -y, 0.0)
-        if near_excavations:  # first: it erases the ground over the pits from the depth, what is cast in them comes after
+        # first: it erases the ground over the pits from the depth, what is cast in them comes after
+        if near_excavations:
             with frame_watch.timed('excavation shadows'):
                 ExcavationGl.cast(near_excavations, world, x, z)
         RockBatches.cast(near_km2s, x, z, shadow.render_matrices[cascade], y)

@@ -15,6 +15,7 @@ from universe.structure import seeds
 if TYPE_CHECKING:
     from universe.artifacts.settlements.outpost import Outpost
     from universe.society.people.person import Person
+    from universe.society.people.role import Role
     from universe.society.people.sector import Sector
 
 TEMPLATE_SECTORS: Dict[int, int] = {10: 1}  # the sectors a size adds, made from a template each
@@ -29,6 +30,7 @@ class HavenSectors:
         self._sectors: List[Sector] = []
         self._lists: Dict[str, Tuple[datetime, List[Person]]] = {}  # by block: when it was made, and who is listed
         self._block_of: Dict[int, str] = {}  # the block of each person listed, by seed
+        self._majors: Dict[Tuple[int, int, datetime], Person] = {}  # the Majors made, by sector, person and election
 
     def _founded(self) -> List[Sector]:
         """The sectors founded by now, made once as their sizes are reached."""
@@ -60,11 +62,40 @@ class HavenSectors:
         made = self._lists.get(place)
         hour = now.replace(minute=0, second=0, microsecond=0)
         if made is None or made[0] != hour:
-            listed = self._founded()[0].available_in_block(now, len(names), names.index(place))
+            sector = self._founded()[0]
+            major = self.outpost.staffing.sector_major
+            sector.major = major[1] if major is not None and major[0] == 1 else None
+            listed = sector.available_in_block(now, len(names), names.index(place))
             self._lists[place] = (hour, listed)
             self._block_of.update((person.seed, place) for person in listed)
             made = self._lists[place]
         return made[1]
+
+    def candidates(self, when: datetime, role: Role) -> List[Tuple[int, int, float, float]]:
+        """The people of the sectors founded by `when` that an election for `role` may choose: (sector number from 1,
+        template person, weight, reputation)."""
+        found: List[Tuple[int, int, float, float]] = []
+        for number, sector in enumerate(self._founded(), 1):
+            found += [(number, index, weight, person.reputation) for index, weight, person in
+                      sector.candidates(when, role)]
+        return found
+
+    def major(self, number: int, index: int, since: datetime, reputation: float) -> Person:
+        """Template person `index` of sector `number`, as the Major elected on `since` with that `reputation`."""
+        key = (number, index, since)
+        if key not in self._majors:
+            self._majors[key] = self._founded()[number - 1].major_person(index, since, reputation)
+        return self._majors[key]
+
+    def bureaucrats(self, now: datetime) -> List[Person]:
+        """The bureaucrats on duty of the Vault at `now`, none while the haven has no template sector."""
+        sectors = self._founded()
+        return sectors[0].bureaucrats_on_duty(now) if sectors else []
+
+    def komisars(self, now: datetime) -> List[Person]:
+        """The komisars on duty of the Vault's Komisariat at `now`, none while the haven has no template sector."""
+        sectors = self._founded()
+        return sectors[0].komisars_on_duty(now) if sectors else []
 
     def block_of(self, person: Person) -> Optional[str]:
         """The block of a person listed from a template sector, None for anybody else."""

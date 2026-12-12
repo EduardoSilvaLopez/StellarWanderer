@@ -323,8 +323,26 @@ class Settlement(Updatable):
         """The roles with an office here when the settlement has grown to `size` (see `offices`)."""
         return self.offices
 
-    def office_name(self, role: Role) -> str:
-        """The name of the office of `role` here, as the Offices of the settlement screen shows it."""
+    def sector_candidates(self, when: datetime, role: Role) -> List[Tuple[int, int, float, float]]:
+        """The people of the template sectors that an election for `role` may choose at `when`, none where there are no
+        sectors: (sector number, template person, weight, reputation)."""
+        return []
+
+    def sector_major(self, number: int, index: int, since: datetime, reputation: float) -> Person:
+        """The Major who is template person `index` of sector `number`, elected on `since` (see Staffing._elect)."""
+        raise NotImplementedError("Only a settlement with sectors has a Major from one")
+
+    def office_sectors(self) -> Tuple[str, ...]:
+        """The sectors whose offices the Offices ask to choose from first, none for a settlement with one set of offices
+        (see offices_in)."""
+        return ()
+
+    def offices_in(self, sector: Optional[str]) -> Tuple[Role, ...]:
+        """The roles with an office in `sector` (None: the settlement's only one) now."""
+        return self.offices_at_size(self.size)
+
+    def office_name(self, role: Role, sector: Optional[str] = None) -> str:
+        """The name of the office of `role` here (in `sector`), as the Offices of the settlement screen shows it."""
         return role.name
 
     def chat_rings(self) -> Tuple[Tuple[str, float], ...]:
@@ -357,12 +375,12 @@ class Settlement(Updatable):
         where only the staff live (see FAMILIES_FROM_SIZE)."""
         return []
 
-    def office_lists_people(self, role: Role) -> bool:
-        """Whether the office of `role` lists the people to chat with (see people_in_office) instead of one holder on
-        duty (see first_on_duty)."""
+    def office_lists_people(self, role: Role, sector: Optional[str] = None) -> bool:
+        """Whether the office of `role` (in `sector`) lists the people to chat with (see people_in_office) instead of one
+        holder on duty (see first_on_duty)."""
         return False
 
-    def people_in_office(self, role: Role) -> List[Person]:
+    def people_in_office(self, role: Role, sector: Optional[str] = None) -> List[Person]:
         """The people the office of `role` lists, when it lists them: those working now, the chief among them."""
         return []
 
@@ -499,7 +517,9 @@ class Settlement(Updatable):
             team_members = members[team * size:(team + 1) * size]
             for shift, start in self._active_shifts(role, now):
                 covered = self._substitute_covers(role, shift, start, team)
-                on_duty.append(team_members[role.shifts if covered else shift])
+                member = role.shifts if covered else shift
+                if member < len(team_members):  # a free post (the Major of a sector) has nobody
+                    on_duty.append(team_members[member])
         self.on_duty[role] = on_duty
 
     def _pick_all_on_duty(self, now: datetime) -> None:

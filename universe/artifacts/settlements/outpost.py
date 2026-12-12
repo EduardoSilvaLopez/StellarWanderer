@@ -15,9 +15,9 @@ from universe.artifacts.settlements.haven_sectors import HavenSectors
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COORDINATOR, ENGINEER, FARMER, CHIEF_KOMISAR, \
-    JANITOR, MAJOR, RESEARCHER, SECURITY, SMITH, STEVEDORE, TEACHER, Role
+    JANITOR, KOMISAR, MAJOR, RESEARCHER, SECURITY, SMITH, STEVEDORE, TEACHER, Role
 from universe.bodies.rocky_world import RockyWorld
-from universe.artifacts.settlements import poster, excavation
+from universe.artifacts.settlements import city_basement, poster, excavation
 from universe.artifacts.settlements.settlement_kind import SettlementKind
 from universe.bodies.world_surface import SurfaceType
 # re-exported: the outposts' staff rota (SHIFT_HOURS) is read from here too
@@ -80,7 +80,7 @@ class Outpost(Settlement):
     """
 
     kind = SettlementKind.OUTPOST
-    TBD_FROM_SIZE = 10
+    TBD_FROM_SIZE = 11
     HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
@@ -237,6 +237,10 @@ class Outpost(Settlement):
                                               trench=self.size >= excavation.TRENCH_FROM_SIZE,
                                               haven=self.size if self.size >= excavation.HAVEN_FROM_SIZE else 0)
             planet.terrain.add_pit(self.excavation.pit)
+        self.city_basement: Optional[city_basement.CityBasement] = None
+        if self.excavation is not None and self.size >= city_basement.FROM_SIZE:
+            self.city_basement = city_basement.CityBasement.place(planet.terrain, self.excavation.pit, self.seed)
+            planet.terrain.add_pit(self.city_basement.pit)
 
     def prepare(self) -> Settlement:
         super().prepare()
@@ -475,6 +479,57 @@ class Outpost(Settlement):
     def offices_at_size(self, size: int) -> Tuple[Role, ...]:
         offices = tuple(self._role_at_size(role, size) for role in self.offices)
         return offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
+
+    def sector_candidates(self, when: datetime, role: Role) -> List[Tuple[int, int, float, float]]:
+        return self.sectors.candidates(when, role)
+
+    def sector_major(self, number: int, index: int, since: datetime, reputation: float) -> Person:
+        return self.sectors.major(number, index, since, reputation)
+
+    def first_on_duty(self, role: Role) -> Optional[Person]:
+        self.generate_staff()
+        major = self.staffing.sector_major if role is MAJOR else None
+        return self.sector_major(*major) if major is not None else super().first_on_duty(role)
+
+    # region Offices of the sectors: the Municipality (the Major) and the Chief Komisar are the core's (the Docks), and
+    # every sector has a Komisariat of its own.
+    def office_sectors(self) -> Tuple[str, ...]:
+        return ('Docks', 'Vault') if self.sectors.blocks() else ()
+
+    def offices_in(self, sector: Optional[str]) -> Tuple[Role, ...]:
+        """The Municipality is in the sector its Major lives in only."""
+        major = self.staffing.sector_major
+        in_vault = major is not None and major[0] == 1
+        offices = (KOMISAR,) if sector == 'Vault' else tuple(
+            role for role in super().offices_in(sector) if role is not MAJOR or major is None)
+        return (MAJOR,) + offices if sector == 'Vault' and in_vault else offices
+
+    def office_name(self, role: Role, sector: Optional[str] = None) -> str:
+        if role is MAJOR and self.size >= self.HAVEN_FROM_SIZE:
+            return 'Municipality'
+        return 'Komisariat' if role is KOMISAR or (role is CHIEF_KOMISAR and sector is not None) \
+            else super().office_name(role)
+
+    def office_lists_people(self, role: Role, sector: Optional[str] = None) -> bool:
+        if role is MAJOR:
+            return self.size >= self.HAVEN_FROM_SIZE
+        return sector is not None and role in (KOMISAR, CHIEF_KOMISAR)
+
+    def people_in_office(self, role: Role, sector: Optional[str] = None) -> List[Person]:
+        """The Komisariat lists its komisars, and the Municipality its Major and the bureaucrats of the sector it is in
+        (the core's, if it is in the Docks)."""
+        import game_environment as gem  # local: the environment imports the galaxy
+        now = gem.current_environment.date_time
+        if role is MAJOR:
+            major = self.first_on_duty(MAJOR)
+            staff = self.sectors.bureaucrats(now) if sector == 'Vault' else self.on_duty.get(BUREAUCRAT, [])
+            return ([major] if major is not None else []) + staff
+        if sector == 'Vault':
+            return self.sectors.komisars(now)
+        if sector == 'Docks':
+            return self.on_duty.get(CHIEF_KOMISAR, []) + self.on_duty.get(KOMISAR, [])
+        return super().people_in_office(role)
+    # endregion
     # endregion
 
     # region Place

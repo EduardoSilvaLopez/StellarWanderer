@@ -139,14 +139,14 @@ class PortalBase(Body, Settlement):
         listing = self.LISTING_OFFICES.get(role)
         return listing if listing is not None and self.size >= listing[2] else None
 
-    def office_name(self, role: Role) -> str:
+    def office_name(self, role: Role, sector: Optional[str] = None) -> str:
         listing = self._listing(role)
         return listing[0] if listing is not None else super().office_name(role)
 
-    def office_lists_people(self, role: Role) -> bool:
+    def office_lists_people(self, role: Role, sector: Optional[str] = None) -> bool:
         return self._listing(role) is not None
 
-    def people_in_office(self, role: Role) -> List[Person]:
+    def people_in_office(self, role: Role, sector: Optional[str] = None) -> List[Person]:
         listing = self._listing(role)
         if listing is None:
             return super().people_in_office(role)

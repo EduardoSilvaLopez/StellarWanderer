@@ -17,6 +17,7 @@ from OpenGL import GL
 from presentation.constants import MAX_DEPTH
 from universe.artifacts.settlements.excavation import HAVEN_ROOF_RISE, STREET_HALF
 from presentation.scene.planetary.terrain_gl import TerrainGl
+from .city_basement_gl import CityBasementGl
 from .excavation_gl import ExcavationGl
 from .static_mesh import Mesh, Quads
 from .outposts import Outposts
@@ -69,6 +70,10 @@ class FarOutposts:
         tint = np.array(light.tint, dtype=np.float64)
         GL.glEnable(GL.GL_DEPTH_TEST)
         for outpost in world.outposts.values():
+            basement = outpost.city_basement
+            if basement is not None:
+                CityBasementGl.draw_far(
+                    basement, world, lambda h, d: TerrainGl.shown_height(world, h, d, ground), x, z, light)
             excavation = outpost.excavation
             if excavation is not None and excavation.haven:
                 pit = excavation.pit

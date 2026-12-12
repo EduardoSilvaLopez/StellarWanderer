@@ -280,8 +280,8 @@ ROOF_MARGIN = 17.0  # m, the block of a roofed pit reaches this far beyond its f
 
 
 class Pit(NamedTuple):
-    """A rectangle of the ground dug to a flat floor (metres). Its axis (cos, sin) is along x and z of the surface frame,
-    and its centre is (x, z)."""
+    """A rectangle of the ground dug to a flat floor (metres). Its axis (cos, sin) is along x and z of the surface
+    frame, and its centre is (x, z). A `round` one is a disc of radius `half_length` (its width and axis unused)."""
     x: float
     z: float
     cos: float
@@ -290,9 +290,13 @@ class Pit(NamedTuple):
     half_width: float
     floor: float
     roof: float = 0.0   # m, a roof over the pit stands this high above the rim: a block no ship may enter
+    round: bool = False
+    open: bool = False   # a ship may go down to its floor (the city basement), where a roofed pit stops at the rim
 
     def contains(self, xs: np.ndarray, zs: np.ndarray) -> np.ndarray:
         dx, dz = xs - self.x, zs - self.z
+        if self.round:
+            return dx * dx + dz * dz <= self.half_length * self.half_length
         along = dx * self.cos + dz * self.sin
         across = dz * self.cos - dx * self.sin
         return (np.abs(along) <= self.half_length) & (np.abs(across) <= self.half_width)
@@ -352,12 +356,13 @@ class Terrain:
 
     def covering(self, longitude: float, latitude: float) -> float:
         """The height a ship cannot pass below at a point: the ground with the pits not dug, so that a pit is roofed at
-        the ground's level. Outside the pits it is `height`."""
+        the ground's level, except the open ones, whose floor the ship may reach. Outside the pits it is `height`."""
         if self.relief == 0.0:
             return 0.0
         height = self.natural(longitude, latitude)
-        if self.discs:
-            height = float(_graded(np.float64(height), np.float64(longitude), np.float64(latitude), self.discs))
+        sites = tuple(site for site in self.platforms if not isinstance(site, Pit) or site.open)
+        if sites:
+            height = float(_graded(np.float64(height), np.float64(longitude), np.float64(latitude), sites))
         return height
 
     def ceiling(self, longitude: float, latitude: float) -> float:

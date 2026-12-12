@@ -4,6 +4,10 @@ its core. So the role of each job in the record is relabelled when it is read, w
 same schooling, by the weights the settlement already gives its roles. The janitors, builders and teachers (the
 schools need them for the children) stay as drawn, and so does everything with a count the game relies on (leaders,
 lieutenants): they are in no group.
+
+A sector has no Major and no Chief Komisar of its own (the municipality has one Major, the core the Chief Komisar), so
+the ones the template elected are demoted: a Major to a bureaucrat, a Chief Komisar to a komisar of the sector's own
+Komisariat.
 """
 
 from __future__ import annotations
@@ -11,8 +15,10 @@ from __future__ import annotations
 import random
 from typing import Callable
 
-from universe.society.people.role import (BUREAUCRAT, COM_OFFICER, ENGINEER, FARMER, RESEARCHER, SECURITY, SMITH,
-                                          STEVEDORE, Role)
+from universe.society.people.role import (BUREAUCRAT, CHIEF_KOMISAR, COM_OFFICER, ENGINEER, FARMER, KOMISAR, MAJOR,
+                                          RESEARCHER, SECURITY, SMITH, STEVEDORE, Role)
+
+DEMOTED: dict[Role, Role] = {MAJOR: BUREAUCRAT, CHIEF_KOMISAR: KOMISAR}  # the template's leaders, in a sector
 
 # Roles that can replace one another: those with a degree, and those without.
 GROUPS: tuple[tuple[Role, ...], ...] = (
@@ -25,6 +31,8 @@ def mapped_role(role: Role, weight_of: Callable[[Role], float], seed: int, age: 
     """The role a job of `role` has in a settlement that weighs its roles by `weight_of`, for a person of `age` when
     they took it: drawn from the group of `role` by those weights, among the roles that would have hired them. The same
     `seed` gives the same role. A group the settlement does not lean on keeps what the template drew."""
+    if role in DEMOTED:
+        return DEMOTED[role]
     for group in GROUPS:
         if role in group:
             break

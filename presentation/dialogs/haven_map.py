@@ -137,9 +137,10 @@ class HavenMap:
     Stroll: `places` are what can be chosen (the blocks of Outpost.HAVEN_BLOCKS), `choose_at` a click's block, `draw`
     the map."""
 
-    def __init__(self, seed: int, size: int, name: str = '') -> None:
+    def __init__(self, seed: int, size: int, name: str = '', sectors_only: bool = False) -> None:
         self.seed: int = seed
         self.name: str = name
+        self.sectors_only: bool = sectors_only  # the Offices choose a sector and never open its map of blocks
         self.sectors: Optional[SectorMaps] = SECTOR_LAYOUTS.get(size)
         self.layout: Layout = Layout((), self.sectors.pit_columns) if self.sectors else LAYOUTS.get(size, FIRST_LAYOUT)
         self.view: str = 'general' if self.sectors else 'blocks'  # 'general', 'docks' or 'vault' from size 10
@@ -180,7 +181,7 @@ class HavenMap:
 
     def enter(self, place: str) -> bool:
         """Opens the map of a sector chosen on the general map: True if `place` was one (and nothing is chosen yet)."""
-        if self.view != 'general' or place not in ('Docks', 'Vault'):
+        if self.sectors_only or self.view != 'general' or place not in ('Docks', 'Vault'):
             return False
         self._set_view(place.lower())
         return True

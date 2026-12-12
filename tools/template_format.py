@@ -31,6 +31,7 @@ from tools import societal_template  # noqa: E402
 from tools.population_model import full  # noqa: E402
 from universe.artifacts.settlements.outpost import Outpost  # noqa: E402
 from universe.society.people.household import years  # noqa: E402
+from universe.society.people.role import MAJOR  # noqa: E402
 from universe.society.people.template_record import TemplateRecord  # noqa: E402
 
 NEVER = 2 ** 30  # a day that does not come
@@ -147,6 +148,17 @@ def export(path: str, share: float, seed: int) -> None:
             who, start = index[person.seed], _day(person.hired_at)
             end = min([_day(person.retirement_at)] + [day for day in quits.get(who, []) if day > start])
             jobs.append((who, role, start, end))
+    starts: Dict[int, List[int]] = {}
+    for who, _, start, _ in jobs:
+        starts.setdefault(who, []).append(start)
+    # a job ends where the same person's next one starts, and a Major's where the next Major's starts: an elected
+    # Major leaves their job and the one not re-elected the post (the replay frees both without a chronicle event)
+    jobs = [(who, role, start, min([end] + [later for later in starts[who] if later > start]))
+            for who, role, start, end in jobs]
+    major = roles.get(MAJOR.seed_kind)
+    major_starts = sorted(start for _, role, start, _ in jobs if role == major)
+    jobs = [(who, role, start, min([end] + [later for later in major_starts if later > start] * (role == major)))
+            for who, role, start, end in jobs]
     arrays['jobs'] = np.array(jobs, np.int32).reshape(-1, 4)
     arrays['role_kinds'] = np.array(sorted(roles, key=roles.get))
     for check_year, (here, working) in checks.items():

@@ -1,25 +1,27 @@
-"""The excavation of an outpost, drawn in the frame of its pit (x along the axis from the head wall, y up from the floor, z
-across): the pit itself (floor and layered walls), the boulders left standing in it (size 5), the adit behind the
-head wall and its entrance, and in a trench (size 6) the buildings, the street and the lamps. A haven (size 7 and up)
-keeps this trench but has concrete walls, and haven_gl.py adds what it holds and its glass roof.
+"""The excavation of an outpost, drawn in the frame of its pit (x along the axis from the head wall, y up from the
+floor, z across): the pit itself (floor and layered walls), the boulders left standing in it (size 5), the adit
+behind the head wall and its entrance, and in a trench (size 6) the buildings, the street and the lamps. A haven
+(size 7 and up) keeps this trench but has concrete walls, and haven_gl.py adds what it holds and its glass roof.
 
 The ground is drawn as if there were no pit, because a height field cannot hold a vertical wall: `mask` cuts the pit's
-footprint out of it (the stencil), and the excavation draws everything below the rim itself. For the shadows the same cut is
-made in the shadow map (`cast` first erases the ground over the pit, then draws the walls and boulders).
+footprint out of it (the stencil), and the excavation draws everything below the rim itself. For the shadows the same
+cut is made in the shadow map (`cast` first erases the ground over the pit, then draws the walls and boulders).
 
 Everything is built once and kept in GPU buffers; only the walls and the cap over the pit, which follow the rim, are
-made for each excavation, the rest is shared by every excavation. A frame places each excavation (its head wall, turned along its
-axis) and draws a few buffers. The colours are lit on the CPU, as the outposts' are, because the shadow receiver
-(ShadowedSurface) works on lit colours: they are made again only when the sun's direction in the pit's frame moves.
+made for each excavation, the rest is shared by every excavation. A frame places each excavation (its head wall,
+turned along its axis) and draws a few buffers. The colours are lit on the CPU, as the outposts' are, because the
+shadow receiver (ShadowedSurface) works on lit colours: they are made again only when the sun's direction in the
+pit's frame moves.
 """
 
 from __future__ import annotations
 import math
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from OpenGL import GL
 
+from presentation.scene.artificial.city_basement_gl import CityBasementGl
 from presentation.scene.artificial.haven_gl import CONCRETE_TILE, Glass, HavenGl
 from presentation.scene.artificial.static_mesh import Mesh, Quads
 from universe.artifacts.settlements.excavation import (
@@ -27,6 +29,7 @@ from universe.artifacts.settlements.excavation import (
 
 if TYPE_CHECKING:
     from presentation.scene.surface_light import SurfaceLight
+    from universe.artifacts.settlements.city_basement import CityBasement
     from universe.artifacts.settlements.excavation import Excavation
     from universe.bodies.terrain import Pit
     from universe.bodies.world import World
@@ -469,13 +472,14 @@ class ExcavationGl:
 
     # region The ground's cut
     @staticmethod
-    def mask(excavations: List[Excavation], world: World, player_x: float, player_z: float) -> None:
-        """Before the ground is drawn: marks the pits' footprints in the stencil and leaves the stencil test on, so that
-        the ground is not drawn there. `unmask` after. Nothing happens if there is no stencil buffer or a Portal's
-        window
-        is using it (then the pits are not cut out, and the ground covers them)."""
+    def mask(excavations: List[Excavation], world: World, player_x: float, player_z: float,
+             basements: Sequence[CityBasement] = ()) -> None:
+        """Before the ground is drawn: marks the pits' and the basements' footprints in the stencil and leaves the
+        stencil test on, so that the ground is not drawn there. `unmask` after. Nothing happens if there is no stencil
+        buffer or a Portal's window is using it (then the pits are not cut out, and the ground covers them)."""
         ExcavationGl._masked = False
-        if not excavations or GL.glGetIntegerv(GL.GL_STENCIL_BITS) == 0 or GL.glIsEnabled(GL.GL_STENCIL_TEST):
+        if (not excavations and not basements) or GL.glGetIntegerv(GL.GL_STENCIL_BITS) == 0 \
+                or GL.glIsEnabled(GL.GL_STENCIL_TEST):
             return
         ExcavationGl._ensure()
         GL.glEnable(GL.GL_STENCIL_TEST)
@@ -493,6 +497,8 @@ class ExcavationGl:
             GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
             ExcavationGl._rim(excavation, world).cap.draw_depth()
             GL.glPopMatrix()
+        for basement in basements:
+            CityBasementGl.mask_cap(basement, world, player_x, player_z)
         if depth_test:
             GL.glEnable(GL.GL_DEPTH_TEST)
         GL.glColorMask(True, True, True, True)
@@ -512,7 +518,8 @@ class ExcavationGl:
 
     # region Drawing
     @staticmethod
-    def draw(excavations: List[Excavation], world: World, player_x: float, player_z: float, light: SurfaceLight) -> None:
+    def draw(excavations: List[Excavation], world: World, player_x: float, player_z: float,
+             light: SurfaceLight) -> None:
         """What the sun lights: the floor, walls, boulders and the entrance. Call it where the shadows are received."""
         if not excavations:
             return
@@ -656,7 +663,8 @@ class ExcavationGl:
 
         quads = Quads()
         steps = max(2, int(length // RIM_SAMPLE))
-        holes = [(b.along - b.width / 2.0, b.along + b.width / 2.0, float(b.side), b.height) for b in excavation.buildings]
+        holes = [(b.along - b.width / 2.0, b.along + b.width / 2.0, float(b.side), b.height)
+                 for b in excavation.buildings]
         for side in (1.0, -1.0):
             # the wall is split where the carved holes are, and has no part below each hole's top
             cuts = sorted({float(x) for x in np.linspace(0.0, length, steps + 1)}
@@ -705,5 +713,6 @@ class ExcavationGl:
         grid_a, grid_z = np.meshgrid(cap_along, cap_across, indexing='ij')
         grid = np.stack([grid_a, tops(grid_a, grid_z), grid_z], axis=-1)
         cap_quads = np.stack([grid[:-1, :-1], grid[1:, :-1], grid[1:, 1:], grid[:-1, 1:]], axis=2).reshape(-1, 3)
-        return _Rim(quads.mesh(lit=True), Mesh(cap_quads), HavenGl.build_glass(excavation, world) if excavation.haven else None)
+        glass = HavenGl.build_glass(excavation, world) if excavation.haven else None
+        return _Rim(quads.mesh(lit=True), Mesh(cap_quads), glass)
     # endregion
