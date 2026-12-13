@@ -78,7 +78,7 @@ FOCUS_TEAM_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
 # TEMPORARY test switch (search TEST_SIZE_LIMIT to remove it, with its one use in Settlement.__init__): no settlement
 # grows beyond this size, so that the sizes can be tested one by one in a game whose history goes further. None: no
 # limit.
-TEST_SIZE_LIMIT: Optional[int] = 10
+TEST_SIZE_LIMIT: Optional[int] = 11
 
 
 class Settlement(Updatable):
@@ -322,9 +322,13 @@ class Settlement(Updatable):
         """The roles with an office here when the settlement has grown to `size` (see `offices`)."""
         return self.offices
 
-    def sector_candidates(self, when: datetime, role: Role) -> List[Tuple[int, int, float, float]]:
-        """The people of the template sectors that an election for `role` may choose at `when`, none where there are no
-        sectors: (sector number, template person, weight, reputation)."""
+    def sector_populations(self, when: datetime) -> List[int]:
+        """How many live in each template sector at `when`, none where there are no sectors."""
+        return []
+
+    def sector_candidates(self, number: int, when: datetime, role: Role) -> List[Tuple[int, float, float]]:
+        """The people of template sector `number` that an election for `role` may choose at `when`: (template person,
+        weight, reputation)."""
         return []
 
     def sector_major(self, number: int, index: int, since: datetime, reputation: float) -> Person:

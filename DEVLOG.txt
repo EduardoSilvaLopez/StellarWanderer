@@ -138,15 +138,15 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Redesign 7 Enter
   * Redesign 8 Enter
   * Redesign 9 Enter
+  * Redesign 10 Enter
+  * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
+  * Haven 11: Enter: +6 sectors.
 
 
 
 
 > STARTED: Extra time: 222h30' 9:30 - 11:45
 
-  * Redesign 10 Enter
-  * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
-  * Haven 11: Enter: +6 sectors.
   * talk_: teacher (and other TODOs)
   * talk_: eaf
   * Extract science from talk_ into wiki.

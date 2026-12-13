@@ -29,6 +29,7 @@ from typing import Iterator, Optional, Tuple
 import math
 import multiprocessing
 import os
+from pathlib import Path
 import sys
 import time
 
@@ -265,7 +266,7 @@ def start_game(action: str, value: str | int) -> None:
         loading_since: float = time.perf_counter()
         Savefile.load_from_file(value)
         log_to_seed(int(gem.current_environment.galaxy.seed))
-        logger.info(f"Game loaded in {time.perf_counter() - loading_since:.1f} s")
+        logger.info(f"Game loaded from '{Path(value).name}' in {time.perf_counter() - loading_since:.1f} s")
     else:
         if not isinstance(value, int):
             raise Exception("A new game starts from its galactic seed.")

@@ -25,9 +25,9 @@ reaching the size, then every MAJOR_TERM, and at once, with the term starting ag
 (retirement, death, arrest, a quit). The SHORTLIST residents of highest sociability times reputation stand, one is
 drawn by those weights, and the one in office may be drawn again. An elected resident leaves their job, if they had
 one; a Major who is not re-elected is Unemployed, with their reputation. The Coordinator leaves, told by nobody.
-The Major belongs to the municipality: the candidates are the residents of the core and of every template sector
-(Settlement.sector_candidates), and one from a sector is that sector's (`sector_major`): the core then has no Major
-until the next election, which comes at the term's end or when that Major retires or is arrested.
+The Major belongs to the municipality. Each election is of one part of it, drawn by its people: the core or a template
+sector, so it costs the same whatever their number. One from a sector is that sector's (`sector_major`): the core then
+has no Major until the next election, which comes at the term's end or when that Major retires or is arrested.
 
 Each 1 January, the people working here gain their reputation for the year (Person.yearly_reputation_gain), so the
 reputation of a person is their hire's plus what the raises have added since: the replay keeps it in the cache.
@@ -565,14 +565,12 @@ class Staffing:
         elected, is Unemployed from then, with their reputation (and may be elected again). The next election is
         MAJOR_TERM from now, whatever date was booked."""
         from universe.society.people.person import Person  # local: the people load the world
-        pool: List[Tuple[Any, float]] = list(self.residents.electable(MAJOR, when))
-        pool += [((number, index, reputation), weight)
-                 for number, index, weight, reputation in self.settlement.sector_candidates(when, MAJOR)]
+        draw = random.Random(seeds.derive(self.settlement.seed, 'election', self._elections))
+        pool: List[Tuple[Any, float]] = self._electable(when, draw)
         if not pool:
             return
         sitting: Optional[Person] = next(iter(self._present.get(MAJOR, [])), None)
         shortlist: List[Tuple[Any, float]] = sorted(pool, key=lambda entry: -entry[1])[:SHORTLIST]
-        draw = random.Random(seeds.derive(self.settlement.seed, 'election', self._elections))
         chosen: Any = draw.choices([entry[0] for entry in shortlist], weights=[entry[1] for entry in shortlist])[0]
         self._elections += 1
         heapq.heappush(self.events, (when + MAJOR_TERM, _ELECTION, self._elections))
@@ -599,6 +597,18 @@ class Staffing:
         self.residents.hired(winner, person, self._employ(person))
         self.residents.chronicle.append((when, 'elected', (seed,) if left is None else (seed, left.seed),
                                          '' if left is None else self._why_vacant(left, when)))
+
+    def _electable(self, when: datetime, draw: random.Random) -> List[Tuple[Any, float]]:
+        """Who may stand for Major at `when`, each with their weight: residents of the core, or (sector number, template
+        person, reputation) of one template sector."""
+        populations: List[int] = self.settlement.sector_populations(when)
+        if any(populations):
+            number: int = draw.choices(range(len(populations) + 1), weights=[len(self.residents.here), *populations])[0]
+            if number:
+                found = self.settlement.sector_candidates(number, when, MAJOR)
+                if found:
+                    return [((number, index, reputation), weight) for index, weight, reputation in found]
+        return list(self.residents.electable(MAJOR, when))
 
     def _elect_from_sector(self, chosen: Tuple[int, int, float], when: datetime, sitting: Optional[Person]) -> None:
         """The person `chosen` (sector number, template person, reputation) is the Major: the core's, if any, steps

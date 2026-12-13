@@ -72,6 +72,10 @@ class TemplateRecord:
         household[minors[known]] = household[mothers[known]]
         return here, household[here]
 
+    def population_at(self, day: int) -> int:
+        stays = self.data['stays']
+        return int(np.count_nonzero((stays[:, 1] <= day) & (stays[:, 2] > day)))
+
     def working_at(self, day: int) -> np.ndarray:
         jobs = self.data['jobs']
         return np.unique(jobs[(jobs[:, 2] <= day) & (jobs[:, 3] > day), 0])

@@ -11,7 +11,7 @@ from common.vector3 import Vector3
 
 from universe.structure import seeds
 from universe.artifacts.settlements.focus_weights import FocusReason, focus_reasons, focus_weights
-from universe.artifacts.settlements.haven_sectors import HavenSectors, haven_design, vault_blocks
+from universe.artifacts.settlements.haven_sectors import HavenSectors, haven_design, template_blocks
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COORDINATOR, ENGINEER, FARMER, CHIEF_KOMISAR, \
@@ -29,14 +29,15 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from universe.bodies.body import Body
+    from universe.bodies.terrain import Pit
     from universe.society.people.person import Person
     from universe.structure.stellar_system import StellarSystem
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 
 # The blocks of a haven's map (presentation/dialogs/haven_map.py): the Docks, one block, and those of the template
-# sectors (haven_sectors.vault_blocks).
-HAVEN_BLOCKS: Dict[int, Tuple[str, ...]] = {size: ('Docks',) + vault_blocks(size) for size in range(7, 13)}
+# sectors (haven_sectors.template_blocks).
+HAVEN_BLOCKS: Dict[int, Tuple[str, ...]] = {size: ('Docks',) + template_blocks(size) for size in range(7, 13)}
 FOCUS_INTENSITY = 10.0  # a haven's specialists of its focus weigh this many times their frequency in its ideal staff
 
 
@@ -321,20 +322,10 @@ class Outpost(Settlement):
         return self.sectors.people(place, gem.current_environment.date_time)
 
     def chat_place_of(self, person: Person) -> Optional[str]:
-        """Where a person lives and works, for the haven's map (see haven_section_of); the base's rule elsewhere."""
+        """Where a person lives and works, for the haven's map: the core lives in the Docks. The base's rule elsewhere."""
         if not self.chat_sections():
             return super().chat_place_of(person)
-        return self.sectors.block_of(person) or self.haven_section_of(person.seed)
-
-    def haven_section_of(self, seed: int) -> str:
-        """The block of the household of the resident with `seed`: every household has one, all its members share it.
-        It is drawn from the household's seed (Residents.household_seed), every block of the core alike."""
-        self.generate_staff()
-        household = self.staffing.residents.household_seed(seed)
-        draw = random.Random(seeds.derive(household, 'haven section'))
-        template = self.sectors.blocks()
-        blocks = [block for block in self.chat_sections() if block not in template]
-        return blocks[draw.randrange(len(blocks))]
+        return self.sectors.block_of(person) or 'Docks'
 
     def residency_line(self, person: Person) -> str:
         return (f"Outpost {self.name}, planet {self.planet.name}"
@@ -352,6 +343,15 @@ class Outpost(Settlement):
         """The height of the ground the building stands on, in metres above the datum: that under its centre (the ground
         does not change). Everything of the outpost is measured from it."""
         return self.planet.ground_height(self.longitude, self.latitude)
+
+    def bare_pits(self) -> Tuple[Pit, ...]:
+        """Its pits that have no rocks in them: a trench, and the city basement once it has streets."""
+        pits: Tuple[Pit, ...] = ()
+        if self.excavation is not None and self.excavation.trench:
+            pits += (self.excavation.pit,)
+        if self.city_basement is not None and self.city_basement.streets:
+            pits += (self.city_basement.pit,)
+        return pits
 
     @property
     def clearing_radius(self) -> float:
@@ -480,8 +480,11 @@ class Outpost(Settlement):
         offices = tuple(self._role_at_size(role, size) for role in self.offices)
         return offices + tuple(role for from_size, role in self.SIZE_OFFICES.items() if size >= from_size)
 
-    def sector_candidates(self, when: datetime, role: Role) -> List[Tuple[int, int, float, float]]:
-        return self.sectors.candidates(when, role)
+    def sector_populations(self, when: datetime) -> List[int]:
+        return self.sectors.populations(when)
+
+    def sector_candidates(self, number: int, when: datetime, role: Role) -> List[Tuple[int, float, float]]:
+        return self.sectors.candidates(number, when, role)
 
     def sector_major(self, number: int, index: int, since: datetime, reputation: float) -> Person:
         return self.sectors.major(number, index, since, reputation)

@@ -15,7 +15,7 @@ import numpy as np
 from OpenGL import GL
 
 from presentation.constants import MAX_DEPTH
-from universe.artifacts.settlements.excavation import HAVEN_ROOF_RISE, STREET_HALF
+from universe.artifacts.settlements.excavation import HAVEN_PATH, HAVEN_PATH_HALF, HAVEN_ROOF_RISE, STREET_HALF
 from presentation.scene.planetary.terrain_gl import TerrainGl
 from .city_basement_gl import CityBasementGl
 from .excavation_gl import ExcavationGl
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from presentation.scene.surface_light import SurfaceLight
 
 COMPLEX_RANGE = 2800.0  # m: the surface complex is drawn this far (the detailed ones end at MAX_DEPTH)
-SLAB_CELLS = (100, 24)  # the slab's cells along and across the pit, each with the colour of what lies under it
+SLAB_CELLS = (200, 48)  # the slab's cells along and across the pit, each with the colour of what lies under it
 LIFT = (3.0, 0.001, 60.0)  # m: the far ground is coarse, so what stands on it is lifted: a constant, a share of the
 # distance, at most this much.
 GLASS = np.array([150.0, 160.0, 178.0])  # the roof's glass: grey with a hint of blue
@@ -166,7 +166,7 @@ class FarOutposts:
             for lake in layout.lakes:
                 under[((along - lake.along) / lake.half_along) ** 2 + ((across - lake.across) / lake.half_across) ** 2
                       < 1.0] = LAKE
-            under[np.abs(across) < STREET_HALF] = STREET
+            under[(np.abs(across) < STREET_HALF) | (np.abs(np.abs(across) - HAVEN_PATH) < HAVEN_PATH_HALF)] = STREET
             FarOutposts._plans[excavation.haven] = GLASS_SHARE * GLASS + (1.0 - GLASS_SHARE) * under
         return FarOutposts._plans[excavation.haven]
 

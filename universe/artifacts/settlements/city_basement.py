@@ -1,10 +1,10 @@
 """The city basement of a haven of size 10 and up: the first step of the city's dome, a round dig 10 km across and 20 m
-deep, beyond the far end of the Vault along its axis, with its nearest edge 1 km from that end. Its floor is
+deep, beyond the far end of the Vault along its axis, its nearest edge at the end of the Vault's tunnel. Its floor is
 concrete, with about twenty entrances to metro stations scattered on it at random (seeded): black patches, not dug.
 From STREETS_FROM_SIZE the middle has the first streets (city_streets.py), and the entrances are the ones on them.
 
-It is part of the terrain like the Vault's pit (Terrain.add_pit), so nothing of it is saved. Unlike the Vault, it has no
-boulders and no rocks are removed from it. The far end of the Vault's tunnel runs on under the basement, so it is not
+It is part of the terrain like the Vault's pit (Terrain.add_pit), so nothing of it is saved. It has no boulders, and
+from STREETS_FROM_SIZE no rocks either (Outpost.bare_pits). The far end of the Vault's tunnel runs on under the basement, so it is not
 drawn as a tunnel of its own. presentation/scene/artificial/city_basement_gl.py draws it.
 """
 
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, Tuple
 
 from universe.artifacts.settlements import city_streets
+from universe.artifacts.settlements.excavation import HAVEN_ADIT_LENGTH
 from universe.bodies.terrain import Pit
 from universe.structure import seeds
 
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
 
 FROM_SIZE = 10            # the haven size from which the city's basement is dug
 RADIUS = 5000.0           # m: 10 km across
-GAP = 1000.0              # m: from the far end of the Vault to the basement's nearest edge
 DEPTH = 20.0              # m, below the natural ground at the centre of the basement
 STREETS_FROM_SIZE = 11
 HOLE_COUNT = 20
@@ -63,8 +63,8 @@ class CityBasement:
         """The basement beyond the far end of the Vault's pit `vault`, along its axis; its entrances from `seed`."""
         far_x = vault.x + vault.cos * vault.half_length
         far_z = vault.z + vault.sin * vault.half_length
-        centre_x = far_x + vault.cos * (GAP + RADIUS)
-        centre_z = far_z + vault.sin * (GAP + RADIUS)
+        centre_x = far_x + vault.cos * (HAVEN_ADIT_LENGTH + RADIUS)
+        centre_z = far_z + vault.sin * (HAVEN_ADIT_LENGTH + RADIUS)
         floor = terrain.natural(centre_x, centre_z) - DEPTH
         pit = Pit(centre_x, centre_z, 1.0, 0.0, RADIUS, RADIUS, floor, round=True, open=True)
         if size < STREETS_FROM_SIZE:

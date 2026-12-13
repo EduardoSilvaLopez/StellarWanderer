@@ -22,7 +22,7 @@ from presentation.scene.artificial.outpost_poster import aspect_of
 from presentation.scene.artificial.outposts import Outposts
 from presentation.scene.artificial.static_mesh import Mesh, Quads
 from universe.artifacts.settlements.excavation import (
-    HAVEN_LAYOUTS, HAVEN_ROOF_RISE, HAVEN_WALLS, LENGTH, WIDTH)
+    HAVEN_LAYOUTS, HAVEN_ROOF_RISE, HAVEN_WALLS, HAVEN_WIDTH)
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.excavation import Excavation
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 CONCRETE_TILE = 6.0       # m, one repeat of the concrete photo on the walls
 FACADE_TILE = 12.0        # m, one repeat of the window texture (four floors of three windows)
 ROOF_TILE = 16.0          # m, one repeat of the rooftop texture
-PANE = 10.0               # m, one pane of the glass roof
+PANE = 20.0               # m, one pane of the glass roof
 GLASS_ALPHA = 0.30
 RIB_GREY = (0.46, 0.48, 0.52)
 GLASS_SHADE = 0.95
@@ -220,7 +220,7 @@ class _Look:
     def __init__(self, size: int) -> None:
         layout = HAVEN_LAYOUTS[size]
         facades, roofs, ground, plants, stone = Quads(), Quads(), Quads(), Quads(), Quads()
-        half = WIDTH / 2.0
+        half = HAVEN_WIDTH / 2.0
         for b in HAVEN_WALLS[size]:  # carved into the wall: the front and the ends show, the rock holds the back
             _box(facades, roofs, b.along - b.width / 2.0, b.along + b.width / 2.0,
                  *sorted((b.side * (half - b.standing), b.side * half)), b.height, b.colour,
@@ -345,7 +345,7 @@ class HavenGl:
         shared = HavenGl._ensure()
         GL.glDisable(GL.GL_TEXTURE_2D)
         GL.glColor3f(*(c * shade for c in RIB_GREY))
-        GL.glLineWidth(2.0)
+        GL.glLineWidth(1.0)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
         GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
         GL.glVertexPointer(3, GL.GL_FLOAT, 0, glass.ribs)
@@ -365,7 +365,7 @@ def _build_glass(excavation: Excavation, world: World) -> Glass:
     """The vault of one pit: a shallow arc over its width whose eaves follow the rim along both sides, closed at both
     ends down to the rim, in panes of about PANE metres."""
     pit = excavation.pit
-    half = pit.half_width
+    half, length = pit.half_width, 2.0 * pit.half_length
 
     def rim(along: np.ndarray, across: np.ndarray) -> np.ndarray:
         """The natural ground's height over the floor at these points (arrays)."""
@@ -379,8 +379,8 @@ def _build_glass(excavation: Excavation, world: World) -> Glass:
     for i in range(23):
         x = -half + 2 * half * i / 22
         points.append((x, math.sqrt(max(radius ** 2 - x ** 2, 0.0)) - (radius - HAVEN_ROOF_RISE)))
-    steps = int(LENGTH // PANE)
-    along = np.linspace(0.0, LENGTH, steps + 1)
+    steps = int(length // PANE)
+    along = np.linspace(0.0, length, steps + 1)
     left, right = rim(along, np.full_like(along, -half)), rim(along, np.full_like(along, half))
 
     def roof(i: int, across: float, rise: float) -> tuple:
@@ -403,7 +403,7 @@ def _build_glass(excavation: Excavation, world: World) -> Glass:
     ribs += [roof(i, c1, r1) for i in range(steps) for i in (i, i + 1)]
     for c0, r0, c1, r1 in sections:
         ribs += [roof(steps, c0, r0), roof(steps, c1, r1)]
-    for end, i in ((0.0, 0), (LENGTH, steps)):  # the ends, from the rim up to the roof
+    for end, i in ((0.0, 0), (length, steps)):  # the ends, from the rim up to the roof
         # all the points of an end at once: asking the ground one at a time took a third of a second
         low = rim(np.full(len(sections), end), np.array([section[0] for section in sections]))
         high = rim(np.full(len(sections), end), np.array([section[2] for section in sections]))

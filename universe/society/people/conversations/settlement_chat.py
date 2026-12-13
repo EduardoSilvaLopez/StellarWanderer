@@ -3416,7 +3416,16 @@ class SettlementChat(Conversation):
                     "TODO: teacher, very short (sociability under 20).",
                 ),
                 (
-                    "TODO: teacher, short (sociability 20 to 79).",
+                    "I am a basic school teacher. I just love them little bastards...",
+                    "Basic school. Yes, the most powerful nerves of the network. Gunners envy us.",
+                    "Basic school. I dare you make me loose my temper. Try me.",
+                    "I teach nanology. Yes, the school one. And the fields go whooooosh!",
+                    "Xenology. No, it's not dark, it's not like we teach what the Mother did in Mars, your teacher"
+                    " was a psycho or something?",
+                    "I teach Militarist-Federalist dialectics in the History Faculty. People don't know how near"
+                    " we were of civil war at the time. A dangerous lesson to forget, these days.",
+                    "I am a politician. Alignment inside complex organisations is my field. In the faculty, yes.",
+                    "I teach fractal cartography in the Faculty.",
                 ),
                 (
                     "I am a basic school teacher. It may be a cliché, but I just think they are sweet. Yeah, hygiene"
@@ -3428,6 +3437,9 @@ class SettlementChat(Conversation):
                     "I am a politician through-and-through, my speciality is local administration in big settlements."
                     " Lately I have been studying random selection. Polyvalents? No, I am a politician, I do not mess"
                     " around with public discussions, I must remain neutral.",
+                    "I teach behavioral therapy in the Faculty of Psychology here. It's great. They say we have the"
+                    " best psychologists of the network, you know, because of synergies with memetics, sociology"
+                    " and politics.",
                 ),
             )
         if soc < 20:

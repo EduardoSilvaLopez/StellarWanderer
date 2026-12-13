@@ -1,13 +1,14 @@
-"""The pit of an outpost of size 5 and up: a pit dug into the ground beside the outpost, its head wall 330 m from the
-outpost's centre, its axis running downhill (or in a seed's direction where the ground is flat). An adit leads from its
-head wall toward the outpost.
+"""The pit of an outpost of size 5 and up: a pit dug into the ground beside the outpost, its axis running downhill (or
+in a seed's direction where the ground is flat). An adit leads from its head wall toward the outpost.
 
 From size 5 (FROM_SIZE) the walls carry boulders; from size 6 (TRENCH_FROM_SIZE) the pit is a trench instead: no
 boulders, but buildings carved into its walls and standing on its floor, lamps, a street, and a second tunnel at its far
 end. The buildings, the lamps and the boulders are the same in every pit.
 
 From size 7 (HAVEN_FROM_SIZE) the trench is the Vault, the finished habitat of a haven (the words are in
-common/design/haven_terms.md), under a glass roof (drawn by excavation_gl; for a ship it is a block, see Pit.roof).
+common/design/haven_terms.md), under a glass roof (drawn by excavation_gl; for a ship it is a block, see Pit.roof). It
+is twice the trench in length and width, and its head wall is further out, so that the longer adit (the Dock Tunnel)
+ends under the Docks.
 Sizes 7 to 12 (HAVEN_LAST_SIZE) are six definitions of it, each built without what the smaller ones lack: from size 12
 down, no obelisks, fewer free-standing buildings with parks in their place, none of them, half the wall buildings, no
 park at all. The layout is the same in every haven of a size; only the posters differ.
@@ -29,14 +30,14 @@ from universe.structure import seeds
 FROM_SIZE = 5
 TRENCH_FROM_SIZE = 6      # the pit becomes a trench: buildings, street and lamps, no boulders
 HAVEN_FROM_SIZE = 7       # the trench is the haven's Vault: finished, roofed with glass
-HAVEN_ROOF_RISE = 36.0    # m, the glass vault's height above the rim at the middle of the pit
+HAVEN_ROOF_RISE = 72.0    # m, the glass vault's height above the rim at the middle of the pit
 HAVEN_LAST_SIZE = 12      # the biggest haven; bigger settlements look the same
 HAVEN_PARKS_FROM_SIZE = 8           # below it the floor is bare paving
 HAVEN_WALLS_FULL_FROM_SIZE = 9      # below it only half of the wall buildings are built
 HAVEN_BUILDINGS_FROM_SIZE = 10      # below it no free-standing buildings: parks stand in their place
 HAVEN_ALL_BUILDINGS_FROM_SIZE = 11  # below it some free-standing buildings are parks instead
 HAVEN_OBELISKS_FROM_SIZE = 12       # below it the plazas are parks
-HAVEN_BLOCK = 50.0        # m, the height above the rim of the block a ship may not enter (the vault, and the rim's slope)
+HAVEN_BLOCK = 90.0        # m, the height above the rim of the block a ship may not enter (vault and rim slope)
 WIDTH = 200.0             # m, across the axis
 LENGTH = 1200.0           # m, along the axis, from the head wall
 DEPTH = 60.0              # m, below the natural ground at the centre of the pit
@@ -49,6 +50,14 @@ ADIT_WIDTH = 10.0         # m
 ADIT_HEIGHT = 6.0         # m, from the floor of the pit
 FLOOR_HEIGHT = 3.0        # m, of a building's floors
 LAMP_COUNT = 40           # the lamps of the construction, scattered over the trench
+HAVEN_WIDTH = 400.0       # m, the haven's Vault across the axis
+HAVEN_LENGTH = 2400.0     # m, along the axis
+HAVEN_ADIT_LENGTH = 600.0           # m, both of a haven's tunnels
+HAVEN_HEAD_FROM_CENTRE = 630.0      # m: the Dock Tunnel ends under the Docks
+HAVEN_PATH = 90.0         # m, from the axis, the side path on each side of the street
+HAVEN_PATH_HALF = 4.0     # m, half its width
+# the two bands of blocks on each side of the path: from and to (m from the axis), and the floors of the near row
+HAVEN_BANDS = ((11.0, 85.0, (4, 10)), (95.0, 168.0, (14, 24)))
 
 
 @dataclass(frozen=True)
@@ -90,7 +99,7 @@ BOULDERS = _boulders()
 
 @dataclass(frozen=True)
 class TrenchBuilding:
-    """A building of a trench, on the wall of its side (`side` 1 or -1, its wall at across = side * WIDTH / 2): standing
+    """A building of a trench, on the wall of its side (`side` 1 or -1, its wall at across = side * half width): standing
     on the floor, half of its `depth` set into the rock, `height` high; `window` is the width of its windows, `built`
     tells whether it is built (its windows unlit, uninhabited) or only the hole in the wall. `colour` is its facade's
     pastel colour (FACADE_PALETTE)."""
@@ -142,14 +151,14 @@ TRENCH_LAMPS = _trench_lamps()
 
 
 def _dense_buildings() -> Tuple[TrenchBuilding, ...]:
-    """A haven's buildings on the walls: close together, all built, 5 to 18 floors."""
+    """A haven's buildings on the walls: close together, all built, 8 to 20 floors."""
     generator = random.Random(seeds.of_text('haven wall buildings'))
     out = []
     for side in (1, -1):
         along = 4.0
-        while along < LENGTH - 30.0:
+        while along < HAVEN_LENGTH - 30.0:
             width = generator.uniform(8.0, 30.0)
-            out.append(TrenchBuilding(along + width / 2.0, side, width, generator.randint(5, 18) * FLOOR_HEIGHT, True,
+            out.append(TrenchBuilding(along + width / 2.0, side, width, generator.randint(8, 20) * FLOOR_HEIGHT, True,
                                       generator.uniform(1.0, 3.0), generator.uniform(12.0, 34.0),
                                       generator.choice(FACADE_PALETTE), generator.uniform(0.2, 0.8)))
             along += width + generator.uniform(0.0, 2.5)
@@ -212,16 +221,16 @@ class HavenLayout:
 
 LAWNS = 4                  # the number of greens a lawn or crown is tinted with (the drawing has the colours)
 STREET_HALF = 6.0          # m, half the width of the street
-HAVEN_EDGE = 11.0          # m, from the axis, where the free ground begins
 HAVEN_BOARD_EVERY = 160.0  # m, between the poster boards, along both sides in turn
 HAVEN_LAMP_EVERY = 36.0    # m, between the street lamps, alternating sides
 
 
 @dataclass(frozen=True)
 class _Block:
-    """A stretch of one side of a haven's street: what it holds at the biggest size (`kind`), and a draw (`rank`) that
-    decides, among the blocks of one kind, which change first when the haven is smaller."""
+    """A stretch of one band of one side of a haven's street: what it holds at the biggest size (`kind`), and a draw
+    (`rank`) that decides, among the blocks of one kind, which change first when the haven is smaller."""
     side: int
+    band: int       # an index of HAVEN_BANDS
     along0: float
     along1: float
     kind: str
@@ -229,21 +238,22 @@ class _Block:
 
 
 def _haven_blocks() -> Tuple[_Block, ...]:
-    """Each side of the street in blocks 50 to 110 m long, at most one plaza on each side (a second becomes a lake)."""
+    """Each band of each side of the street in blocks 50 to 110 m long, at most two plazas in each (more are lakes)."""
     generator = random.Random(seeds.of_text('haven layout'))
     out = []
     for side in (1, -1):
-        along = 8.0
-        plazas = 0
-        while along < LENGTH - 40.0:
-            a0, a1 = along, min(along + generator.uniform(50.0, 110.0), LENGTH - 36.0)
-            kind = generator.choices(('buildings', 'park', 'plaza', 'lake'), (4, 3, 1, 2))[0]
-            if kind == 'plaza':
-                plazas += 1
-                if plazas > 1:
-                    kind = 'lake'
-            out.append(_Block(side, a0, a1, kind, generator.random()))
-            along = a1 + generator.uniform(6.0, 12.0)
+        for band in range(len(HAVEN_BANDS)):
+            along = 8.0
+            plazas = 0
+            while along < HAVEN_LENGTH - 40.0:
+                a0, a1 = along, min(along + generator.uniform(50.0, 110.0), HAVEN_LENGTH - 36.0)
+                kind = generator.choices(('buildings', 'park', 'plaza', 'lake'), (4, 3, 1, 2))[0]
+                if kind == 'plaza':
+                    plazas += 1
+                    if plazas > 2:
+                        kind = 'lake'
+                out.append(_Block(side, band, a0, a1, kind, generator.random()))
+                along = a1 + generator.uniform(6.0, 12.0)
     return tuple(out)
 
 
@@ -266,7 +276,8 @@ def _fill_block(kind: str, block: _Block, index: int) -> HavenLayout:
     haven is the same park every time)."""
     generator = random.Random(seeds.of_text(f'haven block {index} {kind}'))
     side, a0, a1 = block.side, block.along0, block.along1
-    near, far = side * HAVEN_EDGE, side * 80.0
+    inner, outer, (lowest, highest) = HAVEN_BANDS[block.band]
+    near, far, middle = side * inner, side * outer, (inner + outer) / 2.0
     buildings, ground, trees, obelisks, lakes = [], [], [], [], []
 
     def plant(along: float, across: float) -> None:
@@ -276,9 +287,10 @@ def _fill_block(kind: str, block: _Block, index: int) -> HavenLayout:
         trees.append(HavenTree(along, across, generator.uniform(5.0, 9.0), generator.uniform(1.8, 3.2),
                                generator.randrange(LAWNS)))
 
-    if kind == 'buildings':  # two rows of free-standing buildings (low near the street, tall behind), a tree strip between
+    if kind == 'buildings':  # two rows of free-standing buildings (the taller behind), a tree strip between
         ground.append(HavenGround(a0, a1, near, far, False, 0))
-        for z0, z1, floors in ((16.0, 34.0, (3, 7)), (46.0, 68.0, (8, 15))):
+        for z0, z1, floors in ((inner + 5.0, inner + 23.0, (lowest, highest)),
+                               (inner + 48.0, outer - 4.0, (lowest + 3, highest + 3))):
             x = a0 + generator.uniform(0.0, 3.0)
             while x < a1 - 12.0:
                 width = min(generator.uniform(11.0, 26.0), a1 - x)
@@ -286,24 +298,26 @@ def _fill_block(kind: str, block: _Block, index: int) -> HavenLayout:
                                                generator.randint(*floors) * FLOOR_HEIGHT,
                                                generator.choice(FACADE_PALETTE)))
                 x += width + generator.uniform(3.0, 8.0)
-        ground.append(HavenGround(a0, a1, side * 36.0, side * 44.0, True, generator.randrange(LAWNS)))
-        for _ in range(int((a1 - a0) / 9.0)):
-            plant(generator.uniform(a0 + 2.0, a1 - 2.0), side * generator.uniform(37.0, 43.0))
+        ground.append(HavenGround(a0, a1, side * (inner + 27.0), side * (inner + 44.0), True,
+                                  generator.randrange(LAWNS)))
+        for _ in range(int((a1 - a0) / 6.0)):
+            plant(generator.uniform(a0 + 2.0, a1 - 2.0), side * generator.uniform(inner + 29.0, inner + 42.0))
     elif kind in ('park', 'lake'):  # lawn and trees, the lake with water among them
         if kind == 'lake':
-            lakes.append(HavenLake((a0 + a1) / 2.0, side * 45.0, generator.uniform(14.0, (a1 - a0) / 2.0 - 6.0),
-                                   generator.uniform(14.0, 26.0)))
+            lakes.append(HavenLake((a0 + a1) / 2.0, side * middle, generator.uniform(14.0, (a1 - a0) / 2.0 - 6.0),
+                                   generator.uniform(14.0, 30.0)))
         for k in range(3):
             ground.append(HavenGround(a0, a1, near + (far - near) * k / 3.0, near + (far - near) * (k + 1) / 3.0,
                                       True, generator.randrange(LAWNS)))
         for _ in range(int((a1 - a0) * 70.0 / 60.0)):
-            plant(generator.uniform(a0 + 2.0, a1 - 2.0), side * generator.uniform(HAVEN_EDGE + 3.0, 78.0))
+            plant(generator.uniform(a0 + 2.0, a1 - 2.0), side * generator.uniform(inner + 3.0, outer - 2.0))
     else:  # a plaza with an obelisk, or bare paving
         ground.append(HavenGround(a0, a1, near, far, False, 0))
         if kind == 'plaza':
-            obelisks.append(((a0 + a1) / 2.0, side * 42.0))
-            for _ in range(14):
-                spot = generator.choice((generator.uniform(14.0, 24.0), generator.uniform(60.0, 76.0)))
+            obelisks.append(((a0 + a1) / 2.0, side * middle))
+            for _ in range(24):
+                spot = generator.choice((generator.uniform(inner + 3.0, inner + 14.0),
+                                         generator.uniform(outer - 16.0, outer - 3.0)))
                 plant(generator.uniform(a0 + 3.0, a1 - 3.0), side * spot)
     return HavenLayout(tuple(buildings), tuple(ground), tuple(trees), tuple(obelisks), tuple(lakes), (), ())
 
@@ -313,12 +327,15 @@ def _haven_layout(size: int) -> HavenLayout:
     haven of that size."""
     parts = [_fill_block(_kind_at(block, size), block, index) for index, block in enumerate(_haven_blocks())]
     boards = tuple((along, 1 if k % 2 == 0 else -1)
-                   for k, along in enumerate(range(110, int(LENGTH - 60.0), int(HAVEN_BOARD_EVERY))))
-    lamps = tuple((5.0 + HAVEN_LAMP_EVERY * k, (STREET_HALF + 0.8) * (1 if k % 2 == 0 else -1))
-                  for k in range(int((LENGTH - 10.0) // HAVEN_LAMP_EVERY)))
+                   for k, along in enumerate(range(110, int(HAVEN_LENGTH - 60.0), int(HAVEN_BOARD_EVERY))))
+    lamps = []
+    for k in range(int((HAVEN_LENGTH - 30.0) // HAVEN_LAMP_EVERY)):  # both sides of the street, one of the side paths
+        along = 5.0 + HAVEN_LAMP_EVERY * k
+        lamps += [(along, STREET_HALF + 0.8), (along, -STREET_HALF - 0.8),
+                  (along + HAVEN_LAMP_EVERY / 2.0, HAVEN_PATH if k % 2 else -HAVEN_PATH)]
     return HavenLayout(tuple(x for p in parts for x in p.buildings), tuple(x for p in parts for x in p.ground),
                        tuple(x for p in parts for x in p.trees), tuple(x for p in parts for x in p.obelisks),
-                       tuple(x for p in parts for x in p.lakes), boards, lamps)
+                       tuple(x for p in parts for x in p.lakes), boards, tuple(lamps))
 
 
 def _haven_walls(size: int) -> Tuple[TrenchBuilding, ...]:
@@ -343,6 +360,19 @@ class Excavation:
     trench: bool = False
     haven: int = 0
     posters: Tuple[Optional[str], ...] = ()
+
+    @property
+    def length(self) -> float:
+        return 2.0 * self.pit.half_length
+
+    @property
+    def width(self) -> float:
+        return 2.0 * self.pit.half_width
+
+    @property
+    def adit_length(self) -> float:
+        """How long each of its tunnels is."""
+        return HAVEN_ADIT_LENGTH if self.haven else ADIT_LENGTH
 
     @property
     def boulders(self) -> Tuple[Boulder, ...]:
@@ -378,12 +408,12 @@ class Excavation:
               haven: int = 0) -> Excavation:
         """`haven` is the settlement's size from HAVEN_FROM_SIZE on, 0 below."""
         haven = min(haven, HAVEN_LAST_SIZE)
-        return Excavation(place_pit(terrain, longitude, latitude, seed, HAVEN_BLOCK if haven else 0.0), trench, haven)
+        return Excavation(place_pit(terrain, longitude, latitude, seed, bool(haven)), trench, haven)
 
 
-def place_pit(terrain: Terrain, longitude: float, latitude: float, seed: int, roof: float = 0.0) -> Pit:
+def place_pit(terrain: Terrain, longitude: float, latitude: float, seed: int, haven: bool = False) -> Pit:
     """The pit of the outpost at (longitude, latitude) of the terrain: its axis points downhill from the head wall.
-    `roof` is the height of the block over it that a ship may not enter (0: none)."""
+    A haven's is bigger and has a block over it that a ship may not enter."""
     def natural(x: float, z: float) -> float:
         return terrain.natural(x, z)
 
@@ -395,6 +425,8 @@ def place_pit(terrain: Terrain, longitude: float, latitude: float, seed: int, ro
     else:
         angle = random.Random(seeds.derive(seed, 'excavation')).uniform(0.0, 2.0 * math.pi)
         cos, sin = math.cos(angle), math.sin(angle)
-    centre_x = longitude + cos * (HEAD_FROM_CENTRE + LENGTH / 2.0)
-    centre_z = latitude + sin * (HEAD_FROM_CENTRE + LENGTH / 2.0)
-    return Pit(centre_x, centre_z, cos, sin, LENGTH / 2.0, WIDTH / 2.0, natural(centre_x, centre_z) - DEPTH, roof)
+    head, length, width, roof = ((HAVEN_HEAD_FROM_CENTRE, HAVEN_LENGTH, HAVEN_WIDTH, HAVEN_BLOCK) if haven
+                                 else (HEAD_FROM_CENTRE, LENGTH, WIDTH, 0.0))
+    centre_x = longitude + cos * (head + length / 2.0)
+    centre_z = latitude + sin * (head + length / 2.0)
+    return Pit(centre_x, centre_z, cos, sin, length / 2.0, width / 2.0, natural(centre_x, centre_z) - DEPTH, roof)

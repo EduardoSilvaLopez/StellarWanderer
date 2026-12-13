@@ -24,7 +24,7 @@ from OpenGL import GL
 from presentation.scene.artificial.haven_gl import CONCRETE_TILE, Glass, HavenGl
 from presentation.scene.artificial.static_mesh import Mesh, Quads
 from universe.artifacts.settlements.excavation import (
-    ADIT_HEIGHT, ADIT_LENGTH, ADIT_WIDTH, BOULDERS, FLOOR_HEIGHT, LENGTH, WIDTH)
+    ADIT_HEIGHT, ADIT_WIDTH, BOULDERS, FLOOR_HEIGHT, HAVEN_PATH, HAVEN_PATH_HALF, STREET_HALF)
 
 if TYPE_CHECKING:
     from presentation.scene.surface_light import SurfaceLight
@@ -166,24 +166,24 @@ def _build_lamps(excavation: Excavation) -> Tuple[Mesh, Mesh]:
     return heads.mesh(), glow.mesh()
 
 
-def _far_tunnel(geometry: Quads) -> None:
+def _far_tunnel(geometry: Quads, length: float, adit_length: float) -> None:
     """The tunnel beyond the trench's far wall: dark concrete (lit only by its lamps), and black at its far end."""
     half = ADIT_WIDTH / 2.0
-    end = LENGTH + ADIT_LENGTH
+    end = length + adit_length
     dark = tuple(c * ADIT_AMBIENT for c in CONCRETE)
     floor, roof = 0.0, ADIT_HEIGHT
-    geometry.add([(LENGTH, floor, -half), (end, floor, -half), (end, floor, half), (LENGTH, floor, half)],
+    geometry.add([(length, floor, -half), (end, floor, -half), (end, floor, half), (length, floor, half)],
                  normal=(0.0, 1.0, 0.0), colour=dark)
-    geometry.add([(LENGTH, roof, -half), (LENGTH, roof, half), (end, roof, half), (end, roof, -half)],
+    geometry.add([(length, roof, -half), (length, roof, half), (end, roof, half), (end, roof, -half)],
                  normal=(0.0, -1.0, 0.0), colour=dark)
-    geometry.add([(LENGTH, floor, -half), (LENGTH, roof, -half), (end, roof, -half), (end, floor, -half)],
+    geometry.add([(length, floor, -half), (length, roof, -half), (end, roof, -half), (end, floor, -half)],
                  normal=(0.0, 0.0, 1.0), colour=dark)
-    geometry.add([(LENGTH, floor, half), (end, floor, half), (end, roof, half), (LENGTH, roof, half)],
+    geometry.add([(length, floor, half), (end, floor, half), (end, roof, half), (length, roof, half)],
                  normal=(0.0, 0.0, -1.0), colour=dark)
     geometry.add([(end, floor, -half), (end, floor, half), (end, roof, half), (end, roof, -half)],
                  normal=(-1.0, 0.0, 0.0), colour=(4, 4, 4))
     for step in LAMP_STEPS:
-        along = LENGTH + step
+        along = length + step
         geometry.add([(along + 0.5, roof - 0.05, -0.6), (along + 0.5, roof - 0.05, 0.6),
                       (along - 0.5, roof - 0.05, 0.6), (along - 0.5, roof - 0.05, -0.6)],
                      normal=(0.0, -1.0, 0.0), colour=LAMP_LIGHT)
@@ -193,16 +193,19 @@ def _build_trench(excavation: Excavation) -> Mesh:
     """The trench's own geometry, in the pit's frame: the street and its white line, the lamps, the buildings (each in
     carved hole, half of it in the rock, the hole's inside drawn here) and the far tunnel's mouth."""
     geometry = Quads()
-    half = WIDTH / 2.0
-    geometry.add([(0.0, 0.05, -6.0), (LENGTH, 0.05, -6.0), (LENGTH, 0.05, 6.0), (0.0, 0.05, 6.0)],
-                 normal=(0.0, 1.0, 0.0),
-                 colour=STREET)
+    length, half = excavation.length, excavation.width / 2.0
+    ways = [(0.0, STREET_HALF)]
+    if excavation.haven:
+        ways += [(HAVEN_PATH, HAVEN_PATH_HALF), (-HAVEN_PATH, HAVEN_PATH_HALF)]
+    for across, wide in ways:
+        geometry.add([(0.0, 0.05, across - wide), (length, 0.05, across - wide), (length, 0.05, across + wide),
+                      (0.0, 0.05, across + wide)], normal=(0.0, 1.0, 0.0), colour=STREET)
     along = 4.0
-    while along < LENGTH - 4.0:  # the white line: 3 m dashes, 9 m apart, 0.12 m wide
+    while along < length - 4.0:  # the white line: 3 m dashes, 9 m apart, 0.12 m wide
         geometry.add([(along, 0.07, -0.06), (along + 3.0, 0.07, -0.06), (along + 3.0, 0.07, 0.06), (along, 0.07, 0.06)],
                      normal=(0.0, 1.0, 0.0), colour=LINE)
         along += 12.0
-    _far_tunnel(geometry)
+    _far_tunnel(geometry, length, excavation.adit_length)
     for along, across in excavation.lamps:  # the construction lamps' poles (the heads glow: see _build_lamps)
         geometry.add([(along - 0.15, 0.0, across), (along + 0.15, 0.0, across), (along + 0.15, 7.0, across),
                       (along - 0.15, 7.0, across)], normal=(0.0, 0.0, 1.0), colour=POLE)
@@ -295,9 +298,9 @@ class _Shared:
                                            + 0.4 * _value_noise(256, 256, 32, generator)))
         axis = (np.arange(64) - 31.5) / 31.5
         self.glow = _texture(np.clip(1.0 - np.hypot(axis[:, None], axis[None, :]), 0.0, 1.0) ** 2)
-        self.floor = self._floor()
+        self._floors: Dict[Tuple[float, float], Mesh] = {}
         self._boulders_mesh: Optional[Mesh] = None
-        self.adit = self._adit()
+        self._adits: Dict[float, Mesh] = {}
         self.collar = self._ring(ADIT_WIDTH / 2.0 + BAND, ADIT_WIDTH / 2.0 + BAND + COLLAR, COLLAR_ALONG, CONCRETE,
                                  False)
         self.band = self._ring(ADIT_WIDTH / 2.0, ADIT_WIDTH / 2.0 + BAND, BAND_ALONG, STEEL, True)
@@ -305,16 +308,17 @@ class _Shared:
         self.details = self._details()
         self.beacons = self._beacons()
 
-    @staticmethod
-    def _floor() -> Mesh:
-        """The pit's floor: the ground's grain, a little darker."""
-        half = WIDTH / 2.0
-        quads = Quads()
-        quads.add([(0.0, 0.0, -half), (LENGTH, 0.0, -half), (LENGTH, 0.0, half), (0.0, 0.0, half)],
-                  normal=(0.0, 1.0, 0.0), colour=(255 * FLOOR_TONE,) * 3,
-                  uvs=[(0.0, -half / GRAIN_TILE), (LENGTH / GRAIN_TILE, -half / GRAIN_TILE),
-                       (LENGTH / GRAIN_TILE, half / GRAIN_TILE), (0.0, half / GRAIN_TILE)])
-        return quads.mesh(lit=True)
+    def floor(self, length: float, width: float) -> Mesh:
+        """A pit's floor: the ground's grain, a little darker."""
+        if (length, width) not in self._floors:
+            half = width / 2.0
+            quads = Quads()
+            quads.add([(0.0, 0.0, -half), (length, 0.0, -half), (length, 0.0, half), (0.0, 0.0, half)],
+                      normal=(0.0, 1.0, 0.0), colour=(255 * FLOOR_TONE,) * 3,
+                      uvs=[(0.0, -half / GRAIN_TILE), (length / GRAIN_TILE, -half / GRAIN_TILE),
+                           (length / GRAIN_TILE, half / GRAIN_TILE), (0.0, half / GRAIN_TILE)])
+            self._floors[(length, width)] = quads.mesh(lit=True)
+        return self._floors[(length, width)]
 
     @property
     def boulders(self) -> Mesh:
@@ -341,11 +345,17 @@ class _Shared:
         grey = np.clip(np.concatenate(tones) * BOULDER_GREY * 255.0, 0, 255)
         return Mesh(np.concatenate(positions), np.concatenate(normals), np.repeat(grey[:, None], 3, axis=1), lit=True)
 
+    def adit(self, length: float) -> Mesh:
+        """The adit of this length, made once."""
+        if length not in self._adits:
+            self._adits[length] = self._adit(length)
+        return self._adits[length]
+
     @staticmethod
-    def _adit() -> Mesh:
+    def _adit(length: float) -> Mesh:
         """The adit: dark concrete (baked, unlit) with the lamps by the entrance; its far end is black, out of sight."""
         half = ADIT_WIDTH / 2.0
-        end = -ADIT_LENGTH
+        end = -length
         dark = tuple(c * ADIT_AMBIENT for c in CONCRETE)
         quads = Quads()
         for points in (
@@ -527,8 +537,9 @@ class ExcavationGl:
             rim = ExcavationGl._rim(excavation, world)
             GL.glPushMatrix()
             GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
-            shared.floor.light(local_sun, tint)
-            shared.floor.draw(shared.grain)
+            floor = shared.floor(excavation.length, excavation.width)
+            floor.light(local_sun, tint)
+            floor.draw(shared.grain)
             if excavation.trench:
                 geometry = ExcavationGl._trench(excavation)
                 rim.walls.light(local_sun, tint)
@@ -558,7 +569,7 @@ class ExcavationGl:
         for excavation in excavations:
             GL.glPushMatrix()
             GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
-            shared.adit.draw()
+            shared.adit(excavation.adit_length).draw()
             shared.beacons.draw()
             if excavation.trench:
                 ExcavationGl._draw_lamps(excavation, shared.glow)

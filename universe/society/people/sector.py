@@ -48,6 +48,10 @@ class Sector:
     def day_of(self, when: datetime) -> int:
         return (when - self.origin).days
 
+    def population(self, when: datetime) -> int:
+        day = self.day_of(when)
+        return self.record.population_at(day) if day >= 0 else 0
+
     def _life_of(self, index: int) -> Life:
         life = self._lives.get(index)
         if life is None:

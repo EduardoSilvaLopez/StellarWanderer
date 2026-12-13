@@ -16,6 +16,7 @@ from common.updating import update_queue
 if TYPE_CHECKING:
     from universe.artifacts.settlements.outpost import Outpost
     from universe.bodies.rocky_world import RockyWorld
+    from universe.bodies.terrain import Pit
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ class Km2:
         all_rocks_alterations: Optional[dict] = own.get('rocks')
         molten_rocks: Optional[dict] = own.get('molten_rocks')
         clearing = self._outposts_clearing_here()
-        trenches = [outpost.excavation.pit for outpost in clearing if outpost.excavation is not None and outpost.excavation.trench]
+        bare_pits = self._bare_pits_here()
         rich_ore_count: int = 0
         for _ in range(rocks_count):
             rock_lon = self.longitude + my_random.randint(0, 999)
@@ -60,7 +61,7 @@ class Km2:
             if any(math.hypot(rock_lon - outpost.longitude, rock_lat - outpost.latitude) < outpost.clearing_radius
                    for outpost in clearing):
                 continue
-            if any(pit.contains(rock_lon, rock_lat) for pit in trenches):  # a trench has no rocks in it
+            if any(pit.contains(rock_lon, rock_lat) for pit in bare_pits):
                 continue
             rock_key = f"{rock_lon} {rock_lat}"
             if molten_rocks is not None and rock_key in molten_rocks:
@@ -93,18 +94,19 @@ class Km2:
 
     def _outposts_clearing_here(self) -> List[Outpost]:
         """The outposts of the world whose cleared ground reaches this Km2, which may be the ones of the Km2s around."""
-        found: List[Outpost] = []
-        for outpost in self.parent_world.outposts.values():
-            centre_longitude, centre_latitude, reach = outpost.longitude, outpost.latitude, outpost.clearing_radius
-            if outpost.excavation is not None and outpost.excavation.trench:  # its pit is much longer than the clearing
-                pit = outpost.excavation.pit
-                centre_longitude, centre_latitude = pit.x, pit.z
-                reach = pit.half_length + pit.half_width
-            nearest_longitude = min(max(centre_longitude, self.longitude), self.longitude + self.SIZE)
-            nearest_latitude = min(max(centre_latitude, self.latitude), self.latitude + self.SIZE)
-            if math.hypot(centre_longitude - nearest_longitude, centre_latitude - nearest_latitude) < reach:
-                found.append(outpost)
-        return found
+        return [outpost for outpost in self.parent_world.outposts.values()
+                if self._reached_from(outpost.longitude, outpost.latitude, outpost.clearing_radius)]
+
+    def _bare_pits_here(self) -> List[Pit]:
+        """The pits with no rocks in them (Outpost.bare_pits) that may reach this Km2."""
+        return [pit for outpost in self.parent_world.outposts.values() for pit in outpost.bare_pits()
+                if self._reached_from(pit.x, pit.z, pit.half_length + pit.half_width)]
+
+    def _reached_from(self, longitude: float, latitude: float, reach: float) -> bool:
+        """Whether any of this Km2 is within `reach` of a point."""
+        nearest_longitude = min(max(longitude, self.longitude), self.longitude + self.SIZE)
+        nearest_latitude = min(max(latitude, self.latitude), self.latitude + self.SIZE)
+        return math.hypot(longitude - nearest_longitude, latitude - nearest_latitude) < reach
 
     def _make_external_fields(self, rocks_alterations: Optional[dict]) -> None:
         """Turns into an external field each ore-rich rock whose conversion date (ExternalMine.conversion_date) has
