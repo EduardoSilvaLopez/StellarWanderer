@@ -1,8 +1,8 @@
 """The sectors of a haven made from a societal template (temp/ideas/megapolis_generation_plan.md): the Docks are the
-replayed core, and the template people live in the other sectors, the Vault's and the tunnels' (VAULT_SECTORS). A sector
-is founded when the haven first reaches a size that has it. The Stroll asks for the people of a block here (`people`),
-which are made on demand and kept for the hour, as the staff's list is. A sector is made from one of its political entity's templates
-(common/resources/templates, see template_record.py), taken by the sector's seed.
+replayed core, and the template people live in the other sectors, the Vault's and the tunnels' (VAULT_SECTORS). A
+sector is founded when the haven first reaches a size that has it. The Stroll asks for the people of a block here
+(`people`), which are made on demand and kept for the hour, as the staff's list is. A sector is made from one of its
+political entity's templates (common/resources/templates, see template_record.py), taken by the sector's seed.
 """
 
 from __future__ import annotations
@@ -26,7 +26,13 @@ VAULT_SECTORS: Dict[int, Tuple[Tuple[str, int], ...]] = {
     # each half of the Vault is now four sectors, in a north and a south row; the old halves are N2 and N3
     9: (('Vault-N2', 9), ('Vault-N3', 9), ('Dock Tunnel', 10), ('Vault Tunnel', 10), ('Vault-N1', 9), ('Vault-N4', 9),
         ('Vault-S1', 9), ('Vault-S2', 9), ('Vault-S3', 9), ('Vault-S4', 9)),
-    10: (('Vault', 18),)}
+    # each Vault sector is halved and each tunnel is four: a size-9 sector keeps its place in the order, so its people
+    # stay in the half nearer the middle, or in the part of its tunnel next to the Vault
+    10: tuple((name, 10) for name in (
+        'Vault-N4', 'Vault-N5', 'Dock Tunnel-4', 'Vault Tunnel-1', 'Vault-N2', 'Vault-N7',
+        'Vault-S2', 'Vault-S4', 'Vault-S5', 'Vault-S7',
+        'Dock Tunnel-1', 'Dock Tunnel-2', 'Dock Tunnel-3', 'Vault Tunnel-2', 'Vault Tunnel-3', 'Vault Tunnel-4',
+        'Vault-N1', 'Vault-N3', 'Vault-N6', 'Vault-N8', 'Vault-S1', 'Vault-S3', 'Vault-S6', 'Vault-S8'))}
 VAULT_SECTORS[11] = VAULT_SECTORS[12] = VAULT_SECTORS[10]  # until sizes 11 and 12 are designed
 LAST_HAVEN_SIZE = 12
 

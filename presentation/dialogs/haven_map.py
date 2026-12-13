@@ -1,11 +1,11 @@
-"""The map of a haven (an outpost of size 7 and up, see Outpost.chat_sections), shown in the Stroll in place of
-the rings of a portal base. A blueprint of a city, first showing the sectors: the Docks, one block, drawn with their
-buildings; the Vault, whole, split in Vault-West and Vault-East (a convention of the map) or in eight sectors, with
-buildings set into the rock round the pit and reaching into it; and the tunnels, part of the Vault or sectors of their
-own. What a size shows is in SECTOR_LAYOUTS, with the blocks of Outpost.HAVEN_BLOCKS. A click on a sector opens the map
-of its blocks (`enter`, `leave`), except on the Docks, which it chooses. The streets and buildings are drawn from the
-seed of the haven. A click chooses the block under the mouse, which is lit; the keyboard focus outlines one. Sketches:
-temp/ideas, a folder for each size."""
+"""The map of a haven (an outpost of size 7 and up, see Outpost.chat_sections), shown in the Stroll in place of the
+rings of a portal base. A blueprint of a city, first showing the sectors: the Docks, one block, drawn with their
+buildings; the Vault, split in Vault-West and Vault-East (a convention of the map) or in eight or sixteen sectors,
+with buildings set into the rock round the pit and reaching into it; and the tunnels, part of the Vault or sectors of
+their own, one or four in each. What a size shows is in SECTOR_LAYOUTS, with the blocks of Outpost.HAVEN_BLOCKS. A
+click on a sector opens the map of its blocks (`enter`, `leave`), except on the Docks, which it chooses. The streets
+and buildings are drawn from the seed of the haven. A click chooses the block under the mouse, which is lit; the
+keyboard focus outlines one. Sketches: temp/ideas, a folder for each size."""
 
 from __future__ import annotations
 import random
@@ -36,68 +36,72 @@ STREET = (34, 80, 120)
 PIT_FILL = (6, 20, 36)
 
 Box = Tuple[float, float, float, float]  # x0, y0, x1, y1, in the units of the drawing (its sketch's pixels)
-VAULT: Box = (820.0, 213.0, 1505.0, 510.0)
-VAULT_COLUMNS = (820.0, 928.0, 1165.0, 1370.0, 1505.0)
-VAULT_SPLIT = 355.0
-PIT: Box = (855.0, 292.0, 1465.0, 420.0)
+VAULT_TOP, VAULT_BOTTOM = 213.0, 510.0  # of a half of a split Vault
+PIT_TOP, PIT_BOTTOM = 292.0, 420.0  # of the pit in it
 AXIS_Y = 355.0
 
 
-# What a haven has beside the Docks: the columns of the pit (two rows of blocks) in the Vault, or in each half of a split
-# one; or a Vault of eight sectors, four to a side of the pit, each a grid of blocks. A tunnel is one block of the Vault,
-# or a sector of its own with `tunnel_columns` columns of two rows.
+# What a haven has beside the Docks: a Vault split in two halves, with `pit_columns` columns of two blocks each, or of
+# `sectors_a_side` sectors to each side of the pit. A tunnel goes with its half, or is `tunnel_sectors` sectors, each
+# with `tunnel_columns` columns of two blocks.
 @dataclass(frozen=True)
 class SectorMaps:
-    pit_columns: int
+    pit_columns: int = 0
     split: bool = False
+    sectors_a_side: int = 0
     tunnel_columns: int = 0
-    eight: bool = False
+    tunnel_sectors: int = 1
 
 
 SECTOR_LAYOUTS: Dict[int, SectorMaps] = {
     7: SectorMaps(4, split=True), 8: SectorMaps(4, split=True, tunnel_columns=5),
-    9: SectorMaps(4, tunnel_columns=5, eight=True), 10: SectorMaps(8)}
+    9: SectorMaps(sectors_a_side=4, tunnel_columns=5),
+    10: SectorMaps(sectors_a_side=8, tunnel_columns=5, tunnel_sectors=4)}
 SECTOR_LAYOUTS[11] = SECTOR_LAYOUTS[12] = SECTOR_LAYOUTS[10]  # until sizes 11 and 12 are designed
-VAULT_EXTENT: Box = (560.0, 110.0, 1790.0, 600.0)
-TUNNEL_LENGTH = 220.0
+
+
+# A sector of a Vault of many: a rectangle of blocks with the deep pit along its inner side, drawn as a north one and
+# mirrored for a south one.
+@dataclass(frozen=True)
+class VaultSector:
+    width: float
+    columns: int  # of blocks
+    rows: int
+    pit: float  # its depth
+    wall: float  # the thickness of the rock at an end of the Vault
+
+
+SECTOR_SHAPES: Dict[int, VaultSector] = {4: VaultSector(600.0, 3, 3, 230.0, 36.0),
+                                                8: VaultSector(300.0, 2, 5, 240.0, 22.0)}
+SECTOR_HEIGHT = 600.0
+SECTOR_STREETS = 2  # along the rock, each with a row of buildings on either side
+TUNNEL_LENGTH = 220.0  # of a tunnel of a half of the Vault
 TUNNEL_HEIGHT = 70.0
 GENERAL_EXTENT: Box = (0.0, 0.0, 1700.0, 640.0)
 GENERAL_DOCKS: Box = (60.0, 170.0, 360.0, 470.0)
 GENERAL_PIT: Box = (1000.0, 170.0, 1400.0, 470.0)
 GENERAL_TUNNEL = 60.0  # the height of a tunnel on the general map
+# A Vault of sixteen needs a wider map: the two tunnels as long as each other, and a longer pit.
+WIDE_EXTENT: Box = (0.0, 40.0, 2340.0, 600.0)
+WIDE_PIT: Box = (920.0, 170.0, 1720.0, 470.0)
 SECTOR_HEADING_BAND = 72  # px, above the drawing: the name of the haven or of the sector, and what to do
 # A half of a split Vault, drawn as the west one and mirrored for the east: the rock at the outer end of the pit, where
 # the tunnel is, then the columns of blocks, open at the other end to the other half.
 HALF_COLUMN = 110.0
 HALF_ROCK = 40.0
 HALF_LABEL_Y = (264.0, 455.0)  # of the numbers of the north and the south row
-SPLIT_NAME_SIZE = 24  # the names of the halves and of the tunnels on the general map
-# A tunnel that is a sector: a long thin pit, with rock and buildings on both sides. An open end goes on into the next
-# sector.
+SPLIT_NAME_SIZE = 24  # the smaller names on the maps
+# A tunnel sector: a long thin pit, with rock and buildings on both sides. An open end goes on into the next sector.
 LONG_BOX: Box = (0.0, 0.0, 1200.0, 250.0)
 LONG_PIT = (106.0, 144.0)  # its top and bottom
 LONG_END = 30.0  # the rock at a closed end
-LONG_OPEN_ENDS: Dict[str, Tuple[bool, bool]] = {'dock tunnel': (True, True), 'vault tunnel': (True, False)}  # west, east
+# west, east; of a tunnel of several sectors, those of the last one
+LONG_OPEN_ENDS: Dict[str, Tuple[bool, bool]] = {'dock tunnel': (True, True), 'vault tunnel': (True, False)}
 LONG_LABEL_Y = (LONG_PIT[0] - 8, LONG_PIT[1] + 8)
-# One of the eight sectors of a Vault, a square of blocks with the deep pit along its inner side. Drawn as a north one and
-# mirrored for a south one.
-EIGHTH_SIDE = 600.0
-EIGHTH_BOX: Box = (0.0, 0.0, EIGHTH_SIDE, EIGHTH_SIDE)
-EIGHTH_BLOCKS = 3  # to a side
-EIGHTH_PIT = 230.0  # the depth of the strip of pit
-EIGHTH_STREETS = 2  # along the rock, each with a row of buildings on either side
 
 
 def _centre(box: Box) -> Tuple[float, float]:
     return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-
-
-def _vault_edges(columns: int) -> List[float]:
-    """The x of the edges of the Vault's columns: those of the drawing for four, else equal columns, so that each has
-    about as many buildings."""
-    if columns == len(VAULT_COLUMNS) - 1:
-        return list(VAULT_COLUMNS)
-    return [VAULT[0] + (VAULT[2] - VAULT[0]) * i / columns for i in range(columns + 1)]
 
 
 class HavenMap:
@@ -132,21 +136,28 @@ class HavenMap:
     def _set_view(self, view: str) -> None:
         self.view = view
         if view == 'general':
-            self._extent = GENERAL_EXTENT
+            self._extent = WIDE_EXTENT if self.sectors.sectors_a_side == 8 else GENERAL_EXTENT
             self._boxes = self._general_blocks()
-        elif view in LONG_OPEN_ENDS:
+        elif self._tunnel_ends() is not None:
             self._extent = (LONG_BOX[0] - 60, LONG_BOX[1] - 70, LONG_BOX[2] + 60, LONG_BOX[3] + 70)
             self._boxes = self._long_blocks()
-        elif self.sectors.eight:
-            self._extent = (-40.0, -40.0, EIGHTH_SIDE + 40, EIGHTH_SIDE + 40)
-            self._boxes = self._eighth_blocks()
-        elif view == 'vault':
-            self._extent, self._boxes = VAULT_EXTENT, self._vault_blocks()
+        elif self.sectors.sectors_a_side:
+            width = SECTOR_SHAPES[self.sectors.sectors_a_side].width
+            self._extent = (-40.0, -40.0, width + 40, SECTOR_HEIGHT + 40)
+            self._boxes = self._sector_blocks()
         else:
             self._extent, self._boxes = self._half_extent(), self._half_blocks()
         self._base = None
         self._lit = None
         self._edges = {}
+
+    def _tunnel_ends(self) -> Optional[Tuple[bool, bool]]:
+        """Whether the west and the east end of the tunnel sector opened are open, None if the view is no tunnel's."""
+        name, _, number = self.view.partition('-')
+        ends = LONG_OPEN_ENDS.get(name)
+        if ends is not None and number and int(number) < self.sectors.tunnel_sectors:
+            return True, True
+        return ends
 
     def enter(self, place: str) -> bool:
         """Opens the map of a sector chosen on the general map: True if `place` was one (and nothing is chosen yet)."""
@@ -165,38 +176,47 @@ class HavenMap:
 
     def _general_blocks(self) -> List[Tuple[str, Box]]:
         """The sectors on the general map. A tunnel that is no sector goes with its half of a split Vault."""
+        x0, y0, x1, y1 = self._general_pit()
         west_tunnel, east_tunnel = self._general_tunnels()
-        x0, y0, x1, y1 = GENERAL_PIT
-        if self.sectors.eight:
-            return [('Docks', GENERAL_DOCKS), ('Dock Tunnel', west_tunnel), ('Vault Tunnel', east_tunnel),
-                    *((f'Vault-{short}', box) for short, box in self._general_eighths())]
-        if not self.sectors.split:
-            return [('Docks', GENERAL_DOCKS), ('Vault', GENERAL_PIT), ('Vault', west_tunnel), ('Vault', east_tunnel)]
-        middle = (x0 + x1) / 2
-        own = self.sectors.tunnel_columns
-        return [('Docks', GENERAL_DOCKS), ('Vault-West', (x0, y0, middle, y1)),
-                ('Dock Tunnel' if own else 'Vault-West', west_tunnel), ('Vault-East', (middle, y0, x1, y1)),
-                ('Vault Tunnel' if own else 'Vault-East', east_tunnel)]
+        if self.sectors.split:
+            middle = (x0 + x1) / 2
+            own = self.sectors.tunnel_columns
+            return [('Docks', GENERAL_DOCKS), ('Vault-West', (x0, y0, middle, y1)),
+                    ('Dock Tunnel' if own else 'Vault-West', west_tunnel), ('Vault-East', (middle, y0, x1, y1)),
+                    ('Vault Tunnel' if own else 'Vault-East', east_tunnel)]
+        boxes = [('Docks', GENERAL_DOCKS)]
+        parts = self.sectors.tunnel_sectors
+        for name, (left, top, right, bottom) in (('Dock Tunnel', west_tunnel), ('Vault Tunnel', east_tunnel)):
+            length = (right - left) / parts
+            boxes += [(f'{name}-{k + 1}' if parts > 1 else name,
+                       (left + k * length, top, left + (k + 1) * length, bottom)) for k in range(parts)]
+        return boxes + [(f'Vault-{short}', box) for short, box in self._general_vault_sectors()]
+
+    def _general_pit(self) -> Box:
+        return WIDE_PIT if self.sectors.sectors_a_side == 8 else GENERAL_PIT
 
     def _general_tunnels(self) -> Tuple[Box, Box]:
-        middle = (GENERAL_DOCKS[1] + GENERAL_DOCKS[3]) / 2
-        return ((GENERAL_DOCKS[2], middle - GENERAL_TUNNEL / 2, GENERAL_PIT[0], middle + GENERAL_TUNNEL / 2),
-                (GENERAL_PIT[2], middle - GENERAL_TUNNEL / 2, GENERAL_PIT[2] + 230.0, middle + GENERAL_TUNNEL / 2))
+        x0, _, x1, _ = self._general_pit()
+        top = (GENERAL_DOCKS[1] + GENERAL_DOCKS[3] - GENERAL_TUNNEL) / 2
+        length = x0 - GENERAL_DOCKS[2] if self.sectors.sectors_a_side == 8 else 230.0
+        return (GENERAL_DOCKS[2], top, x0, top + GENERAL_TUNNEL), (x1, top, x1 + length, top + GENERAL_TUNNEL)
 
-    @staticmethod
-    def _general_eighths() -> List[Tuple[str, Box]]:
-        """The eight sectors of the pit on the general map, by their short names."""
-        x0, y0, x1, y1 = GENERAL_PIT
-        width, height = (x1 - x0) / 4, (y1 - y0) / 2
+    def _general_vault_sectors(self) -> List[Tuple[str, Box]]:
+        """The Vault's sectors on the general map, by their short names."""
+        x0, y0, x1, y1 = self._general_pit()
+        across = self.sectors.sectors_a_side
+        width, height = (x1 - x0) / across, (y1 - y0) / 2
         return [(f'{side}{k + 1}', (x0 + k * width, y0 + row * height, x0 + (k + 1) * width, y0 + (row + 1) * height))
-                for row, side in enumerate('NS') for k in range(4)]
+                for row, side in enumerate('NS') for k in range(across)]
 
-    def _eighth_blocks(self) -> List[Tuple[str, Box]]:
-        """The blocks of one of the eight sectors, row by row from the north, each from west to east."""
-        side = EIGHTH_SIDE / EIGHTH_BLOCKS
+    def _sector_blocks(self) -> List[Tuple[str, Box]]:
+        """The blocks of a Vault sector, row by row from the north, each from west to east."""
+        shape = SECTOR_SHAPES[self.sectors.sectors_a_side]
+        width, height = shape.width / shape.columns, SECTOR_HEIGHT / shape.rows
         name = self.view.title()
-        return [(block_name(name, row * EIGHTH_BLOCKS + i + 1), (i * side, row * side, (i + 1) * side, (row + 1) * side))
-                for row in range(EIGHTH_BLOCKS) for i in range(EIGHTH_BLOCKS)]
+        return [(block_name(name, row * shape.columns + i + 1),
+                 (i * width, row * height, (i + 1) * width, (row + 1) * height))
+                for row in range(shape.rows) for i in range(shape.columns)]
 
     def _long_blocks(self) -> List[Tuple[str, Box]]:
         """The blocks of a tunnel that is a sector: its north row and its south row, both from west to east."""
@@ -204,24 +224,8 @@ class HavenMap:
         width = (LONG_BOX[2] - LONG_BOX[0]) / columns
         axis = sum(LONG_PIT) / 2
         name = self.view.title()
-        return [(f'{name}{row * columns + i + 1}', (i * width, top, (i + 1) * width, bottom))
+        return [(block_name(name, row * columns + i + 1), (i * width, top, (i + 1) * width, bottom))
                 for row, (top, bottom) in enumerate(((LONG_BOX[1], axis), (axis, LONG_BOX[3]))) for i in range(columns)]
-
-    def _vault_blocks(self) -> List[Tuple[str, Box]]:
-        """The blocks of the Vault: the pit's north row, its south row, then the two tunnels."""
-        columns = self.sectors.pit_columns
-        edges = _vault_edges(columns)
-        boxes: List[Tuple[str, Box]] = [(f'Vault{i + 1}', (edges[i], VAULT[1], edges[i + 1], VAULT_SPLIT))
-                                        for i in range(columns)]
-        boxes += [(f'Vault{i + 1 + columns}', (edges[i], VAULT_SPLIT, edges[i + 1], VAULT[3])) for i in range(columns)]
-        for number, box in enumerate(self._vault_tunnels(), 2 * columns + 1):
-            boxes.append((f'Vault{number}', box))
-        return boxes
-
-    @staticmethod
-    def _vault_tunnels() -> Tuple[Box, Box]:
-        top, bottom = AXIS_Y - TUNNEL_HEIGHT / 2, AXIS_Y + TUNNEL_HEIGHT / 2
-        return (VAULT[0] - TUNNEL_LENGTH, top, VAULT[0], bottom), (VAULT[2], top, VAULT[2] + TUNNEL_LENGTH, bottom)
 
     def _half_box(self, a: float, top: float, b: float, bottom: float) -> Box:
         """A box of a half of the Vault, given from its outer end."""
@@ -231,7 +235,7 @@ class HavenMap:
     def _half_extent(self) -> Box:
         inner = HALF_ROCK + self.sectors.pit_columns * HALF_COLUMN
         outer = 0.0 if self.sectors.tunnel_columns else TUNNEL_LENGTH
-        return self._half_box(-outer - 20, VAULT[1] - 60, inner + 20, VAULT[3] + 60)
+        return self._half_box(-outer - 20, VAULT_TOP - 60, inner + 20, VAULT_BOTTOM + 60)
 
     def _half_tunnel(self) -> Box:
         return self._half_box(-TUNNEL_LENGTH, AXIS_Y - TUNNEL_HEIGHT / 2, 0.0, AXIS_Y + TUNNEL_HEIGHT / 2)
@@ -242,7 +246,7 @@ class HavenMap:
         columns = self.sectors.pit_columns
         name = self.view.title()
         boxes: List[Tuple[str, Box]] = []
-        for row, (top, bottom) in enumerate(((VAULT[1], AXIS_Y), (AXIS_Y, VAULT[3]))):
+        for row, (top, bottom) in enumerate(((VAULT_TOP, AXIS_Y), (AXIS_Y, VAULT_BOTTOM))):
             for i in range(columns):
                 column = i if self.view == 'vault-west' else columns - 1 - i  # counted from the outer end
                 left = HALF_ROCK + column * HALF_COLUMN if column else 0.0  # the outer block holds the rock too
@@ -294,10 +298,12 @@ class HavenMap:
             surface.blit(self._edge(focus, plan.size), plan.topleft)
         for text, at in self._labels():
             number = text[len(text.rstrip(string.digits)):]
-            eighth = self.sectors.eight and self.view.startswith('vault-')
-            label = title_font(SECTOR_NAME_SIZE if eighth else LABEL_SIZE).render(number, True, TEXT_COLOR)
+            across = self.sectors.sectors_a_side
+            sector = bool(across) and self.view.startswith('vault-')
+            size = (SECTOR_NAME_SIZE if across == 4 else SPLIT_NAME_SIZE) if sector else LABEL_SIZE
+            label = title_font(size).render(number, True, TEXT_COLOR)
             centred = label.get_rect(center=(plan.left + at[0], plan.top + at[1]))
-            if eighth or self.view in LONG_OPEN_ENDS:  # readable over the drawing
+            if sector or self._tunnel_ends() is not None:  # readable over the drawing
                 pygame.draw.rect(surface, PIT_FILL, centred.inflate(16, 8))
             surface.blit(label, centred)
 
@@ -308,9 +314,9 @@ class HavenMap:
             return []  # the names of the sectors are drawn with the map
         labels = [(name, (round(mask.centroid()[0]), round(mask.centroid()[1])))
                   for name, mask in self._visible.items() if name[-1].isdigit()]
-        if self.view in ('vault-west', 'vault-east') and not self.sectors.eight:
+        if self.view in ('vault-west', 'vault-east'):
             columns, heights = self.sectors.pit_columns, HALF_LABEL_Y
-        elif self.view in LONG_OPEN_ENDS:
+        elif self._tunnel_ends() is not None:
             columns, heights = self.sectors.tunnel_columns, LONG_LABEL_Y
         else:
             return labels
@@ -381,7 +387,7 @@ class HavenMap:
         surface = pygame.Surface(size)
         surface.fill(BACKGROUND)
         x0, y0, x1, y1 = self._extent
-        if self.view not in ('general', 'vault'):
+        if self.view != 'general':
             # the grid fills the panel round a narrow drawing
             x0, y0 = -self._left / self._scale, -self._top / self._scale
             x1, y1 = x0 + size[0] / self._scale, y0 + size[1] / self._scale
@@ -391,52 +397,51 @@ class HavenMap:
             pygame.draw.line(surface, GRID, self._px(x0, y), self._px(x1, y))
         if self.view == 'general':
             self._render_general(surface)
-            return surface
-        if self.sectors.eight and self.view.startswith('vault-'):
-            self._render_eighth(surface)
-            return surface
-        if self.view in ('vault-west', 'vault-east'):
-            self._render_half(surface)
-            return surface
-        if self.view in LONG_OPEN_ENDS:
+        elif self._tunnel_ends() is not None:
             self._render_long(surface)
-            return surface
-        self._vault(surface)
-        for number, box in enumerate(self._vault_tunnels()):
-            self._tunnel(surface, box, random.Random(seeds.derive(self.seed, 'tunnel', number)))
+        elif self.sectors.sectors_a_side:
+            self._render_sector(surface)
+        else:
+            self._render_half(surface)
         return surface
 
     def _render_general(self, surface: pygame.Surface) -> None:
         """The sectors as shapes: the Docks with their city, the pit, and the tunnels that join them, with no wall
-        where a tunnel meets the pit (the tunnel is the way in)."""
+        where a tunnel that is no sector meets the pit (the tunnel is the way in)."""
+        pit = self._general_pit()
         tunnels = self._general_tunnels()
-        for box in (GENERAL_DOCKS, *tunnels, GENERAL_PIT):
+        x0, y0, x1, y1 = pit
+        for box in (GENERAL_DOCKS, *tunnels, pit):
             self._box(surface, box, PIT_FILL, LINE, 3)
         self._box(surface, GENERAL_DOCKS, BACKGROUND, None)
         self._city(surface, GENERAL_DOCKS, random.Random(seeds.derive(self.seed, 'docks', 1)))
         self._box(surface, GENERAL_DOCKS, None, LINE, 3)
-        for x in () if self.sectors.tunnel_columns else (GENERAL_PIT[0], GENERAL_PIT[2]):
+        for x in () if self.sectors.tunnel_columns else (x0, x1):
             pygame.draw.line(surface, PIT_FILL, self._px(x, tunnels[0][1] + 1), self._px(x, tunnels[0][3] - 1), 7)
-        names: List[Tuple[str, Box]] = [('Docks', GENERAL_DOCKS)]
-        if self.sectors.eight:
-            x0, y0, x1, y1 = GENERAL_PIT
-            for k in range(1, 4):
-                x = x0 + k * (x1 - x0) / 4
-                pygame.draw.line(surface, LINE, self._px(x, y0), self._px(x, y1), 3)
-            pygame.draw.line(surface, LINE, self._px(x0, (y0 + y1) / 2), self._px(x1, (y0 + y1) / 2), 3)
-            names += self._general_eighths()
-            names.append(('Vault', (x0, y0 - 56, x1, y0)))  # the title of the eight, above them
-        elif self.sectors.split:
-            middle = (GENERAL_PIT[0] + GENERAL_PIT[2]) / 2
-            pygame.draw.line(surface, LINE, self._px(middle, GENERAL_PIT[1]), self._px(middle, GENERAL_PIT[3]), 3)
-            names += [('Vault-West', (GENERAL_PIT[0], GENERAL_PIT[1], middle, GENERAL_PIT[3])),
-                      ('Vault-East', (middle, GENERAL_PIT[1], GENERAL_PIT[2], GENERAL_PIT[3]))]
+        names: List[Tuple[str, Box, int]] = [('Docks', GENERAL_DOCKS, SECTOR_NAME_SIZE)]
+        if self.sectors.split:
+            middle = (x0 + x1) / 2
+            pygame.draw.line(surface, LINE, self._px(middle, y0), self._px(middle, y1), 3)
+            names += [('Vault-West', (x0, y0, middle, y1), SPLIT_NAME_SIZE),
+                      ('Vault-East', (middle, y0, x1, y1), SPLIT_NAME_SIZE)]
+            if self.sectors.tunnel_columns:
+                names += [(name, box, SPLIT_NAME_SIZE)
+                          for name, box in zip(('Dock Tunnel', 'Vault Tunnel'), tunnels)]
         else:
-            names.append(('Vault', GENERAL_PIT))
-        if self.sectors.tunnel_columns:
-            names += list(zip(('Dock Tunnel', 'Vault Tunnel'), tunnels))
-        for name, box in names:
-            size = SPLIT_NAME_SIZE if ' ' in name or '-' in name else SECTOR_NAME_SIZE
+            for name, box in self._general_blocks()[1:]:  # all but the Docks, which are drawn
+                self._box(surface, box, None, LINE, 3)
+            names += [(short, box, SECTOR_NAME_SIZE) for short, box in self._general_vault_sectors()]
+            names.append(('Vault', (x0, y0 - 72, x1, y0), SECTOR_NAME_SIZE))  # the title of the sectors, above them
+            for name, box in zip(('Dock Tunnel', 'Vault Tunnel'), tunnels):
+                if self.sectors.tunnel_sectors == 1:
+                    names.append((name, box, SPLIT_NAME_SIZE))
+                    continue
+                names.append((name, (box[0], box[1] - 60, box[2], box[1]), SPLIT_NAME_SIZE))  # the title of the parts
+                length = (box[2] - box[0]) / self.sectors.tunnel_sectors
+                for k in range(self.sectors.tunnel_sectors):
+                    part = (box[0] + k * length, box[1], box[0] + (k + 1) * length, box[3])
+                    names.append((str(k + 1), part, SPLIT_NAME_SIZE))
+        for name, box, size in names:
             label = title_font(size).render(name, True, TEXT_COLOR)
             at = label.get_rect(center=self._px(*_centre(box)))
             if name == 'Docks':
@@ -469,14 +474,14 @@ class HavenMap:
         side = 'west' if west else 'east'
         rng = random.Random(seeds.derive(self.seed, 'vault', side))
         inner = HALF_ROCK + columns * HALF_COLUMN
-        top_edge, bottom_edge = VAULT[1], VAULT[3]
+        top_edge, bottom_edge = VAULT_TOP, VAULT_BOTTOM
         rock = self._half_box(0.0, top_edge, inner, bottom_edge)
         surface.set_clip(self._rect(rock))
         self._box(surface, rock, BACKGROUND, None)
         for k in range(-400, 1200, 14):
             pygame.draw.line(surface, GRID, self._px(rock[0] + k, top_edge), self._px(rock[0] + k + 200, bottom_edge))
         beside_pit: List[Tuple[float, float, bool]] = []  # the buildings of the rows at the pit: x, width, above it
-        for top, bottom in ((top_edge + 8, PIT[1] - 8), (PIT[3] + 8, bottom_edge - 8)):
+        for top, bottom in ((top_edge + 8, PIT_TOP - 8), (PIT_BOTTOM + 8, bottom_edge - 8)):
             middle = (top + bottom) / 2
             for row_top, row_bottom in ((top, middle - 3), (middle + 3, bottom)):
                 x = 8.0
@@ -485,8 +490,8 @@ class HavenMap:
                     if rng.random() < 0.8:
                         self._box(surface, self._half_box(x, row_top, min(x + step - 5, inner - 4), row_bottom),
                                   BLOCK, FAINT)
-                        if row_bottom == PIT[1] - 8 or row_top == PIT[3] + 8:
-                            beside_pit.append((x, step - 5, row_bottom == PIT[1] - 8))
+                        if row_bottom == PIT_TOP - 8 or row_top == PIT_BOTTOM + 8:
+                            beside_pit.append((x, step - 5, row_bottom == PIT_TOP - 8))
                     x += step
         for top in (240.0, 466.0):
             self._box(surface, self._half_box(8.0, top, inner + 20, top + 14), STREET, LINE)
@@ -494,11 +499,11 @@ class HavenMap:
             x = HALF_ROCK + column * HALF_COLUMN
             self._box(surface, self._half_box(x - 6, top_edge + 8, x + 6, bottom_edge - 8), STREET, LINE)
         surface.set_clip(None)
-        self._box(surface, self._half_box(HALF_ROCK, PIT[1], inner, PIT[3]), PIT_FILL, LINE)
+        self._box(surface, self._half_box(HALF_ROCK, PIT_TOP, inner, PIT_BOTTOM), PIT_FILL, LINE)
         for x, width, above in beside_pit:
             if rng.random() < 0.6 and HALF_ROCK <= x < inner - width:
                 ext = rng.randint(16, 34)
-                y = PIT[1] - 8 if above else PIT[3] + 8 - ext
+                y = PIT_TOP - 8 if above else PIT_BOTTOM + 8 - ext
                 self._box(surface, self._half_box(x, y, x + width, y + ext), BLOCK, FAINT)
 
         def at(x: float) -> float:
@@ -516,25 +521,29 @@ class HavenMap:
             x = at(HALF_ROCK + column * HALF_COLUMN)
             pygame.draw.line(surface, LINE, self._px(x, top_edge - 50), self._px(x, bottom_edge + 50), 3)
 
-    def _render_eighth(self, surface: pygame.Surface) -> None:
-        """One of the eight sectors of a Vault: rock, streets and buildings down to the pit, some reaching into it, and
-        others standing alone in it. Its walls are solid where they are the Vault's, dashed where the Vault goes on into the next sector."""
+    def _render_sector(self, surface: pygame.Surface) -> None:
+        """A sector of a Vault of many: rock, streets and buildings down to the pit, some reaching into it, and
+        others standing alone in it. Its walls are solid where they are the Vault's, dashed where the Vault goes on
+        into the next sector."""
+        across = self.sectors.sectors_a_side
+        shape = SECTOR_SHAPES[across]
         north, column = self.view[-2] == 'n', int(self.view[-1])
-        west_wall, east_wall = column == 1, column == 4
+        west_wall, east_wall = column == 1, column == across
         rng = random.Random(seeds.derive(self.seed, 'vault', self.view))
-        side, cell = EIGHTH_SIDE, EIGHTH_SIDE / EIGHTH_BLOCKS
+        width, side, wall = shape.width, SECTOR_HEIGHT, shape.wall
 
         def box(a: float, top: float, b: float, bottom: float) -> Box:
             """Given for a north sector."""
             return (a, top, b, bottom) if north else (a, side - bottom, b, side - top)
 
-        surface.set_clip(self._rect(EIGHTH_BOX))
-        self._box(surface, EIGHTH_BOX, BACKGROUND, None)
-        for k in range(-400, int(side), 14):
+        rock = (0.0, 0.0, width, side)
+        surface.set_clip(self._rect(rock))
+        self._box(surface, rock, BACKGROUND, None)
+        for k in range(-700, int(width), 14):
             pygame.draw.line(surface, GRID, self._px(k, 0.0), self._px(k + 400, side))
         surface.set_clip(None)
-        left, right = (44.0 if west_wall else 8.0), (side - 44.0 if east_wall else side - 8.0)
-        built = side - EIGHTH_PIT
+        left, right = (wall + 8 if west_wall else 8.0), (width - wall - 8 if east_wall else width - 8.0)
+        built = side - shape.pit
         beside_pit: List[Tuple[float, float]] = []
 
         def row(top: float, bottom: float, at_pit: bool) -> None:
@@ -548,19 +557,19 @@ class HavenMap:
                         beside_pit.append((x, wide - x))
                 x += step
 
-        start, end = 36.0 if west_wall else 0.0, side - 36.0 if east_wall else side
-        depth = built / EIGHTH_STREETS  # of the rock that goes with a street
-        for k in range(EIGHTH_STREETS):
+        start, end = wall if west_wall else 0.0, width - wall if east_wall else width
+        depth = built / SECTOR_STREETS  # of the rock that goes with a street
+        for k in range(SECTOR_STREETS):
             top = k * depth
             street = top + depth / 2
             self._box(surface, box(start, street - 9, end, street + 9), STREET, LINE)
             row(top + 12, street - 16, False)
-            last = k == EIGHTH_STREETS - 1
+            last = k == SECTOR_STREETS - 1
             row(street + 16, built if last else top + depth - 8, last)
         self._box(surface, box(start, built, end, side), PIT_FILL, LINE)
-        for x, width in beside_pit:
+        for x, broad in beside_pit:
             if rng.random() < 0.45:
-                self._box(surface, box(x, built, x + width, built + rng.randint(14, 34)), BLOCK, FAINT)
+                self._box(surface, box(x, built, x + broad, built + rng.randint(14, 34)), BLOCK, FAINT)
         clear = built + 46  # of the buildings that reach into the pit
         high = (side - 12 - clear - 14) / 2
         for top in (clear, clear + high + 14):
@@ -573,24 +582,29 @@ class HavenMap:
                     self._box(surface, box(x, y, min(x + step - 18, right), y + tall), BLOCK, FAINT)
                 x += step
         outer, inner = (0.0, side) if north else (side, 0.0)
-        for a, b, solid in (((0.0, outer), (side, outer), True), ((0.0, 0.0), (0.0, side), west_wall),
-                            ((side, 0.0), (side, side), east_wall), ((0.0, inner), (side, inner), False)):
+        for a, b, solid in (((0.0, outer), (width, outer), True), ((0.0, 0.0), (0.0, side), west_wall),
+                            ((width, 0.0), (width, side), east_wall), ((0.0, inner), (width, inner), False)):
             if solid:
                 pygame.draw.line(surface, LINE, self._px(*a), self._px(*b), 3)
                 continue
             for k in range(0, 30, 2):
                 dash = [(a[0] + (b[0] - a[0]) * i / 30, a[1] + (b[1] - a[1]) * i / 30) for i in (k, k + 1)]
                 pygame.draw.line(surface, FAINT, self._px(*dash[0]), self._px(*dash[1]), 3)
-        for k in range(1, EIGHTH_BLOCKS):
-            pygame.draw.line(surface, LINE, self._px(k * cell, 0.0), self._px(k * cell, side), 3)
-            pygame.draw.line(surface, LINE, self._px(0.0, k * cell), self._px(side, k * cell), 3)
+        for k in range(1, shape.columns):
+            x = k * width / shape.columns
+            pygame.draw.line(surface, LINE, self._px(x, 0.0), self._px(x, side), 3)
+        for k in range(1, shape.rows):
+            y = k * side / shape.rows
+            pygame.draw.line(surface, LINE, self._px(0.0, y), self._px(width, y), 3)
 
     def _render_long(self, surface: pygame.Surface) -> None:
         """A tunnel that is a sector: rock, two rows of buildings and a street on each side of its pit."""
         columns = self.sectors.tunnel_columns
         x0, y0, x1, y1 = LONG_BOX
         pit_top, pit_bottom = LONG_PIT
-        west_open, east_open = LONG_OPEN_ENDS[self.view]
+        ends = self._tunnel_ends()
+        assert ends is not None
+        west_open, east_open = ends
         rng = random.Random(seeds.derive(self.seed, self.view))
         surface.set_clip(self._rect(LONG_BOX))
         self._box(surface, LONG_BOX, BACKGROUND, None)
@@ -658,38 +672,3 @@ class HavenMap:
             self._box(surface, (a + 3, b + 3, c - 3, d - 3), BLOCK, FAINT)
         for street in ((sx - 7, y0, sx + 7, y1), (x0, sy - 7, x1, sy + 7)):
             self._box(surface, street, STREET, LINE)
-
-    def _vault(self, surface: pygame.Surface) -> None:
-        """The rock round the pit, hatched, with its buildings in two rows, the big streets over them, the pit, and the
-        buildings beside the pit reaching into it."""
-        rng = random.Random(seeds.derive(self.seed, 'vault'))
-        surface.set_clip(self._rect(VAULT))
-        for k in range(-400, 1200, 14):
-            pygame.draw.line(surface, GRID, self._px(VAULT[0] + k, VAULT[1]), self._px(VAULT[0] + k + 200, VAULT[3]))
-        beside_pit: List[Tuple[float, float, bool]] = []  # the buildings of the rows at the pit: x, width, above it
-        for top, bottom in ((VAULT[1] + 8, PIT[1] - 8), (PIT[3] + 8, VAULT[3] - 8)):
-            middle = (top + bottom) / 2
-            for row_top, row_bottom in ((top, middle - 3), (middle + 3, bottom)):
-                x = VAULT[0] + 8
-                while x < VAULT[2] - 8:
-                    step = rng.randint(22, 37)
-                    if rng.random() < 0.8:
-                        self._box(surface, (x, row_top, x + step - 5, row_bottom), BLOCK, FAINT)
-                        if row_bottom == PIT[1] - 8 or row_top == PIT[3] + 8:
-                            beside_pit.append((x, step - 5, row_bottom == PIT[1] - 8))
-                    x += step
-        for street in ((VAULT[0] + 8, 240, VAULT[2] - 8, 254), (VAULT[0] + 8, 466, VAULT[2] - 8, 480),
-                       (926, VAULT[1] + 8, 935, VAULT[3] - 8), (1158, VAULT[1] + 8, 1172, VAULT[3] - 8),
-                       (1363, VAULT[1] + 8, 1377, VAULT[3] - 8)):
-            self._box(surface, street, STREET, LINE)
-        surface.set_clip(None)
-        self._box(surface, VAULT, None, LINE, 3)
-        self._box(surface, PIT, PIT_FILL, LINE)
-        for x, width, above in beside_pit:
-            if rng.random() < 0.6:
-                ext = rng.randint(16, 34)
-                y = PIT[1] - 8 if above else PIT[3] + 8 - ext
-                self._box(surface, (x, y, x + width, y + ext), BLOCK, FAINT)
-        pygame.draw.line(surface, LINE, self._px(735.0, AXIS_Y), self._px(1600.0, AXIS_Y), 3)
-        for x in _vault_edges(self.sectors.pit_columns)[1:-1]:
-            pygame.draw.line(surface, LINE, self._px(x, 160.0), self._px(x, 620.0), 3)
