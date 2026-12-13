@@ -73,7 +73,7 @@ class FarOutposts:
             basement = outpost.city_basement
             if basement is not None:
                 CityBasementGl.draw_far(
-                    basement, world, lambda h, d: TerrainGl.shown_height(world, h, d, ground), x, z, light)
+                    basement, world, lambda h, d: TerrainGl.shown_heights(world, h, d, ground), x, z, light)
             excavation = outpost.excavation
             if excavation is not None and excavation.haven:
                 pit = excavation.pit

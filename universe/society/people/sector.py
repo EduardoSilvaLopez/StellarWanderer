@@ -31,6 +31,7 @@ class Sector:
         self.record: TemplateRecord = record
         self.seed: int = seed
         self.settlement: Settlement = settlement
+        self.founded: datetime = founded
         self.origin: datetime = max(founded, TEMPLATE_START)
         self._indices: Dict[int, int] = {}  # template person by seed, to find a progenitor
         self._lives: Dict[int, Life] = {}
@@ -67,6 +68,10 @@ class Sector:
         age = life.age_at(when)
         return (CHILD if age < CHILD_AGE_MAX else UNEMPLOYED if age >= STUDENT_AGE_MAX else STUDENT), when
 
+    def _born_here(self, index: int, life: Life) -> bool:
+        """Born in the sector, so the settlement is their birthplace: the template's births before it opened are not."""
+        return life.dob >= self.founded and self.record.born_into(index)
+
     def indices_in_block(self, when: datetime, blocks: int, block: int) -> np.ndarray:
         """The template people who live in `block` (of `blocks`) on `when`."""
         here, household = self.record.households_at(self.day_of(when))
@@ -94,7 +99,7 @@ class Sector:
         role, hired = self._role_at(index, self.day_of(when), life, when)
         made = Person.from_life(life, self.settlement, role, hired,
                                 lambda parent: self.person(self._indices[parent], when),
-                                life.age_at(when) < DEPENDENT_AGE_MAX)
+                                life.age_at(when) < DEPENDENT_AGE_MAX, self._born_here(index, life))
         self._made[seed] = made
         return made
 
@@ -140,9 +145,10 @@ class Sector:
     def _fresh(self, index: int, role: Role, hired: datetime, when: datetime) -> Person:
         """The full Person of template person `index` in `role` since `hired`, made now and not kept (an election at a
         past date must not leave its people in the day's lists)."""
-        return Person.from_life(self._life_of(index), self.settlement, role, hired,
+        life = self._life_of(index)
+        return Person.from_life(life, self.settlement, role, hired,
                                 lambda parent: self._as_they_were(self._indices[parent], when),
-                                self._life_of(index).age_at(when) < DEPENDENT_AGE_MAX)
+                                life.age_at(when) < DEPENDENT_AGE_MAX, self._born_here(index, life))
 
     def _as_they_were(self, index: int, when: datetime) -> Person:
         life = self._life_of(index)
@@ -176,7 +182,7 @@ class Sector:
             if not role.accepts(age, float(data['education'][index])):
                 continue
             person = self._as_they_were(index, when)
-            if person.retirement_at <= when:
+            if person.departure_at <= when:  # retired, or arrested by the pilot
                 continue
             person.reputation = self.reputation_at(person, when)
             found.append((index, (person.sociability100 + WEIGHT_FLOOR) * (max(person.reputation, 0.0) + WEIGHT_FLOOR),
@@ -194,6 +200,8 @@ class Sector:
     def is_available(self, person: Person, when: datetime) -> bool:
         """Whether somebody who works is listed at `when`: the staff's rule (Settlement.is_available) with the shift of
         each person drawn from their seed, since a sector keeps no rota."""
+        if person.is_imprisoned(when):
+            return False
         role = person.role
         if role.always_on_duty:
             return True

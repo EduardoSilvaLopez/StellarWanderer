@@ -27,7 +27,8 @@ mountain behind the camera shades the ground in front of it: all the cached chun
 distance, drawn into the cascades that need it by a vertex-only program that bends the ground as the lit one does.
 Other things that cast (rocks, buildings) are drawn into the same cascades by the `casters` the caller gives. What the
 caller wants seen from beyond the near pass (the far models of far_outposts.py) is drawn in the far pass, by its
-`far_extras`, with the far pass's depth range and the stencil off.
+`far_extras`, with the far pass's depth range and the stencil off. Over the city basements no ground is drawn, nor
+cast: the fragment shaders leave their circles out.
 """
 
 from __future__ import annotations
@@ -41,9 +42,9 @@ import numpy as np
 from OpenGL import GL
 
 from common.frame_watch import frame_watch
-from universe.bodies.terrain import Terrain
+from universe.bodies.terrain import Pit, Terrain
 from . import terrain_mesh as mesh
-from presentation.constants import MAX_DEPTH, SURFACE_STARLIGHT
+from presentation.constants import BASEMENT_RIM_SEGMENTS, MAX_DEPTH, SURFACE_STARLIGHT
 from presentation.scene import shadow_map
 from presentation.scene.shadow_map import ShadowMap
 from .terrain_helpers import ChunkBuilder
@@ -83,6 +84,8 @@ MAX_REQUESTS_IN_FLIGHT = 40
 SHADOW_SUN_MIN = 0.02             # the sun's height (sine of its elevation) under which there are no shadows to draw
 DETAIL_RANGE = (30.0, 80.0)       # m: the close ground's grain is at full strength to the first, gone at the second
 
+MAX_HOLES = 8                     # city basements a world can show
+
 VERTEX_SHADER = """
 #version 330 core
 layout(location = 0) in vec3 a_pos;       // x and z from the chunk's corner, y the height above the datum
@@ -100,6 +103,7 @@ out float v_fall;
 out float v_dist;
 out vec3 v_cpos;                          // where it is, relative to the camera, for the shadows
 out float v_depth;
+out vec2 v_xz;                            // where it is on the plan, relative to the camera, for the basements
 void main() {
     vec3 p = a_pos + vec3(a_chunk.x, 0.0, a_chunk.y);
     float d = length(p.xz);
@@ -113,6 +117,7 @@ void main() {
     v_dist = d;
     v_cpos = vec3(p.x, p.y - u_camy, p.z);
     v_depth = gl_Position.w;
+    v_xz = p.xz;
 }
 """
 
@@ -123,13 +128,39 @@ layout(location = 2) in vec4 a_chunk;
 uniform mat4 u_light_vp;
 uniform float u_camy;
 uniform vec2 u_curve;
+out vec2 v_xz;
 void main() {
     vec3 p = a_pos + vec3(a_chunk.x, 0.0, a_chunk.y);
     float d = length(p.xz);
     p.y -= max(d * d - u_curve.x * u_curve.x, 0.0) / (2.0 * u_curve.y);   // as the lit ground
     gl_Position = u_light_vp * vec4(p.x, p.y - u_camy, p.z, 1.0);
+    v_xz = p.xz;
 }
 """
+
+# The ground is not drawn over the city basements: a polygon on the plan, as their walls (city_basement_gl.py)
+HOLES_GLSL = """
+in vec2 v_xz;
+uniform int u_hole_count;
+uniform vec3 u_holes[@MAX@];               // a basement's centre relative to the camera (x, z) and its radius
+bool in_hole() {
+    float facet = 6.283185307 / @SEGMENTS@.0;
+    for (int i = 0; i < u_hole_count; i++) {
+        vec2 d = v_xz - u_holes[i].xy;
+        float off = mod(atan(d.y, d.x), facet) - 0.5 * facet;
+        if (length(d) * cos(off) < u_holes[i].z * cos(0.5 * facet)) return true;
+    }
+    return false;
+}
+""".replace("@MAX@", str(MAX_HOLES)).replace("@SEGMENTS@", str(BASEMENT_RIM_SEGMENTS))
+
+SHADOW_FRAGMENT_SHADER = """
+#version 330 core
+@HOLES@
+void main() {
+    if (in_hole()) discard;
+}
+""".replace("@HOLES@", HOLES_GLSL)
 
 GRAIN_GLSL = """
 float cell(ivec3 i, int mask) {
@@ -169,7 +200,9 @@ uniform vec2 u_detail;                    // the distances where the grain start
 out vec4 frag;
 
 @GRAIN@
+@HOLES@
 void main() {
+    if (in_hole()) discard;
     vec3 n = normalize(v_normal);
     float strength = 1.0 - smoothstep(u_detail.x, u_detail.y, v_dist);
     float grain = 0.5;
@@ -192,7 +225,7 @@ void main() {
 """
 
 FRAGMENT_SHADER = FRAGMENT_SHADER.replace("out vec4 frag;", "out vec4 frag;\n" + shadow_map.RECEIVER_GLSL, 1)
-FRAGMENT_SHADER = FRAGMENT_SHADER.replace("@GRAIN@", GRAIN_GLSL)
+FRAGMENT_SHADER = FRAGMENT_SHADER.replace("@GRAIN@", GRAIN_GLSL).replace("@HOLES@", HOLES_GLSL)
 
 Key = mesh.Key
 
@@ -288,10 +321,11 @@ class _Renderer:
         self.program = self._compile(VERTEX_SHADER, FRAGMENT_SHADER)
         self.uniforms = {name: GL.glGetUniformLocation(self.program, name) for name in
                          ("u_mvp", "u_ground", "u_fall", "u_sun", "u_tint", "u_starlight",
-                          "u_far", "u_detail", "u_curve", "u_camy") + shadow_map.RECEIVER_UNIFORMS}
-        self.shadow_program = self._compile(SHADOW_VERTEX_SHADER, "#version 330 core\nvoid main() {}\n")
+                          "u_far", "u_detail", "u_curve", "u_camy", "u_hole_count",
+                          "u_holes") + shadow_map.RECEIVER_UNIFORMS}
+        self.shadow_program = self._compile(SHADOW_VERTEX_SHADER, SHADOW_FRAGMENT_SHADER)
         self.shadow_uniforms = {name: GL.glGetUniformLocation(self.shadow_program, name)
-                                for name in ("u_light_vp", "u_camy", "u_curve")}
+                                for name in ("u_light_vp", "u_camy", "u_curve", "u_hole_count", "u_holes")}
         self.shadow = ShadowMap()
         indices = mesh.index_buffer()
         self.index_buffer, self.vertex_buffer = GL.glGenBuffers(2)
@@ -687,6 +721,7 @@ class _Renderer:
         GL.glUseProgram(self.shadow_program)
         GL.glUniform1f(u["u_camy"], self.camera[1])
         GL.glUniform2f(u["u_curve"], NEAR_RANGE, self.terrain.radius)
+        self._set_holes(u)
         for cascade in range(shadow_map.CASCADES):
             if not shadow.refresh[cascade]:
                 continue
@@ -738,10 +773,19 @@ class _Renderer:
         GL.glUniform2f(u["u_curve"], NEAR_RANGE, self.terrain.radius)
         GL.glUniform2f(u["u_detail"], *DETAIL_RANGE)
         GL.glUniform1f(u["u_camy"], self.camera[1])
+        self._set_holes(u)
         self.shadow.bind_texture()
         self.shadow.set_uniforms(u, shadows)
         self._multi_draw(batch, which)
         GL.glUseProgram(0)
+
+    def _set_holes(self, uniforms: Dict[str, int]) -> None:
+        """Tells the program in use where the city basements are: the open round pits of the terrain."""
+        holes = [(pit.x - self.camera[0], pit.z - self.camera[2], pit.half_length) for pit in self.terrain.platforms
+                 if isinstance(pit, Pit) and pit.open and pit.round][:MAX_HOLES]
+        GL.glUniform1i(uniforms["u_hole_count"], len(holes))
+        if holes:
+            GL.glUniform3fv(uniforms["u_holes"], len(holes), np.array(holes, dtype=np.float32))
     # endregion
 
 
@@ -778,6 +822,14 @@ class TerrainGl:
         fall = 1.0 - t * t * (3.0 - 2.0 * t)
         drop = max(distance * distance - NEAR_RANGE * NEAR_RANGE, 0.0) / (2.0 * world.terrain.radius)
         return ground + (height - ground) * fall - drop
+
+    @staticmethod
+    def shown_heights(world: World, heights: np.ndarray, distances: np.ndarray, ground: float) -> np.ndarray:
+        """`shown_height` at many points at once; from FAR_RANGE on the height is left as it is."""
+        t = np.clip((distances - FALL_START) / (FAR_RANGE - FALL_START), 0.0, 1.0)
+        fall = 1.0 - t * t * (3.0 - 2.0 * t)
+        drop = np.maximum(distances * distances - NEAR_RANGE * NEAR_RANGE, 0.0) / (2.0 * world.terrain.radius)
+        return np.where(distances < FAR_RANGE, ground + (heights - ground) * fall - drop, heights)
 
     @staticmethod
     def shadow_map() -> Optional[ShadowMap]:

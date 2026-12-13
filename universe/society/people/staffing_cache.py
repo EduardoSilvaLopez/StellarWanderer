@@ -31,16 +31,18 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-CACHE_VERSION = 11  # bumped whenever the layout of a file changes
+CACHE_VERSION = 12  # bumped whenever the layout of a file changes
 WORTH_SECONDS = 0.1  # a replay that took longer than this is kept
 
 
-def _changes_hash(seeds: list, until: datetime) -> str:
-    """The pilot's changes up to `until` to the people with these seeds, in this game: what a snapshot of that date
-    depends on besides the seed."""
+def _changes_hash(settlement: Settlement, seeds: list, until: datetime) -> str:
+    """The pilot's changes up to `until` to the people with these seeds, and to whoever else lives there (a template
+    sector's people are not among the staff), in this game: what a snapshot of that date depends on besides the seed."""
     import game_environment as gem  # local: the environment loads the galaxy, which loads the settlements
     changes: list = []
-    for seed in sorted(seeds):
+    place: str = settlement.full_keys()
+    residents = [seed for seed, record in gem.current_environment.persons.items() if record.get('residency') == place]
+    for seed in sorted(set(seeds) | set(residents)):
         record = gem.current_environment.persons.get(seed)
         dated = tuple((when, kind) for when, kind in record.get('status_changes', ()) if
                       datetime.fromisoformat(when) <= until) if record else ()
@@ -71,42 +73,42 @@ def _seeds(snapshot: dict) -> list:
     return [row[0] for row in snapshot['everyone']]
 
 
-def _is_mine(entry: dict) -> bool:
+def _is_mine(settlement: Settlement, entry: dict) -> bool:
     """Whether the entry was made by a game with the same changes as this one up to its date."""
     snapshot: dict = entry['snapshot']
-    return entry['changes'] == _changes_hash(_seeds(snapshot), snapshot['until'])
+    return entry['changes'] == _changes_hash(settlement, _seeds(snapshot), snapshot['until'])
 
 
 def load(settlement: Settlement, until: datetime) -> Optional[dict]:
     """The snapshot of the settlement's replay if it is not after `until` and is of this game, else None."""
     entry: Optional[dict] = _read(settlement)
     if entry is None:
-        reason = "no cache"
-    elif entry['snapshot']['until'] > until:
+        return None
+    if entry['snapshot']['until'] > until:
         reason = f"its snapshot of {entry['snapshot']['until']:%Y-%m-%d} is after {until:%Y-%m-%d}"
-    elif not _is_mine(entry):
+    elif not _is_mine(settlement, entry):
         reason = "its snapshot is of other changes by the pilot"
     else:
         return entry['snapshot']
-    logger.info(f"Staffing of settlement {settlement.seed}: the cache is not used ({reason})")
+    logger.debug(f"Staffing of settlement {settlement.seed}: the cache is not used ({reason})")
     return None
 
 
 def store(settlement: Settlement, snapshot: dict) -> None:
     """Keeps the snapshot as the only one of the settlement, unless the file holds one of another game's history."""
     entry: Optional[dict] = _read(settlement)
-    if entry is not None and not _is_mine(entry):
-        logger.info(f"Staffing of settlement {settlement.seed}: the snapshot of other changes by the pilot is kept")
+    if entry is not None and not _is_mine(settlement, entry):
+        logger.debug(f"Staffing of settlement {settlement.seed}: the snapshot of other changes by the pilot is kept")
         return
     path: str = _path(settlement)
     content: dict = {'version': CACHE_VERSION, 'enlargements': tuple(settlement.enlargement_dates),
                      'roles': tuple(sorted(ROLES_BY_SEED_KIND)),
-                     'changes': _changes_hash(_seeds(snapshot), snapshot['until']), 'snapshot': snapshot}
+                     'changes': _changes_hash(settlement, _seeds(snapshot), snapshot['until']), 'snapshot': snapshot}
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path + '.tmp', 'wb') as file:
-            file.write(zlib.compress(pickle.dumps(content, pickle.HIGHEST_PROTOCOL)))
+            file.write(zlib.compress(pickle.dumps(content, pickle.HIGHEST_PROTOCOL), 1))  # fast: it is in a frame
         os.replace(path + '.tmp', path)
-        logger.info(f"Staffing of settlement {settlement.seed}: snapshot of {snapshot['until']:%Y-%m-%d} stored")
+        logger.debug(f"Staffing of settlement {settlement.seed}: snapshot of {snapshot['until']:%Y-%m-%d} stored")
     except OSError as error:
-        logger.info(f"The staffing of settlement {settlement.seed} could not be cached: {error}")
+        logger.debug(f"The staffing of settlement {settlement.seed} could not be cached: {error}")

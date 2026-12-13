@@ -383,7 +383,6 @@ class RockyWorld(World):
         if not self.is_altered:
             return None
 
-        logger.debug(f"get_alterations() Called for {self.name}.")
         result: Optional[dict] = {}
 
         # Km2 objects only exist near the player, so start from the alterations loaded from the

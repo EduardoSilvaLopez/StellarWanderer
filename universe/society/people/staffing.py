@@ -27,15 +27,16 @@ drawn by those weights, and the one in office may be drawn again. An elected res
 one; a Major who is not re-elected is Unemployed, with their reputation. The Coordinator leaves, told by nobody.
 The Major belongs to the municipality: the candidates are the residents of the core and of every template sector
 (Settlement.sector_candidates), and one from a sector is that sector's (`sector_major`): the core then has no Major
-until the next election, which comes at the term's end or when that Major retires.
+until the next election, which comes at the term's end or when that Major retires or is arrested.
 
 Each 1 January, the people working here gain their reputation for the year (Person.yearly_reputation_gain), so the
 reputation of a person is their hire's plus what the raises have added since: the replay keeps it in the cache.
 
 From `Settlement.DRAWN_TEAMS_FROM_SIZE` the jobs also grow with time, not only with the size: on the 1st of a month the
 settlement opens the new teams it says (Settlement.drawn_teams_on), but not past the population its kind may ceil at
-(Settlement.drawn_teams_ceiling, none for most), and on reaching some sizes as many as bring it to a population at once, or as many
-as a size says (Settlement.DRAWN_TEAMS_ON_REACHING);
+(Settlement.drawn_teams_ceiling, none for most). A haven instead opens on each 1 January the teams that give its long
+jobless a post (Settlement.COVERS_UNEMPLOYMENT_FROM_SIZE). On reaching some sizes, as many open at once as bring it to a
+population, or as many as a size says (Settlement.DRAWN_TEAMS_ON_REACHING);
 the teams open one after the other, toward the settlement's ideal staff, where each role of TEAM_ROLES has the share
 of its weight there (Settlement.team_weight). The role is drawn by how many people each role lacks against that share,
 so the staff approaches the ideal by a different road in each settlement; the team is filled as any free job. The drawn
@@ -68,6 +69,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+LONG_JOBLESS = timedelta(days=365)  # without a job for this long, a haven opens one for them
 STAFFING_START = datetime(620, 1, 1)  # an older settlement starts with the staff of its size at this date
 
 _DEPARTURE = 1  # the kinds of event, in the order they are handled at the same instant (with residents.DEATH, LIFE)
@@ -79,6 +81,7 @@ _MOVE_IN = 7  # the household of one of the staff moves in, on reaching the size
 _GROWTH = 8  # one more team of the growth on reaching a size, at the same instant (see _grow): its order is in _growths
 _SECTOR_ELECTED = 'elected from sector'  # the chronicle's kinds for a Major of a template sector: the name is the text
 _SECTOR_RE_ELECTED = 're-elected from sector'
+_SECTOR_ARRESTED = 'arrested in sector'
 _SLICED = (_MOVE_IN, _GROWTH)  # the events a slice may end before, within their instant (see _replay)
 MAJOR_TERM = timedelta(days=round(6 * 365.2425))
 SHORTLIST = 5  # the candidates of an election: the ones of highest sociability times reputation
@@ -186,7 +189,7 @@ class Staffing:
             self._reset()
             self._started, self._advancing = True, advancing  # the reset cleared them, and the replay goes on
             return False
-        logger.info(f"Staffing of settlement {self.settlement.seed}: resumed from the cache of "
+        logger.debug(f"Staffing of settlement {self.settlement.seed}: resumed from the cache of "
                     f"{data['until']:%Y-%m-%d} in {time.perf_counter() - restoring_since:.1f} s")
         self._reached = self._cached_at = data['until']
         return True
@@ -206,6 +209,8 @@ class Staffing:
                 return changed
             newer: bool = self._cached_at is None or self._cached_at < checkpoint
             if self._worked > staffing_cache.WORTH_SECONDS and newer:
+                if deadline is not None and replayed:
+                    return changed  # in the background the save has a call, and so a frame, of its own
                 staffing_cache.store(self.settlement, self._snapshot(checkpoint))
                 self._cached_at, self._worked = checkpoint, 0.0
             started_at = time.perf_counter()
@@ -298,11 +303,33 @@ class Staffing:
         if not self.families:
             return
         size: int = self.settlement.size_at(when)
+        covering_from: Optional[int] = self.settlement.COVERS_UNEMPLOYMENT_FROM_SIZE
+        if covering_from is not None and size >= covering_from:
+            if when.month == 1:
+                self._cover_unemployment(when, size)
+            return
         ceiling: Optional[int] = self.settlement.drawn_teams_ceiling(size)
         for _ in range(self.settlement.drawn_teams_on(size, when)):
             if ceiling is not None and self._population(when) >= ceiling:
                 return
             if not self._open_team(when, size):
+                return
+
+    def _cover_unemployment(self, when: datetime, size: int) -> None:
+        """The year's teams: as many as give a post to everyone long jobless, one at least. The newly jobless are left to
+        fill the posts that fall free, or each of those would bring a newcomer and their family."""
+        def posts() -> int:
+            return sum(count * role.team_size for role, count in self.teams.items())
+
+        def long_jobless() -> int:
+            since: datetime = when - LONG_JOBLESS
+            return sum(1 for resident in self.residents.jobless(when)
+                       if resident.jobless_since is not None and resident.jobless_since <= since)
+
+        wanted: int = long_jobless()
+        before: int = posts()
+        while self._open_team(when, size):
+            if posts() - before >= wanted or not long_jobless():
                 return
 
     def _grow(self, order: int, when: datetime) -> None:
@@ -369,11 +396,23 @@ class Staffing:
             'residents': self.residents.snapshot(),
         }
 
+    def _sector_major_arrests(self, after: datetime) -> List[datetime]:
+        """When the pilot had the sector's Major arrested, after `after`: the election that brings is the pilot's."""
+        from universe.society.people.person import IMPRISONED  # local: the people load the world
+        if self.sector_major is None:
+            return []
+        major: Person = self.settlement.sector_major(*self.sector_major)
+        return [when for when, kind in major.status_changes if kind == IMPRISONED and when > after]
+
     def _event_without_arrest(self, event: tuple[datetime, int, int], until: datetime) -> tuple[datetime, int, int]:
         """The event as the snapshot keeps it: the departure of someone the pilot had arrested after `until` is the
         person's retirement, as the cache is of the settlement and not of the pilot (see _restore)."""
         from universe.society.people.person import IMPRISONED  # local: the people load the world
         when, kind, order = event
+        if kind == _ELECTION and order == self._elections and when in self._sector_major_arrests(until):
+            assert self.sector_major is not None
+            term_end: datetime = self.sector_major[2] + MAJOR_TERM
+            return min(term_end, self.settlement.sector_major(*self.sector_major).retirement_at), kind, order
         if kind == _DEPARTURE and when > until:
             person: Person = self.everyone[order]
             if any(change == (when, IMPRISONED) for change in person.status_changes):
@@ -411,17 +450,22 @@ class Staffing:
             if index not in self._gone:
                 self.events.extend((when, _DEPARTURE, index) for when, kind in person.status_changes
                                    if kind == IMPRISONED and when > data['until'])
+        self.sector_major = data['sector_major']
+        self._elections = data['elections']
+        self.events.extend((when, _ELECTION, self._elections) for when in self._sector_major_arrests(data['until']))
         heapq.heapify(self.events)
         self.families = data['families']
         self._growths = []  # a snapshot is taken between two instants: no growth is under way
         self._newcomers = data['newcomers']
-        self._elections = data['elections']
-        self.sector_major = data['sector_major']
         self._last_major = next((person for person in reversed(self.everyone) if person.role is MAJOR), None)
 
     def depart(self, person: Person, when: datetime) -> None:
-        """Schedules the departure of `person` at `when` (an arrest); the next `advance` to that date carries it out."""
-        heapq.heappush(self.events, (when, _DEPARTURE, self.everyone.index(person)))
+        """Schedules the departure of `person` at `when` (an arrest); the next `advance` to that date carries it out.
+        A template sector's person holds no job of the staff: only the Major among them leaves a post to fill."""
+        if person in self.everyone:
+            heapq.heappush(self.events, (when, _DEPARTURE, self.everyone.index(person)))
+        elif self.sector_major is not None and self.settlement.sector_major(*self.sector_major).seed == person.seed:
+            heapq.heappush(self.events, (when, _ELECTION, self._elections))
 
     def _leave(self, index: int, when: datetime) -> None:
         if index not in self._gone:
@@ -536,6 +580,7 @@ class Staffing:
             self._elect_from_sector(chosen, when, sitting)
             return
         winner: Resident = chosen
+        self._tell_sector_arrest(when)
         had_sector_major, self.sector_major = self.sector_major is not None, None
         seed: int = winner.life.seed
         if sitting is not None and winner.person is sitting:
@@ -558,7 +603,8 @@ class Staffing:
     def _elect_from_sector(self, chosen: Tuple[int, int, float], when: datetime, sitting: Optional[Person]) -> None:
         """The person `chosen` (sector number, template person, reputation) is the Major: the core's, if any, steps
         down. The chronicle tells it by the person's name (a template's people are not among its residents). The next
-        election is booked for their retirement, if it comes before the term's end."""
+        election is booked for when they leave (retirement or arrest), if it comes before the term's end."""
+        self._tell_sector_arrest(when)
         if self.sector_major is not None and self.sector_major[:2] == chosen[:2]:
             major: Person = self.settlement.sector_major(*self.sector_major)
             self.residents.chronicle.append((when, _SECTOR_RE_ELECTED, (), f"{major.name} {major.surname}"))
@@ -568,9 +614,17 @@ class Staffing:
         self.sector_major = (chosen[0], chosen[1], when, chosen[2])
         major = self.settlement.sector_major(*self.sector_major)
         self.residents.chronicle.append((when, _SECTOR_ELECTED, (), f"{major.name} {major.surname}"))
-        retires: datetime = major.retirement_at
+        retires: datetime = major.departure_at  # an arrest the pilot made is replayed as well
         if retires < when + MAJOR_TERM:
             heapq.heappush(self.events, (retires, _ELECTION, self._elections))
+
+    def _tell_sector_arrest(self, when: datetime) -> None:
+        """The sitting sector's Major goes to the chronicle as arrested, if the election at `when` follows that."""
+        if self.sector_major is None:
+            return
+        major: Person = self.settlement.sector_major(*self.sector_major)
+        if major.is_imprisoned(when):
+            self.residents.chronicle.append((when, _SECTOR_ARRESTED, (), f"{major.name} {major.surname}"))
 
     def _why_vacant(self, major: Person, when: datetime) -> str:
         """Why the Major's post was free at `when`, as the phrase the election's tiding gives."""
@@ -669,7 +723,7 @@ _CHRONICLED: dict[str, tidings.Happening] = {
     'return': tidings.Happening.RETURN, 'university': tidings.Happening.LEFT_TO_STUDY,
     'unemployed': tidings.Happening.LEFT_JOBLESS, 'quit': tidings.Happening.QUIT_JOB,
     'elected': tidings.Happening.ELECTED_MAJOR, _SECTOR_ELECTED: tidings.Happening.ELECTED_MAJOR,
-    _SECTOR_RE_ELECTED: tidings.Happening.ELECTED_MAJOR,
+    _SECTOR_RE_ELECTED: tidings.Happening.ELECTED_MAJOR, _SECTOR_ARRESTED: tidings.Happening.ARREST,
 }
 _CHRONICLED_ROLE = ('job', 'return', 'quit')  # the kinds whose last field is a role (the others': a cause, or nothing)
 
@@ -685,7 +739,8 @@ def _lives(system: StellarSystem, first: date, last: date) -> Iterator[tidings.E
         for when, kind, people, role_or_cause in residents.chronicle:
             if first <= when.date() <= last:
                 names = [residents.name_of(seed, when) for seed in people]
-                if kind in (_SECTOR_ELECTED, _SECTOR_RE_ELECTED):  # a template's person: their name, not a resident's
+                # a template's person is told by their name: they are not among the residents
+                if kind in (_SECTOR_ELECTED, _SECTOR_RE_ELECTED, _SECTOR_ARRESTED):
                     names, role_or_cause = [role_or_cause], 're-elected' if kind == _SECTOR_RE_ELECTED else ''
                 if kind in _CHRONICLED_ROLE:  # the chronicle keeps the role's seed_kind: the title is for the screen
                     role_or_cause = ROLES_BY_SEED_KIND[role_or_cause].name

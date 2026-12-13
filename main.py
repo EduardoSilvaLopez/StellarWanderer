@@ -24,6 +24,7 @@ Controls:
 from __future__ import annotations
 from collections import defaultdict
 from functools import partial
+import gc
 from typing import Iterator, Optional, Tuple
 import math
 import multiprocessing
@@ -47,6 +48,7 @@ import game_environment as gem
 from universe.society.people import knowledge
 from presentation import audio
 from common.paths import resource_path
+from common.units import format_compact_distance
 import universe.society.people.player as player_module
 from savefile import Savefile
 from presentation.dialogs import (
@@ -256,6 +258,7 @@ def start_game(action: str, value: str | int) -> None:
     """Replace the current game with a new one ('new', seed) or a saved one ('load', path)."""
     update_queue.clear()
     audio.stop_loops()
+    gc.unfreeze()  # the game being left is garbage now
     if action == 'load':
         if not isinstance(value, str):
             raise Exception("A saved game is loaded from its file path.")
@@ -279,6 +282,7 @@ def start_game(action: str, value: str | int) -> None:
         logger.debug("New game created.")
     player = player_module.current_player
     player.ship.notification.set(f"Welcome, Pilot {player.surname}.")
+    frame_watch.collect_and_freeze()
 
 
 def show_welcome(player: player_module.Player) -> None:
@@ -369,10 +373,28 @@ def open_start_menu(
     return True, screen
 
 
+def watched_place() -> Tuple[str, str]:
+    """Where the pilot is, for the log of a slow game (frame_watch.place)."""
+    environment = gem.current_environment
+    ship = player_module.current_player.ship
+    world = environment.fixed_world
+    if world is None or not ship.is_bound:
+        return 'space', f'in space, {environment.nearest_system.name} system'
+    where = f'on {world.name}, altitude {format_compact_distance(ship.navigation.altitude())}'
+    x, z = ship.position.x, ship.position.z
+    nearest = min(world.outposts.values(), key=lambda o: math.hypot(o.longitude - x, o.latitude - z), default=None)
+    if nearest is None:
+        return world.name, where
+    distance = math.hypot(nearest.longitude - x, nearest.latitude - z)
+    return (f'{world.name}/{nearest.name}',
+            f'{where}, {format_compact_distance(distance)} from {nearest.name} (size {nearest.size})')
+
+
 def main() -> None:
     configure_logging()
     sound_events.connect(audio.play, audio.set_loop)  # the universe asks for sounds; the presentation plays them
     frame_watch.watch_garbage_collector()
+    frame_watch.place = watched_place
     pygame.init()
     pygame.display.set_icon(pygame.transform.smoothscale(
         pygame.image.load(resource_path('presentation', 'game_icon.png')), WINDOW_ICON_SIZE))

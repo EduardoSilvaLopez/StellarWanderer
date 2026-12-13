@@ -39,6 +39,16 @@ IMPRISONED = 'imprisoned'  # a kind of status change
 
 
 @cache
+@cache
+def _file_names(folder: str) -> Tuple[str, ...]:
+    """The files of a resource folder, read once. Sorted, so the same seed picks the same one whatever order the OS
+    lists them in."""
+    try:
+        return tuple(sorted(os.listdir(folder)))
+    except OSError:
+        return ()
+
+
 def _read_lines(file_name: str) -> Tuple[Tuple[str, ...], ...]:
     """The non-empty lines of common/resources/people/<file_name>, split at the commas, read once. A missing file gives
     no lines."""
@@ -502,7 +512,6 @@ class Person:
                 for dt_str, lines in my_alterations['interactions'].items():
                     dt = datetime.fromisoformat(dt_str)
                     self.interactions[dt] = lines
-            self.log_description()
 
     def _roll_language(self, my_random: random.Random) -> str:
         """The language of one name: one of the ethnicity's own by their shares, else any other by its weight."""
@@ -619,18 +628,13 @@ class Person:
 
         occupations: list[str] = [self.role.portrait, 'uniform']
         portraits_dir = resource_path('portraits')
-        try:
-            names = os.listdir(portraits_dir)
-        except OSError:
-            names = []
-
-        # Sorted, so the same seed always picks the same portrait whatever order the OS lists the files in.
+        names = _file_names(portraits_dir)
         candidates: list[str] = []
         look: str = physiognomy(self.physiology)
         prefixes: list[str] = [f"{occupation}.{self.race.name.lower()}.{age_group}.{look}"
                                for occupation in occupations]
         for prefix in prefixes:
-            candidates = sorted(name for name in names if name.startswith(prefix))
+            candidates = [name for name in names if name.startswith(prefix)]
             if candidates:
                 break
         if not candidates:
@@ -671,6 +675,10 @@ class Person:
     def departure_at(self) -> datetime:
         """When they leave the staff: at retirement, or earlier when the pilot had them arrested."""
         return min([self.retirement_at] + [when for when, kind in self.status_changes if kind == IMPRISONED])
+
+    def is_imprisoned(self, when: datetime) -> bool:
+        """Whether the pilot had them arrested by `when`."""
+        return any(kind == IMPRISONED and date <= when for date, kind in self.status_changes)
 
     def is_present(self, when: datetime) -> bool:
         """Whether they are working in their settlement at `when`: hired, and not yet retired or arrested."""
@@ -768,7 +776,7 @@ class Person:
         """Logs the person's characteristics, one ' - ' line each."""
         description = ''.join(f" - {label}: {value}\n" if label else f" - {value}\n" for label,
                               value in self.description_fields())
-        logger.info(
+        logger.debug(
             f"PERSON UPDATE: {self.get_full_name()}"
             f"\n{description}"
             f"- Loyalty: {self.loyalty100}" # Not told to player.

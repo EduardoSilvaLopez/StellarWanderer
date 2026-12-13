@@ -15,6 +15,7 @@ which searches all the fields). A person filtered out keeps the selection: only 
 the box is focused, the typed text goes into it and the keys do not reach the options (see search_event)."""
 
 from __future__ import annotations
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 import pygame
 
@@ -41,8 +42,19 @@ COMMENT_LINES = 3  # the most lines of a comment a card shows; a longer one ends
 EMPTY_TEXT = 'Nobody is available.'
 SEARCH_GAP = 8  # between the search box and the first card
 CARD_CACHE_LIMIT = 400  # the cards kept; the cache starts again when it is full
+LAYOUT_CACHE_LIMIT = 2000  # the same, for the layouts, which every person listed has
 # The description fields a card shows, by label (see Person.description_fields): the search looks only at these.
 SEARCH_LABELS = ('Role', 'Last time met')
+
+
+@dataclass(frozen=True)
+class CardLayout:
+    name_lines: List[str]
+    role_lines: List[str]
+    met_lines: List[str]
+    comment_lines: List[str]
+    portrait_size: Tuple[int, int]
+    height: int
 
 
 def chat_staff(settlement: Settlement) -> List[Person]:
@@ -70,8 +82,9 @@ class StaffList:
         self.text_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)  # the cards, below the search box; set by place
         self.scroll_bar: ScrollBar = ScrollBar(pygame.Rect(0, 0, ScrollBar.MIN_WIDTH, 0), ACCENT)
         self.scroll: int = 0
-        # The cards made, kept while what they show does not change: the list is drawn every frame.
+        # The cards made and their layouts, kept while what they show does not change: the list is drawn every frame.
         self._card_cache: Dict[Tuple[Any, ...], pygame.Surface] = {}
+        self._layouts: Dict[Tuple[Any, ...], CardLayout] = {}
         self.content_height: int = 0
         self._cards: List[Tuple[pygame.Rect, Person]] = []  # where each card was last drawn, and its person
 
@@ -150,10 +163,38 @@ class StaffList:
         lines[-1] = last.rstrip() + '…'
         return lines
 
+    def _layout(self, person: Person, width: int) -> CardLayout:
+        """What the card of `person` says and how big it is, `width` wide, without its portrait."""
+        name, role = person.get_full_name(), role_label(person)
+        met, comment = person.last_time_met_text(), person.comment
+        key = (width, name, role, met, comment)
+        layout = self._layouts.get(key)
+        if layout is None:
+            if len(self._layouts) >= LAYOUT_CACHE_LIMIT:
+                self._layouts.clear()
+            body = body_font(BODY_SIZE)
+            heading = title_font(HEADING_SIZE)
+            portrait_width = max(60, min(PORTRAIT_MAX_WIDTH, width // 4))
+            portrait_size = (portrait_width, int(portrait_width * PORTRAIT_RATIO))
+            text_width = width - (CARD_PAD + portrait_width + CARD_PAD) - CARD_PAD
+            name_lines = self._wrapped(name, heading, text_width)
+            role_lines = self._wrapped(role, body, text_width)
+            met_lines = self._wrapped(f"Last time met: {met}", body, text_width)
+            comment_lines = self._comment_lines(comment, text_width) if comment else []
+            text_height = (len(name_lines) * heading.get_linesize() + 4
+                           + (len(role_lines) + len(met_lines) + len(comment_lines)) * body.get_linesize()
+                           + (CARD_PAD // 2 if comment_lines else 0))
+            height = max(portrait_size[1], text_height) + 2 * CARD_PAD
+            layout = CardLayout(name_lines, role_lines, met_lines, comment_lines, portrait_size, height)
+            self._layouts[key] = layout
+        return layout
+
     def _card(self, person: Person, width: int, selected: bool, focused: bool) -> pygame.Surface:
-        """The card of `person` (see _draw_card), kept while the person, what it says and its look are the same."""
+        """The card of `person` (see _draw_card), kept while the person, what it says and its look are the same. It loads
+        their portrait, so it is asked only for the cards in view."""
+        icon = person.icon  # before missing_portrait, which loading it sets
         key = (id(person), width, selected, focused, person.get_full_name(), role_label(person),
-               person.last_time_met_text(), person.comment, person.missing_portrait, id(person.icon))
+               person.last_time_met_text(), person.comment, person.missing_portrait, id(icon))
         if key not in self._card_cache:
             if len(self._card_cache) >= CARD_CACHE_LIMIT:
                 self._card_cache.clear()
@@ -166,19 +207,9 @@ class StaffList:
         A selected card is outlined in the accent colour; a focused one (the keyboard's) has an inner ring."""
         body = body_font(BODY_SIZE)
         heading = title_font(HEADING_SIZE)
-        portrait_width = max(60, min(PORTRAIT_MAX_WIDTH, width // 4))
-        portrait_size = (portrait_width, int(portrait_width * PORTRAIT_RATIO))
-        text_x = CARD_PAD + portrait_width + CARD_PAD
-        text_width = width - text_x - CARD_PAD
-
-        name_lines = self._wrapped(person.get_full_name(), heading, text_width)
-        role_lines = self._wrapped(role_label(person), body, text_width)
-        met_lines = self._wrapped(f"Last time met: {person.last_time_met_text()}", body, text_width)
-        comment_lines = self._comment_lines(person.comment, text_width) if person.comment else []
-        text_height = (len(name_lines) * heading.get_linesize() + 4
-                       + (len(role_lines) + len(met_lines) + len(comment_lines)) * body.get_linesize()
-                       + (CARD_PAD // 2 if comment_lines else 0))
-        height = max(portrait_size[1], text_height) + 2 * CARD_PAD
+        layout = self._layout(person, width)
+        portrait_size, height = layout.portrait_size, layout.height
+        text_x = CARD_PAD + portrait_size[0] + CARD_PAD
 
         card = pygame.Surface((width, height), pygame.SRCALPHA)
         card.fill(ROW_FILL)
@@ -200,19 +231,19 @@ class StaffList:
         pygame.draw.rect(card, ACCENT, portrait, 2)
 
         y = CARD_PAD
-        for line in name_lines:
+        for line in layout.name_lines:
             card.blit(heading.render(line, True, ACCENT), (text_x, y))
             y += heading.get_linesize()
         y += 4
-        for line in role_lines:
+        for line in layout.role_lines:
             card.blit(body.render(line, True, TEXT_COLOR), (text_x, y))
             y += body.get_linesize()
-        for line in met_lines:
+        for line in layout.met_lines:
             card.blit(body.render(line, True, LABEL_COLOR), (text_x, y))
             y += body.get_linesize()
-        if comment_lines:
+        if layout.comment_lines:
             y += CARD_PAD // 2
-            for line in comment_lines:
+            for line in layout.comment_lines:
                 card.blit(body.render(line, True, DIM_COLOR), (text_x, y))
                 y += body.get_linesize()
         return card
@@ -229,9 +260,9 @@ class StaffList:
         """The search box and the cards in the rectangle of `place`. `focus` is the index of the card the keyboard is
         on, if any."""
         search_box.draw(surface, self.search_rect, self.query, self.search_focused)
-        cards = [(self._card(person, self.text_rect.width, person is self.selected, index == focus), person)
-                 for index, person in enumerate(self.available())]
-        self.content_height = sum(card.get_height() + CARD_GAP for card, _ in cards) - CARD_GAP if cards else 0
+        width = self.text_rect.width
+        cards = [(person, self._layout(person, width).height) for person in self.available()]
+        self.content_height = sum(height + CARD_GAP for _, height in cards) - CARD_GAP if cards else 0
         self.scroll = min(self.scroll, self._max_scroll())
         self._cards = []
         previous_clip = surface.get_clip()
@@ -240,12 +271,13 @@ class StaffList:
             text = f'Nobody matches "{self.query.strip()}".' if self.query.strip() else EMPTY_TEXT
             surface.blit(body_font(BODY_SIZE).render(text, True, DIM_COLOR), self.text_rect.topleft)
         y = 0
-        for card, person in cards:
+        for index, (person, height) in enumerate(cards):
             top = self.text_rect.top + y - self.scroll
-            if top + card.get_height() >= self.text_rect.top and top <= self.text_rect.bottom:
+            if top + height >= self.text_rect.top and top <= self.text_rect.bottom:
+                card = self._card(person, width, person is self.selected, index == focus)
                 surface.blit(card, (self.text_rect.left, top))
-            self._cards.append((pygame.Rect(self.text_rect.left, top, card.get_width(), card.get_height()), person))
-            y += card.get_height() + CARD_GAP
+            self._cards.append((pygame.Rect(self.text_rect.left, top, width, height), person))
+            y += height + CARD_GAP
         surface.set_clip(previous_clip)
         self.scroll_bar.draw(surface, self.scroll, self._max_scroll(), self.text_rect.height)
 

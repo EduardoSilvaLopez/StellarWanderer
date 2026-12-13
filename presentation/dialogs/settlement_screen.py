@@ -30,6 +30,7 @@ from universe.society.politics import political_entity
 from universe.artifacts.settlements.settlement_kind import SettlementKind
 from presentation import audio
 from common.frame_watch import frame_watch
+from universe.society.people.staffing_warm_up import staffing_warm_up
 from common.paths import resource_path
 from presentation.dialogs.area_pictures import (
     AREA_PICTURE_PREFIXES, choose as _choose, cover as _cover, darken as _darken, faded as _faded,
@@ -319,6 +320,7 @@ class SettlementScreenDialog(Dialog):
 
     def compose_overlay(self, window_size: Tuple[int, int]) -> pygame.Surface:
         """The screen itself: the host draws it in place of the cockpit, so there is no backdrop to dim."""
+        frame_watch.note(f'settlement screen, {BUTTON_LABELS[self.selected]}')
         return self.render_panel(window_size)[0]
 
     def _faded_picture(self, size: Tuple[int, int]) -> Optional[pygame.Surface]:
@@ -834,11 +836,18 @@ class SettlementScreenDialog(Dialog):
         """The missions of the settlement (OutpostMissions) in a dark panel over the block, its scroll bar at the right,
         inside the margin."""
         if self._missions is None:
-            raise Exception("The missions' list is not made.")
+            self._open_missions()
         margin = _margin(height)
         top = right.top + margin
         panel = pygame.Rect(right.left + margin, top, right.width - 2 * margin, right.bottom - margin - top)
         _dark_panel(surface, panel)
+        if self._missions is None:
+            import game_environment as gem  # local: as in _open_missions
+            made, total = staffing_warm_up.progress(gem.current_environment)
+            text = body_font(max(14, int(height * 0.022))).render(
+                f'Waiting for the other settlements... ({made} of {total})', True, TEXT_COLOR)
+            surface.blit(text, text.get_rect(center=panel.center))
+            return
         self._missions.place(panel.inflate(-2 * margin, -2 * margin))  # the columns, each with its scroll bar inside
         self._missions.draw_content(surface)
 
@@ -1260,8 +1269,13 @@ class SettlementScreenDialog(Dialog):
 
     def _open_missions(self) -> None:
         """Missions: the board's offers are brought up to date, and their list is made (see OutpostMissions). The list
-        is made again each time the option is selected, so it starts at the top."""
+        is made again each time the option is selected, so it starts at the top. The offers ask about the other
+        settlements, so there is no list until their staff is made (_draw_missions waits for it)."""
         import game_environment as gem  # local: the game's environment, not needed by the rest of this module
+        made, total = staffing_warm_up.progress(gem.current_environment)
+        if made < total:
+            self._missions = None
+            return
         with frame_watch.timed('mission board update'):
             self.settlement.mission_board.update_missions(gem.current_environment.date_time)
         self._missions = OutpostMissions(self.settlement.mission_board)
@@ -1459,7 +1473,7 @@ class SettlementScreenDialog(Dialog):
         Down) and a way back from a detail, by Backspace or a right-click. The arrow keys stay with the options. True
         if it took the event."""
         if self._missions is None:
-            raise Exception("The missions' list is not made.")
+            return False  # still waiting for the list
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_BACKSPACE:
                 return self._missions.back()

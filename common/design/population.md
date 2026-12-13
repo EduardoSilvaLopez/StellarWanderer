@@ -29,28 +29,20 @@ The history of how these rules were reached is in `temp/ideas/families_plan.md`.
 
 ## Growth of a haven
 
-Each size from 8 on has its people (`Outpost.POPULATION_ON_REACHING`), varied from the seed by a share of them
-(`Outpost.POPULATION_SPREAD`). While the haven is of the size before, `Outpost.TEAMS_A_MONTH` teams open each month, and
-stop at that population; on reaching the size it is brought up to it at once. The monthly teams are for the mean time
-the history takes: most havens grow sooner (the top-up then does most of it), a few much later (they wait, full).
+The core (the Docks) of a haven grows with its people, not with its size (user, 2026-12-13): no population targets.
 
-| Size | People | Spread | Teams a month before it | Teams from the size before | Mean years in the history |
-|---|---|---|---|---|---|
-| 8 | 800 | 50% | 1 (at size 7) | about 110 (5.5 people a team) | 10.6 (median 2.9) |
-| 9 | 3,000 | 15% | 3 (at size 8) | about 364 (6.0 people a team) | 11.7 (median 3.3) |
+- On reaching size 7 the families of the staff move in, with 3 extra teams (`Outpost.DRAWN_TEAMS_ON_REACHING`): about
+  190 people.
+- Each 1 January from size 7 (`Outpost.COVERS_UNEMPLOYMENT_FROM_SIZE`), as many teams open as give a post to everyone
+  jobless for a year or more (`staffing.LONG_JOBLESS`), and one at least. The newly jobless are the reserve for the
+  posts that fall free: with none, every retirement brings a newcomer with their household, and the core ran away to
+  10,000 people by 800.
+- Measured from size 7 reached in 630 (one haven, galaxy 987654321): about 240 people after
+  11 years, 440 after 35, 650 after 70, 1,000 after 120 and 1,340 after 170. That is about 1.2% a year, the natural
+  rate, and few leave for want of work (93 in all).
+- The template sectors are the growth of a haven (`temp/ideas/megapolis_generation_plan.md`).
 
-Size 7 brings about 190 people (163 to 208; 3 drawn teams, the guide has 178), size 8 about 800, size 9 about 3,000
-(below 3,500). The guide's capacities and the plan beyond size 9 (templates) are in `temp/ideas/megapolis_generation_plan.md`.
-
-To add the next size, N+1 (the user gives its people and spread):
-
-1. `python -m tools.haven_growth history N`: the mean years from N to N+1.
-2. Add N+1 to `POPULATION_ON_REACHING` and `POPULATION_SPREAD`.
-3. `python -m tools.haven_growth teams N`: the teams needed. Divided by the mean months, they are `TEAMS_A_MONTH[N]`.
-4. `python -m tools.haven_growth check N --years Y` for the median and mean years: the people and the replay's time.
-5. Check `staffing.TEAMS_GUARD` is above the teams of the highest target, add the row above, delete `data/Cache`.
-
-The cold replay of a haven grows with its people: 20 to 110 s for one of 15,600 people (2026-12-06); about 7 s for size 9 now (3,000).
+`python -m tools.haven_growth N` gives how long the history holds a haven at size N.
 
 ## Who lives where
 
@@ -161,6 +153,8 @@ The cold replay of a haven grows with its people: 20 to 110 s for one of 15,600 
   Median age 31, stable. About 19.5 births and 7.5 deaths per 1,000 a year. About 2.9 children per person over a
   lifetime, 0.84 per couple, and 67% of couples without children (most couples are short). About 67% of adults in a
   couple.
+  Over 100 years from 3,000 people (checked 2026-12-12): about 10,600, or 1.2-1.3% a year; so about 2,800 people
+  grow to 10,000 in a century.
 - **The same without a collective house** (`--collective-house no`, the Community's children are born elsewhere): growth
   about 0.8% a year after the first decades, doubling about every 85 years. About 17 births and 9 deaths per 1,000 a
   year. Couples are the same (67% of adults), with 0.75 children per couple.

@@ -130,14 +130,23 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * talk_: surnemals
   * The Big Megapolis Model: templates, quarters and more. Huge.
   * Haven 9: Enter - THE BIG MEGAPOLIS MODEL.
-
-
-
-
-> STARTED: Extra time: 218h45' + 17:00 - 19:00 + 10:00 - 11:30 + 16:45 - 17:15
-
   * Haven 10: Present. The surface of the platform of the main dome is in concrete, a pit shows the metro station.
   * Haven 10: Enter.
+
+### 2026-12-13 (3/14)
+
+  * Redesign 7 Enter
+  * Redesign 8 Enter
+  * Redesign 9 Enter
+
+
+
+
+> STARTED: Extra time: 222h30' 9:30 - 
+
+  * Redesign 10 Enter
+  * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
+  * Haven 11: Enter: +6 sectors.
   * talk_: teacher (and other TODOs)
   * talk_: eaf
   * Extract science from talk_ into wiki.
@@ -148,8 +157,6 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 > BACKLOG
 
 * TRIP TO KAISELIN
-  * Haven 11: Enter.
-  * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
   * Haven 12: Enter.
   * Haven 12: Present. Advanced construction of the center of the main dome.
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)

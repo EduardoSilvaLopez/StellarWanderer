@@ -68,6 +68,13 @@ class Mesh:
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._colour)
         GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, colours.nbytes, np.ascontiguousarray(colours))
 
+    def move(self, positions: np.ndarray) -> None:
+        """New places for the same points."""
+        data = np.ascontiguousarray(positions, dtype=np.float32)
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._position)
+        GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, data.nbytes, data)
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
+
     def draw(self, texture: int = 0) -> None:
         GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._position)

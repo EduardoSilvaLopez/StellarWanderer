@@ -2,7 +2,7 @@
 keeps of a replayed society so that it can be read at any date without replaying it, as arrays of numbers. Run from the
 project root:
 
-    python -m tools.template_format export FILE [--share 0.015] [--seed 0]   replay one template and write FILE (.npz)
+    python -m tools.template_format export FILE [--rate 2.2] [--seed 0]   replay one template and write FILE (.npz)
                                                   (for the game: common/resources/templates/<entity>_<n>.npz)
     python -m tools.template_format read FILE                                 sizes, and the time to read a block
     python -m tools.template_format verify FILE                               the record against the replay's answers
@@ -42,9 +42,9 @@ def _day(when: datetime) -> int:
     return (when - societal_template.CUT_OFF).days
 
 
-def export(path: str, share: float, seed: int) -> None:
+def export(path: str, rate: float, seed: int) -> None:
     """Replays a template to its end and writes its compact record."""
-    societal_template.TemplateQuarter.SHARE = share
+    societal_template.TemplateQuarter.RATE = rate
     planet = full._world()
     gap = societal_template.EARLIER_GAP
     dates: List[datetime] = [societal_template.CUT_OFF - years(gap * (Outpost.HAVEN_FROM_SIZE - 1 - n))
@@ -204,12 +204,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('mode', choices=('export', 'read', 'verify'))
     parser.add_argument('file')
-    parser.add_argument('--share', type=float, default=0.015)
+    parser.add_argument('--rate', type=float, default=societal_template.TemplateQuarter.RATE)
     parser.add_argument('--seed', type=int, default=0)
     arguments = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
     if arguments.mode == 'export':
-        export(arguments.file, arguments.share, arguments.seed)
+        export(arguments.file, arguments.rate, arguments.seed)
     elif arguments.mode == 'read':
         read(arguments.file)
     else:

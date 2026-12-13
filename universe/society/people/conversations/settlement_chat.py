@@ -3415,8 +3415,20 @@ class SettlementChat(Conversation):
                 (
                     "TODO: teacher, very short (sociability under 20).",
                 ),
-                ("TODO: teacher, short (sociability 20 to 79).",),
-                ("TODO: teacher, long (sociability 80 and up).",),
+                (
+                    "TODO: teacher, short (sociability 20 to 79).",
+                ),
+                (
+                    "I am a basic school teacher. It may be a cliché, but I just think they are sweet. Yeah, hygiene"
+                    " can be a hazard, not denying that. We get all kinds of vaccines and checks. But it's worth it.",
+                    "Yes, I am a school teacher. I do my job, but parents also should to theirs, yes? When it comes"
+                    " to values, we must coordinate. When there's no alignement there... well... bad.",
+                    "I teach Evolutionary Equilibrium in the Faculty of Memetics. Sometimes people laugh. Yes, it does"
+                    " not exist, but it serves as reference, and for that is invaluable.",
+                    "I am a politician through-and-through, my speciality is local administration in big settlements."
+                    " Lately I have been studying random selection. Polyvalents? No, I am a politician, I do not mess"
+                    " around with public discussions, I must remain neutral.",
+                ),
             )
         if soc < 20:
             return my_random.choice([
@@ -3430,7 +3442,16 @@ class SettlementChat(Conversation):
                 "Some tutors end up getting the custodian third.",
                 ])
         return my_random.choice(rising_arr + [
-            "TODO: teacher, sociability 80 and up."
+            "Well, there are the ones in schools, others in universities, then the tutors in the collective homes..."
+            " some are good, some are bad, but they tend to really care about the kids.",
+            "Tutors have the harder task, I'd say. You have to be progenitor, komisar and teacher all at once. But"
+            " can also get a unique bond with some kids, which lasts for life.",
+            "If you look with attention, you will see that many high administrators are former tutors. This is not"
+            " random. They have networks or former kids they educated. This helps.",
+            "University teachers get so involved in politics that sometimes you wish they would be more honest about"
+            " it and just drop the job. But this is how they get influence, you know?",
+            "For me, they are the guys who discover new diseases. By getting infected. Kids are chemical laboratories"
+            " with many ways of leaking <laugh>."
             ])
 
 # endregion

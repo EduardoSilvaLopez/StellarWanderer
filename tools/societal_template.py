@@ -2,11 +2,12 @@
 staffing and residents code from the cut-off to the end, to measure its growth and its migration before anything is
 built on them. Run from the project root:
 
-    python -m tools.societal_template [--share 0.08] [--start 3000] [--seed 0]
+    python -m tools.societal_template [--rate 2.2] [--start 2500] [--seed 0]
 
-The quarter is a haven made here (no history), whose families come at the cut-off. Its arrival period opens teams each
-month until about `--start` people live there; from then a team opens only while the jobless are more than `--share` of
-the people of working age. The focus has faded: the roles are drawn by their frequency alone. The game's code is not changed: the rules are a subclass of Outpost, here.
+The quarter is a haven made here (no history), whose families come at the cut-off, with teams for `--start` people at
+once; from then the teams it opens follow its population, `--rate` of them a year for each 1,000 people. The focus has
+faded: the roles are drawn by their frequency alone. The game's code is not changed: the rules are a subclass of
+Outpost, here.
 """
 
 from __future__ import annotations
@@ -31,31 +32,24 @@ from universe.society.people.residents import COMING_OF_AGE, UNEMPLOYED_UNTIL  #
 CUT_OFF = datetime(660, 1, 2)  # the families come: the template's first day
 END = datetime(760, 1, 1)
 EARLIER_GAP = 4  # years between the sizes of the outpost before, which only staff it
-ARRIVAL_TEAMS_A_MONTH = 8  # during the arrival period
 REPORT_EVERY = 5  # years
 
 
 class TemplateQuarter(Outpost):
-    """A haven whose teams open as a template's would: an arrival period, then by demand."""
-    START = 3000
-    SHARE = 0.08
+    """A haven whose teams open as a template's would: all the first ones at once, then as its people grow."""
+    RATE = 2.2  # teams a year for each 1,000 people
     UNIVERSITY_FROM_SIZE = Outpost.HAVEN_FROM_SIZE  # a city has one: its students stay
     FOCUS_WEIGHTS = {}  # a big settlement is "just another city": the roles by their frequency alone
-    POPULATION_ON_REACHING = {}
-    DRAWN_TEAMS_ON_REACHING = {Outpost.HAVEN_FROM_SIZE: 30}
-    arrived: bool = False
+    POPULATION_ON_REACHING = {Outpost.HAVEN_FROM_SIZE: 2500}
+    COVERS_UNEMPLOYMENT_FROM_SIZE = None  # it has its own rule: RATE
+    DRAWN_TEAMS_ON_REACHING = {}
+    owed: float = 0.0  # the part of a team not opened yet
 
     def drawn_teams_on(self, size: int, when: datetime) -> int:
-        staffing = self.staffing
-        people: int = staffing._population(when)
-        if not self.arrived:
-            if people < self.START:
-                return ARRIVAL_TEAMS_A_MONTH
-            self.arrived = True
-        working_age: int = sum(1 for resident in staffing.residents.here.values()
-                               if COMING_OF_AGE <= resident.life.age_at(when) < UNEMPLOYED_UNTIL)
-        excess: float = len(staffing.residents.jobless(when)) - self.SHARE * working_age
-        return max(0, round(excess / 4))  # about 4 people a team
+        self.owed += self.RATE / 1000 * self.staffing._population(when) / 12
+        teams: int = int(self.owed)
+        self.owed -= teams
+        return teams
 
     def drawn_teams_ceiling(self, size: int) -> Optional[int]:
         return None
@@ -70,8 +64,8 @@ def run(seed: int) -> None:
     residents = staffing.residents
     started = time.perf_counter()
     staffing.advance(CUT_OFF)
-    print(f"template prototype, seed {seed}: start {TemplateQuarter.START}, demand share {TemplateQuarter.SHARE}, "
-          f"{ARRIVAL_TEAMS_A_MONTH} teams a month while arriving")
+    print(f"template prototype, seed {seed}: start {TemplateQuarter.POPULATION_ON_REACHING[Outpost.HAVEN_FROM_SIZE]}, "
+          f"{TemplateQuarter.RATE} teams a year for each 1,000 people")
     print("  year  people  working  jobless  share   in/yr  out/yr  net %/yr  births/yr  deaths/yr  replay s")
     seen = [len(residents.history), len(residents.returns), len(residents.departures), len(residents.deaths),
             len(residents.chronicle)]
@@ -105,11 +99,12 @@ def run(seed: int) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--share', type=float, default=TemplateQuarter.SHARE)
-    parser.add_argument('--start', type=int, default=TemplateQuarter.START)
+    parser.add_argument('--rate', type=float, default=TemplateQuarter.RATE)
+    parser.add_argument('--start', type=int, default=TemplateQuarter.POPULATION_ON_REACHING[Outpost.HAVEN_FROM_SIZE])
     parser.add_argument('--seed', type=int, default=0)
     arguments = parser.parse_args()
-    TemplateQuarter.SHARE, TemplateQuarter.START = arguments.share, arguments.start
+    TemplateQuarter.RATE = arguments.rate
+    TemplateQuarter.POPULATION_ON_REACHING = {Outpost.HAVEN_FROM_SIZE: arguments.start}
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
     run(arguments.seed)
 

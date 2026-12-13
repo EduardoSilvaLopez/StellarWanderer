@@ -11,7 +11,7 @@ from common.vector3 import Vector3
 
 from universe.structure import seeds
 from universe.artifacts.settlements.focus_weights import FocusReason, focus_reasons, focus_weights
-from universe.artifacts.settlements.haven_sectors import HavenSectors
+from universe.artifacts.settlements.haven_sectors import HavenSectors, haven_design, vault_blocks
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COORDINATOR, ENGINEER, FARMER, CHIEF_KOMISAR, \
@@ -34,18 +34,9 @@ if TYPE_CHECKING:
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 
-# The blocks of a haven's map (presentation/dialogs/haven_map.py, its LAYOUTS), set size by size: a size 7 haven has
-# three, the two of its Docks and its Vault; size 8 has fourteen, HAVEN_SECTIONS: Docks1 to Docks6 (four in the first
-# layer of the Docks, two in the second), Vault1 to Vault8; size 9 has twenty-four: Docks1 to Docks8 (four, two and two
-# by layer), Vault1 to Vault16. From size 10 a haven has more sectors: its core is the Docks (Docks1 to Docks18: nine,
-# four, four and one by layer) and the people of the Vault come from a template sector. The sizes not set yet have the
-# names of size 8.
-HAVEN_SECTIONS: Tuple[str, ...] = (tuple(f"Docks{number}" for number in range(1, 7))
-                                   + tuple(f"Vault{number}" for number in range(1, 9)))
-HAVEN_BLOCKS: Dict[int, Tuple[str, ...]] = {
-    7: ('Docks1', 'Docks2', 'Vault'), 8: HAVEN_SECTIONS,
-    9: tuple(f"Docks{number}" for number in range(1, 9)) + tuple(f"Vault{number}" for number in range(1, 17)),
-    10: tuple(f"Docks{number}" for number in range(1, 19))}
+# The blocks of a haven's map (presentation/dialogs/haven_map.py): the Docks, one block, and those of the template
+# sectors (haven_sectors.vault_blocks).
+HAVEN_BLOCKS: Dict[int, Tuple[str, ...]] = {size: ('Docks',) + vault_blocks(size) for size in range(7, 13)}
 FOCUS_INTENSITY = 10.0  # a haven's specialists of its focus weigh this many times their frequency in its ideal staff
 
 
@@ -69,6 +60,7 @@ class Outpost(Settlement):
     From REAR_PADS_FROM_SIZE (the haven of size 8) there are four more pads behind the building, the mirror of the front
     row across `rear_axis`, and the concrete (`concrete_box`) lies under all of them, the building and the annex.
     From NEW_DOCKS_FROM_SIZE the Docks are rebuilt between the two rows (`blocks`), and a big pad is added.
+    From LONG_DOCKS_FROM_SIZE the row of buildings is longer, with one pad more at its far end in each pad row.
 
     Labels, the sky dot and the world map show outposts (see ObjectLabels, OutpostMarkers, WorldMap). The scanner
     can target them (`Scanner._outpost_entry`, the building box with the door on local +z, so `orientation`
@@ -85,11 +77,7 @@ class Outpost(Settlement):
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
     DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 3}  # work for a few of the Unemployed families (178 people)
-    # How a haven grows, size by size: the people of each size (varied by the seed) and the teams that open each month
-    # while it is of a size, which stop at the people of the next one. To add a size, see common/design/population.md.
-    POPULATION_ON_REACHING = {8: 800, 9: 3_000}
-    POPULATION_SPREAD = {8: 0.5, 9: 0.15}
-    TEAMS_A_MONTH: Dict[int, int] = {7: 1, 8: 3}
+    COVERS_UNEMPLOYMENT_FROM_SIZE = HAVEN_FROM_SIZE  # its jobs then grow with its people (common/design/population.md)
     HEIGHT = 6.0
     WIDTH = 24.0
     DEPTH = 12.0
@@ -114,6 +102,9 @@ class Outpost(Settlement):
     NEW_DOCKS_CENTRAL_X = 0.0
     NEW_DOCKS_LINK_X = 27.0
     NEW_DOCKS_SECOND_X = 54.0
+    LONG_DOCKS_FROM_SIZE = 11  # a second link and a third big block, past the second
+    NEW_DOCKS_SECOND_LINK_X = 81.0
+    NEW_DOCKS_THIRD_X = 108.0
     BIG_PADS_FROM_SIZE = 10
     BIG_PAD_CENTRES = ((-60.0, -40.0), (-60.0, 12.0))  # m, (x, z): the second one, below the first, from size 10
     BIG_PAD_SIDE = 44.0  # m, the square apron
@@ -221,6 +212,9 @@ class Outpost(Settlement):
         east = self.NEW_DOCKS_SECOND_X + self.ANNEX_WIDTH / 2.0
         new_docks: Part = (east - west, self.ANNEX_HEIGHT, self.ANNEX_DEPTH, self.NEW_DOCKS_Z, (west + east) / 2.0)
         self._new_docks_solid: OutpostSolid = OutpostSolid([new_docks], self.orientation)
+        east = self.NEW_DOCKS_THIRD_X + self.ANNEX_WIDTH / 2.0
+        long_docks: Part = (east - west, self.ANNEX_HEIGHT, self.ANNEX_DEPTH, self.NEW_DOCKS_Z, (west + east) / 2.0)
+        self._long_docks_solid: OutpostSolid = OutpostSolid([long_docks], self.orientation)
 
         self.saved_alterations: Optional[dict] = None
         if saved_alterations:
@@ -239,7 +233,8 @@ class Outpost(Settlement):
             planet.terrain.add_pit(self.excavation.pit)
         self.city_basement: Optional[city_basement.CityBasement] = None
         if self.excavation is not None and self.size >= city_basement.FROM_SIZE:
-            self.city_basement = city_basement.CityBasement.place(planet.terrain, self.excavation.pit, self.seed)
+            self.city_basement = city_basement.CityBasement.place(planet.terrain, self.excavation.pit, self.seed,
+                                                                 self.size)
             planet.terrain.add_pit(self.city_basement.pit)
 
     def prepare(self) -> Settlement:
@@ -314,11 +309,11 @@ class Outpost(Settlement):
     def chat_sections(self) -> Tuple[str, ...]:
         """The haven's blocks (HAVEN_BLOCKS), from the size of a haven on: the Stroll then shows its map and lists the
         people of the block the pilot chooses (see chat_place_of)."""
-        return HAVEN_BLOCKS.get(self.size, HAVEN_SECTIONS) if self.size >= self.HAVEN_FROM_SIZE else ()
+        return HAVEN_BLOCKS[haven_design(self.size)] if self.size >= self.HAVEN_FROM_SIZE else ()
 
     @cached_property
     def sectors(self) -> HavenSectors:
-        """The sectors made from a template, from size 10 (the core is the Docks)."""
+        """The sectors made from a template (the core is the Docks)."""
         return HavenSectors(self)
 
     def chat_sector_people(self, place: str) -> Optional[List[Person]]:
@@ -333,11 +328,12 @@ class Outpost(Settlement):
 
     def haven_section_of(self, seed: int) -> str:
         """The block of the household of the resident with `seed`: every household has one, all its members share it.
-        It is drawn from the household's seed (Residents.household_seed), every block alike."""
+        It is drawn from the household's seed (Residents.household_seed), every block of the core alike."""
         self.generate_staff()
         household = self.staffing.residents.household_seed(seed)
         draw = random.Random(seeds.derive(household, 'haven section'))
-        blocks = self.chat_sections()
+        template = self.sectors.blocks()
+        blocks = [block for block in self.chat_sections() if block not in template]
         return blocks[draw.randrange(len(blocks))]
 
     def residency_line(self, person: Person) -> str:
@@ -374,6 +370,10 @@ class Outpost(Settlement):
     def has_new_docks(self) -> bool:
         return self.size >= self.NEW_DOCKS_FROM_SIZE
 
+    @property
+    def has_long_docks(self) -> bool:
+        return self.size >= self.LONG_DOCKS_FROM_SIZE
+
     def big_pad_centres(self) -> List[Tuple[float, float]]:
         """The centres of the big pads of the new Docks, (x, z) in the outpost's frame."""
         return list(self.BIG_PAD_CENTRES if self.size >= self.BIG_PADS_FROM_SIZE else self.BIG_PAD_CENTRES[:1])
@@ -386,6 +386,9 @@ class Outpost(Settlement):
             placed = [(self.NEW_DOCKS_CENTRAL_X, self.NEW_DOCKS_Z, big),
                       (self.NEW_DOCKS_LINK_X, self.NEW_DOCKS_Z, small),
                       (self.NEW_DOCKS_SECOND_X, self.NEW_DOCKS_Z, big)]
+            if self.has_long_docks:
+                placed += [(self.NEW_DOCKS_SECOND_LINK_X, self.NEW_DOCKS_Z, small),
+                           (self.NEW_DOCKS_THIRD_X, self.NEW_DOCKS_Z, big)]
         else:
             placed = [(0.0, 0.0, small)] + ([(0.0, self.ANNEX_CENTRE_Z, big)] if self.has_annex else [])
         return [(x - width / 2.0, x + width / 2.0, z - depth / 2.0, z + depth / 2.0, height)
@@ -403,7 +406,7 @@ class Outpost(Settlement):
     @property
     def pad_count(self) -> int:
         if self.size >= self.REAR_PADS_FROM_SIZE:  # a row in front of the building and its mirror behind it
-            return 8
+            return 10 if self.has_long_docks else 8
         if self.size >= excavation.TRENCH_FROM_SIZE:  # four pads in a row on the landing area
             return 4
         return 2 if self.has_second_pad else 1
@@ -423,9 +426,10 @@ class Outpost(Settlement):
         of the building; from REAR_PADS_FROM_SIZE a second row, mirrored across rear_axis, behind it."""
         left = -self.WIDTH / 2.0 - self.PAD_MARGIN
         back = -self.DEPTH / 2.0 - self.PAD_MARGIN
+        two_rows = self.size >= self.REAR_PADS_FROM_SIZE
         front = [(left + self.PAD_CENTRE[0] + k * self.PAD_SPACING, back + self.PAD_CENTRE[1])
-                 for k in range(min(self.pad_count, 4))]
-        rear = [(x, 2.0 * self.rear_axis - z) for x, z in front] if self.pad_count > 4 else []
+                 for k in range(self.pad_count // 2 if two_rows else self.pad_count)]
+        rear = [(x, 2.0 * self.rear_axis - z) for x, z in front] if two_rows else []
         return front + rear
 
     def concrete_box(self) -> Tuple[float, float, float, float]:
@@ -437,8 +441,10 @@ class Outpost(Settlement):
             return left, left + self.square_width, back, back + self.PAD_SQUARE
         reach = self.PAD_RADIUS + self.PAD_MARGIN
         centres = self.pad_centres()
-        half = max(abs(x) for x, _ in centres) + reach
-        return -half, half, min(z for _, z in centres) - reach, max(z for _, z in centres) + reach
+        xs = [x for x, _ in centres]
+        # the fifth pad of a row widens the concrete on its own side only
+        half = max(abs(x) for x in xs[:4]) + reach
+        return -half, max(xs) + reach, min(z for _, z in centres) - reach, max(z for _, z in centres) + reach
 
     @property
     def known_focus(self) -> Optional[SettlementFocus]:
@@ -455,14 +461,8 @@ class Outpost(Settlement):
     def solid(self) -> OutpostSolid:
         """What a ship cannot fly through, which grows with the annex and the new Docks."""
         if self.has_new_docks:
-            return self._new_docks_solid
+            return self._long_docks_solid if self.has_long_docks else self._new_docks_solid
         return self._structure_solid if self.has_annex else self._building_solid
-
-    def drawn_teams_on(self, size: int, when: datetime) -> int:
-        return self.TEAMS_A_MONTH.get(size, 0)
-
-    def drawn_teams_ceiling(self, size: int) -> Optional[int]:
-        return self.population_on_reaching(size + 1)
 
     def teams_at_size(self, size: int) -> Dict[Role, int]:
         teams: Dict[Role, int] = {self._role_at_size(role, size): count for role, count in self.roles.items()}
@@ -486,6 +486,11 @@ class Outpost(Settlement):
     def sector_major(self, number: int, index: int, since: datetime, reputation: float) -> Person:
         return self.sectors.major(number, index, since, reputation)
 
+    def imprison(self, person: Person) -> Settlement:
+        super().imprison(person)
+        self._chat_people = None  # a sector's person is no staff change, and must still leave the lists
+        return self
+
     def first_on_duty(self, role: Role) -> Optional[Person]:
         self.generate_staff()
         major = self.staffing.sector_major if role is MAJOR else None
@@ -494,15 +499,17 @@ class Outpost(Settlement):
     # region Offices of the sectors: the Municipality (the Major) and the Chief Komisar are the core's (the Docks), and
     # every sector has a Komisariat of its own.
     def office_sectors(self) -> Tuple[str, ...]:
-        return ('Docks', 'Vault') if self.sectors.blocks() else ()
+        names = self.sectors.names()
+        return ('Docks',) + names if names else ()
 
     def offices_in(self, sector: Optional[str]) -> Tuple[Role, ...]:
         """The Municipality is in the sector its Major lives in only."""
         major = self.staffing.sector_major
-        in_vault = major is not None and major[0] == 1
-        offices = (KOMISAR,) if sector == 'Vault' else tuple(
-            role for role in super().offices_in(sector) if role is not MAJOR or major is None)
-        return (MAJOR,) + offices if sector == 'Vault' and in_vault else offices
+        names = self.sectors.names()
+        if sector not in names:
+            return tuple(role for role in super().offices_in(sector) if role is not MAJOR or major is None)
+        lives_here = major is not None and major[0] == names.index(sector) + 1
+        return (MAJOR, KOMISAR) if lives_here else (KOMISAR,)
 
     def office_name(self, role: Role, sector: Optional[str] = None) -> str:
         if role is MAJOR and self.size >= self.HAVEN_FROM_SIZE:
@@ -522,10 +529,11 @@ class Outpost(Settlement):
         now = gem.current_environment.date_time
         if role is MAJOR:
             major = self.first_on_duty(MAJOR)
-            staff = self.sectors.bureaucrats(now) if sector == 'Vault' else self.on_duty.get(BUREAUCRAT, [])
+            staff = (self.sectors.bureaucrats(sector, now) if sector in self.sectors.names()
+                     else self.on_duty.get(BUREAUCRAT, []))
             return ([major] if major is not None else []) + staff
-        if sector == 'Vault':
-            return self.sectors.komisars(now)
+        if sector in self.sectors.names():
+            return self.sectors.komisars(sector, now)
         if sector == 'Docks':
             return self.on_duty.get(CHIEF_KOMISAR, []) + self.on_duty.get(KOMISAR, [])
         return super().people_in_office(role)

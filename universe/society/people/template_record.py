@@ -116,5 +116,10 @@ class TemplateRecord:
                         None if given[2] < 0 else seed_of(int(given[2])), seed_of(int(given[3])),
                         float(self.data['inherited_education'][index]))
 
+    def born_into(self, index: int) -> bool:
+        """Whether they were born in the template's society: the others came to it, whatever their age."""
+        stays = self.data['stays']
+        return bool(np.any((stays[:, 0] == index) & (stays[:, 1] == self.data['dob'][index])))
+
     def birth(self, index: int, origin: datetime) -> datetime:
         return origin + timedelta(days=int(self.data['dob'][index]))

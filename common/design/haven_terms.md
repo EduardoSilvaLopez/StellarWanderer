@@ -15,6 +15,7 @@ Standing vocabulary for the settlements of size 7 to 12, for code, dialogue and 
 
 - Do not call the Vault "the pit": the pit is the hole, the Vault is the place where people live. "Quarry" is no word
   of the game any more.
+- A split Vault is Vault-West and Vault-East: the convention of the map, not the real west and east.
 - Capitalised in texts and dialogue as a place name (the Docks, the Vault); lower case for haven, quarter and sector.
 - The look of each size (what the Vault holds from 7 to 12) is in `universe/artifacts/settlements/excavation.py`.
   The people, families and schools of a haven are in `population.md`.

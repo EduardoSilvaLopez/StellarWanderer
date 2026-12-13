@@ -90,12 +90,12 @@ class Rocks:
             Rocks._cast(shadow, cascade, ship, km2s, outposts, light)
 
         excavations = [o.excavation for o in outposts if o.excavation is not None] if world is not None else []
-        # a basement is 10 km across: it is cut and drawn wherever its settlement is, not only when that is near
+        # a basement is 10 km across: it is drawn wherever its settlement is, not only when that is near
         basements = [o.city_basement for o in getattr(world, 'outposts', {}).values()
                      if o.city_basement is not None] if world is not None else []
         with frame_watch.timed('excavation cut'):
-            # the pits and the city basements are cut out of the ground
-            ExcavationGl.mask(excavations, world, ship.position.x, ship.position.z, basements)
+            # the pits are cut out of the ground (the city basements by the ground's shader)
+            ExcavationGl.mask(excavations, world, ship.position.x, ship.position.z)
         def far_outposts() -> None:
             FarOutposts.draw(world, ship, light)
 

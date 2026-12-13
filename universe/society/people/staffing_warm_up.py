@@ -2,6 +2,8 @@
 this session are replayed a slice each frame (Staffing.advance with a deadline), so that what asks for all of them at
 once (the asteroid names of the offers, the tidings) seldom finds one to make, and the game does not hang there.
 
+What is made is frozen out of the garbage collector's full collections (gc.freeze), which would otherwise hang frames.
+
 What the disk cache has is restored at once when the pilot comes to the system. Then the one the pilot is in comes
 first, then the portal base, then the others. The replay stops only between two instants
 of a settlement's history and goes on at the next frame with the same result, so the preparation changes nothing in what
@@ -15,7 +17,9 @@ import gc
 import logging
 import time
 from datetime import datetime
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+
+from common.frame_watch import frame_watch
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
@@ -46,6 +50,7 @@ class StaffingWarmUp:
             self._system, self._target = system, environment.date_time
             # What the cache has is restored at once, with the load or the crossing that brought the pilot here: a
             # restore cannot be cut in slices, and one pause is better than a stutter of them
+            frame_watch.skip(2)
             # Without the garbage collector, which would run again and again while this many objects are made
             collecting: bool = gc.isenabled()
             gc.disable()
@@ -53,6 +58,7 @@ class StaffingWarmUp:
                 for settlement in system.settlements():
                     if settlement.staffing.resume(self._target):
                         settlement.generate_staff(self._target)
+                gc.freeze()
             finally:
                 if collecting:
                     gc.enable()
@@ -70,10 +76,18 @@ class StaffingWarmUp:
         pending.generate_staff(environment.date_time, max(deadline, time.perf_counter() + MIN_SECONDS_PER_FRAME))
         if pending.staffing.made_to(target):
             self._started.pop(pending.seed, None)
-            logger.info(f"Staff of {pending.name} made in the background: {frames + 1} frames, "
+            gc.freeze()
+            logger.debug(f"Staff of {pending.name} made in the background: {frames + 1} frames, "
                         f"{time.perf_counter() - began:.1f} s")
         else:
             self._started[pending.seed] = (began, frames + 1)
+
+    def progress(self, environment: GameEnvironment) -> Tuple[int, int]:
+        """How many of the system's settlements have their staff made, and how many there are."""
+        settlements: List[Settlement] = environment.nearest_system.settlements()
+        target: Optional[datetime] = self._target if environment.nearest_system is self._system else None
+        made: int = 0 if target is None else sum(1 for s in settlements if s.staffing.made_to(target))
+        return made, len(settlements)
 
 
 staffing_warm_up = StaffingWarmUp()  # the singleton, stepped by main

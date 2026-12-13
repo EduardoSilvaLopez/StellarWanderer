@@ -7,7 +7,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from enum import Enum
 import random
-import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
@@ -39,8 +38,6 @@ if TYPE_CHECKING:
 DATE_FORMAT = '%Y-%m-%d %H:%M:%S.%f'  # the dates a settlement saves
 FREE_HOURS_AFTER_SHIFT = 6  # after a shift, free for this long, then resting for REST_HOURS (see _is_free)
 REST_HOURS = 8
-
-logger = logging.getLogger(__name__)
 
 
 class SettlementFocus(Enum):
@@ -81,7 +78,7 @@ FOCUS_TEAM_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
 # TEMPORARY test switch (search TEST_SIZE_LIMIT to remove it, with its one use in Settlement.__init__): no settlement
 # grows beyond this size, so that the sizes can be tested one by one in a game whose history goes further. None: no
 # limit.
-TEST_SIZE_LIMIT: Optional[int] = 10
+TEST_SIZE_LIMIT: Optional[int] = 9
 
 
 class Settlement(Updatable):
@@ -117,6 +114,8 @@ class Settlement(Updatable):
     # never, its teams grow only by size.
     DRAWN_TEAMS_FROM_SIZE: Optional[int] = None
     DRAWN_TEAMS_A_YEAR: int = 5  # opened each 1 January, unless a kind says otherwise
+    # The size from which each 1 January opens the teams that give its long jobless a post, one at least; None: never.
+    COVERS_UNEMPLOYMENT_FROM_SIZE: Optional[int] = None
     # The people a size brings it up to on the day it reaches that size, by opening teams at once (see staffing.py).
     POPULATION_ON_REACHING: Dict[int, int] = {}
     # How far each of those may vary from one settlement to the next, as a share of it (see population_on_reaching).
@@ -376,8 +375,8 @@ class Settlement(Updatable):
         return []
 
     def office_lists_people(self, role: Role, sector: Optional[str] = None) -> bool:
-        """Whether the office of `role` (in `sector`) lists the people to chat with (see people_in_office) instead of one
-        holder on duty (see first_on_duty)."""
+        """Whether the office of `role` (in `sector`) lists the people to chat with (see people_in_office) instead of
+        one holder on duty (see first_on_duty)."""
         return False
 
     def people_in_office(self, role: Role, sector: Optional[str] = None) -> List[Person]:
@@ -612,8 +611,6 @@ class Settlement(Updatable):
     # region Visits
     def prepare(self) -> Settlement:
         ''' Prepare for visit. Also called when the Km2 with the settlement is built and when a save loads.'''
-        if self.size >= 5:  # no effect of sizes from 5 on exists yet: this marks where one is to be made
-            logger.error(f"Size {self.size} for {self.kind.value}")
         if self.size >= self.TBD_FROM_SIZE:
             from common.messages import Message, show_message
             show_message(Message(

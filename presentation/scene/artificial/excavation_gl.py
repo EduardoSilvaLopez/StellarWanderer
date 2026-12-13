@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from OpenGL import GL
 
-from presentation.scene.artificial.city_basement_gl import CityBasementGl
 from presentation.scene.artificial.haven_gl import CONCRETE_TILE, Glass, HavenGl
 from presentation.scene.artificial.static_mesh import Mesh, Quads
 from universe.artifacts.settlements.excavation import (
@@ -29,7 +28,6 @@ from universe.artifacts.settlements.excavation import (
 
 if TYPE_CHECKING:
     from presentation.scene.surface_light import SurfaceLight
-    from universe.artifacts.settlements.city_basement import CityBasement
     from universe.artifacts.settlements.excavation import Excavation
     from universe.bodies.terrain import Pit
     from universe.bodies.world import World
@@ -472,13 +470,12 @@ class ExcavationGl:
 
     # region The ground's cut
     @staticmethod
-    def mask(excavations: List[Excavation], world: World, player_x: float, player_z: float,
-             basements: Sequence[CityBasement] = ()) -> None:
-        """Before the ground is drawn: marks the pits' and the basements' footprints in the stencil and leaves the
-        stencil test on, so that the ground is not drawn there. `unmask` after. Nothing happens if there is no stencil
-        buffer or a Portal's window is using it (then the pits are not cut out, and the ground covers them)."""
+    def mask(excavations: List[Excavation], world: World, player_x: float, player_z: float) -> None:
+        """Before the ground is drawn: marks the pits' footprints in the stencil and leaves the stencil test on, so
+        that the ground is not drawn there. `unmask` after. Nothing happens if there is no stencil buffer or a Portal's
+        window is using it (then the pits are not cut out, and the ground covers them)."""
         ExcavationGl._masked = False
-        if (not excavations and not basements) or GL.glGetIntegerv(GL.GL_STENCIL_BITS) == 0 \
+        if not excavations or GL.glGetIntegerv(GL.GL_STENCIL_BITS) == 0 \
                 or GL.glIsEnabled(GL.GL_STENCIL_TEST):
             return
         ExcavationGl._ensure()
@@ -497,8 +494,6 @@ class ExcavationGl:
             GL.glMultMatrixd(ExcavationGl._matrix(excavation, player_x, player_z))
             ExcavationGl._rim(excavation, world).cap.draw_depth()
             GL.glPopMatrix()
-        for basement in basements:
-            CityBasementGl.mask_cap(basement, world, player_x, player_z)
         if depth_test:
             GL.glEnable(GL.GL_DEPTH_TEST)
         GL.glColorMask(True, True, True, True)

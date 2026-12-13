@@ -41,7 +41,8 @@ From Outpost.NEW_DOCKS_FROM_SIZE the buildings are the ones of Outpost.blocks, a
 the annex's look, each turned to its own pad row with a door in that wall, the central one with the dish and the other
 with the flag, and a link of the old building's look with the masts. The boxes are five sets of their own shapes and
 colours (outpost_yard.docks_box_sets), and the big pad (two from size 10, one below the other) is painted on the
-concrete, with an iris hatch of metal leaves in its middle (the doors) and a low block at each corner.
+concrete, with an iris hatch of metal leaves in its middle (the doors) and a low block at each corner. From
+Outpost.LONG_DOCKS_FROM_SIZE the row has a second link and a third big block, and the billboard and the containers move.
 
 Each outpost is built once into GPU buffers (static_mesh.py), in its own frame, and a frame only places and draws
 it; the same buffers are drawn into the shadow cascades. Drawing it vertex by vertex every frame, and again for each
@@ -106,6 +107,7 @@ DOOR_WIDTH = 4.0  # m, on a big block's wall
 DOOR_HEIGHT = 3.9
 NEW_DOCKS_FLAG = (64.0, -3.0)  # m, (x, z) of the flagpole on the second block's roof
 NEW_DOCKS_BILLBOARD = (74.0, -14.0, 90.0)  # between the second block and the containers, facing away from it
+LONG_DOCKS_BILLBOARD = (126.0, -14.0, 90.0)  # past the third block
 # The big pad's paint, multiplied into the concrete's texture
 APRON_TINT = (170, 170, 180)
 BORDER_TINT = (255, 200, 50)
@@ -130,6 +132,8 @@ def _billboards(outpost: Outpost) -> List[Tuple[float, float, float]]:
     if outpost.size < outpost.REAR_PADS_FROM_SIZE:
         return [(outpost.pad_centres()[-1][0], back + BILLBOARD_FROM_BACK, 0.0)]
     behind = (-56.0, back + BILLBOARD_FROM_BACK, 0.0)
+    if outpost.has_long_docks:
+        return [behind, LONG_DOCKS_BILLBOARD]
     return [behind, NEW_DOCKS_BILLBOARD if outpost.has_new_docks else (19.0, -22.25, 90.0)]
 
 
@@ -405,7 +409,10 @@ class Outposts:
             pole_x, pole_z = NEW_DOCKS_FLAG
             # A door in the wall each big block turns to its pads: the central one's to the rear, the other's to the
             # front. The world is left-handed: u is flipped.
-            for centre_x, side in ((outpost.NEW_DOCKS_CENTRAL_X, -1.0), (outpost.NEW_DOCKS_SECOND_X, 1.0)):
+            doors = [(outpost.NEW_DOCKS_CENTRAL_X, -1.0), (outpost.NEW_DOCKS_SECOND_X, 1.0)]
+            if outpost.has_long_docks:
+                doors.append((outpost.NEW_DOCKS_THIRD_X, -1.0))
+            for centre_x, side in doors:
                 z = outpost.NEW_DOCKS_Z + side * (outpost.ANNEX_DEPTH / 2.0 + 0.05)
                 left, right = centre_x - side * DOOR_WIDTH / 2.0, centre_x + side * DOOR_WIDTH / 2.0
                 quad(DOOR, (0.0, 0.0, side), [(left, 0, z), (right, 0, z), (right, DOOR_HEIGHT, z),
@@ -484,7 +491,7 @@ class Outposts:
         faces(dish_faces(), height, (z0 + z1) / 2.0, (x0 + x1) / 2.0)  # in the middle of the roof (annex_dish.py)
         if outpost.has_second_pad:  # boxes, masts and the billboards' stands (outpost_yard.py)
             if outpost.has_new_docks:
-                for tint, listed in docks_box_sets(outpost.seed):
+                for tint, listed in docks_box_sets(outpost.seed, outpost.has_long_docks):
                     faces(listed, tint=tint)
                 faces(mast_faces(outpost.HEIGHT), shift_z=outpost.NEW_DOCKS_Z, shift_x=outpost.NEW_DOCKS_LINK_X)
                 corner = outpost.BIG_PAD_SIDE / 2.0 - 2.0

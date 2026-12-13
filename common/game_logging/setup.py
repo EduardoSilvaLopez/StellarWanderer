@@ -46,4 +46,10 @@ def log_to_seed(seed: int) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     _file_log[:] = [_rotating_file_handler(path)]
     root_logger.addHandler(_file_log[0])
-    logging.getLogger(__name__).info(f"Log of the game of seed {seed}")
+    logging.getLogger(__name__).info(
+        "\n\n"
+        "--------------------------------------------------------------------------------\n"
+        f"Log of the game of seed {seed}\n"
+        "--------------------------------------------------------------------------------\n"
+        "\n\n"
+        )

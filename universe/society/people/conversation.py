@@ -3,14 +3,11 @@ from typing import List
 from abc import ABC, abstractmethod
 from datetime import datetime
 
-import logging
 from common.messages import ShowMessage, show_message
 
 from universe.society.people.player import Player
 import game_environment as gem
 from universe.society.people.person import Person
-
-logger = logging.getLogger(__name__)
 
 
 class Conversation(ABC):
@@ -47,4 +44,3 @@ class Conversation(ABC):
         self.interlocutor.interactions[self.date_time.replace(microsecond=0)] = self.flags
         self.interlocutor.record()
         self.interlocutor.log_description()
-        logger.debug("Finished.")

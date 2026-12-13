@@ -171,7 +171,7 @@ def _drum_faces(cx: float, cz: float, radius: float, height: float) -> List[Face
 
 
 @functools.lru_cache(maxsize=None)
-def docks_box_sets(seed: int) -> Tuple[Tuple[Tint, Tuple[Face, ...]], ...]:
+def docks_box_sets(seed: int, long_docks: bool = False) -> Tuple[Tuple[Tint, Tuple[Face, ...]], ...]:
     """The five sets of boxes of the new Docks, each with its own shapes and the tint of its colour: small crates, long
     containers, drums, a stack of big cubes and flat pallets. The same seed always gives the same sets."""
     rng = random.Random(seed)
@@ -182,7 +182,8 @@ def docks_box_sets(seed: int) -> Tuple[Tuple[Tint, Tuple[Face, ...]], ...]:
     crates = _crate_group(rng, 87.5, -30.0)
     containers: List[Face] = []
     for dz in (-3.2, 0.0, 3.2):
-        containers += box_faces('crate', 84.0 + jitter(), -14.0 + dz, (10.0, 2.6, 2.4))
+        # past the second block, where the longer row stands: then on the other side, before the big pads
+        containers += box_faces('crate', (-27.0 if long_docks else 84.0) + jitter(), -14.0 + dz, (10.0, 2.6, 2.4))
     drums: List[Face] = []
     for dx in (-2.4, 0.0, 2.4):
         for dz in (-1.2, 1.2):
