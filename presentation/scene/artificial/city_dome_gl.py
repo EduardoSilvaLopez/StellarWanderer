@@ -1,7 +1,8 @@
 """Draws what a domed city basement (universe/artifacts/settlements/city_basement.py) has besides its floor, walls and
 streets (city_basement_gl.py): the unfinished glass dome on the wall, the lamps of the street to the tunnel and the
 laser turrets round the rim. Near, in the basement's frame; far, the same again in the terrain's far pass, curved away
-with the ground. The glass and its frame go last, as what is behind them shows through.
+with the ground. The glass and its frame go last, as what is behind them shows through. The glass casts no shadow:
+the frame does, as beams (`cast`), which are never seen.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ GLASS = (0.62, 0.78, 0.90)
 GLASS_ALPHA = 0.24
 RIB = (0.55, 0.58, 0.64)
 RIB_WIDTH = 2.0           # pixels, near
+BEAM_WIDTH = 2.0          # m, of the frame, for its shadow
 POLE = (52, 52, 58)
 LAMP_HEAD = (255, 226, 140)
 LAMP_HEIGHT = 9.0         # m
@@ -53,11 +55,12 @@ class _Part:
 
 
 class _Shapes:
-    def __init__(self, lit: List[_Part], lamps: _Part, glass: _Part, ribs: _Part) -> None:
+    def __init__(self, lit: List[_Part], lamps: _Part, glass: _Part, ribs: _Part, beams: Mesh) -> None:
         self.lit = lit            # the turrets
         self.lamps = lamps
         self.glass = glass
         self.ribs = ribs
+        self.beams = beams
 
 
 class CityDomeGl:
@@ -90,6 +93,19 @@ class CityDomeGl:
         CityDomeGl._push(basement, player_x, player_z)
         CityDomeGl._draw(shapes, light, lambda part: part.far.mesh, 1.0)
         GL.glPopMatrix()
+
+    @staticmethod
+    def cast(basements: Sequence[CityBasement], world: World, player_x: float, player_z: float) -> None:
+        """The turrets, the lamps and the frame into a shadow cascade (its matrices set by the caller)."""
+        for basement in basements:
+            if not basement.domed:
+                continue
+            shapes = CityDomeGl._ensure(basement, world)
+            CityDomeGl._push(basement, player_x, player_z)
+            for part in shapes.lit + [shapes.lamps]:
+                part.near.draw_depth()
+            shapes.beams.draw_depth()
+            GL.glPopMatrix()
 
     # region Helpers
     @staticmethod
@@ -140,9 +156,9 @@ class CityDomeGl:
     @staticmethod
     def _ensure(basement: CityBasement, world: World) -> _Shapes:
         if basement not in CityDomeGl._shapes:
-            glass, ribs = CityDomeGl._dome(basement, world)
+            glass, ribs, beams = CityDomeGl._dome(basement, world)
             CityDomeGl._shapes[basement] = _Shapes(CityDomeGl._turrets(basement, world), CityDomeGl._lamps(basement),
-                                                   glass, ribs)
+                                                   glass, ribs, beams)
         return CityDomeGl._shapes[basement]
 
     @staticmethod
@@ -152,8 +168,8 @@ class CityDomeGl:
         return _Part(positions, Mesh(points, primitive=primitive), Mesh(points, primitive=primitive))
 
     @staticmethod
-    def _dome(basement: CityBasement, world: World) -> Tuple[_Part, _Part]:
-        """The glass and the frame. The foot follows the wall's top, which follows the ground."""
+    def _dome(basement: CityBasement, world: World) -> Tuple[_Part, _Part, Mesh]:
+        """The glass, the frame and its beams. The foot follows the wall's top, which follows the ground."""
         foot = RADIUS - basement.wall_thickness
         angles = np.linspace(0.0, 2.0 * math.pi, RIM_SAMPLES + 1)
         tops = np.array(CityBasementGl.tops(basement, world,
@@ -182,7 +198,18 @@ class CityDomeGl:
                         for n in range(RIB_PARTS + 1)]
                 for start, end in zip(line, line[1:]):
                     ribs += [start, end]
-        return CityDomeGl._plain(glass, GL.GL_QUADS), CityDomeGl._plain(ribs, GL.GL_LINES)
+        return (CityDomeGl._plain(glass, GL.GL_QUADS), CityDomeGl._plain(ribs, GL.GL_LINES),
+                CityDomeGl._beams(ribs))
+
+    @staticmethod
+    def _beams(ribs: List[Point]) -> Mesh:
+        """A flat strip along each piece of the frame."""
+        ends = np.array(ribs).reshape(-1, 2, 3)
+        start, end = ends[:, 0], ends[:, 1]
+        along = end - start
+        side = np.stack([-along[:, 2], np.zeros(len(along)), along[:, 0]], axis=1)
+        side *= 0.5 * BEAM_WIDTH / np.maximum(np.linalg.norm(side, axis=1), 1.0e-9)[:, None]
+        return Mesh(np.stack([start - side, end - side, end + side, start + side], axis=1).reshape(-1, 3))
 
     @staticmethod
     def _lamps(basement: CityBasement) -> _Part:

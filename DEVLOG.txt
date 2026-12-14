@@ -144,17 +144,17 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-14 (4/14)
 
-
-
-
   * Haven 12: Enter.
-
-> STARTED: Extra time: 224h15' + 6:00 - 7:30
-
   * Haven 12: Present. Advanced construction of the center of the main dome.
   * talk_: teacher (and other TODOs)
   * talk_: eaf
-  * Extract science from talk_ into wiki.
+
+
+
+
+> STARTED: Extra time: 224h15' + 6:00 - 7:30 + 14:00 - 
+
+  * Extract science from talk_ into wiki: [[]]
 
 
 

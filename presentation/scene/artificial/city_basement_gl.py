@@ -4,7 +4,8 @@ The ground over a basement is not drawn: the terrain's shader leaves the circle 
 concrete floor, the wall ring (thick where it carries a dome), the mouth of the Vault's tunnel, the streets and the
 metro entrances; the dome, the lamps and the turrets are city_dome_gl.py's. Near, they are drawn in the basement's frame; far,
 floor, walls and streets are drawn again in the terrain's far pass (`draw_far`), curved away with the ground, so that
-they meet what the near pass draws. Shadows are neither cast nor received: the floor is lit by the sun as the ground is.
+they meet what the near pass draws. Only the near ones have shadows: received as on the outposts, cast by the wall
+(`cast`).
 """
 
 from __future__ import annotations
@@ -137,6 +138,16 @@ class CityBasementGl:
             shapes.far_streets.mesh.draw(HavenGl.concrete())
             GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
         GL.glPopMatrix()
+
+    @staticmethod
+    def cast(basements: Sequence[CityBasement], world: World, player_x: float, player_z: float) -> None:
+        """The walls into a shadow cascade (its matrices set by the caller), in depth only."""
+        for basement in basements:
+            shapes = CityBasementGl._ensure(basement, world)
+            GL.glPushMatrix()
+            GL.glMultMatrixd(CityBasementGl._matrix(basement.pit, player_x, player_z))
+            shapes.walls.draw_depth()
+            GL.glPopMatrix()
 
     # region Helpers
     @staticmethod

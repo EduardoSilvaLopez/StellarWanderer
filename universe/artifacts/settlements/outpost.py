@@ -73,7 +73,7 @@ class Outpost(Settlement):
     """
 
     kind = SettlementKind.OUTPOST
-    TBD_FROM_SIZE = 11
+    TBD_FROM_SIZE = 13
     HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start

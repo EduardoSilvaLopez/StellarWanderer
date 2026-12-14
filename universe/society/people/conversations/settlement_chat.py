@@ -276,7 +276,7 @@ class SettlementChat(Conversation):
                         return f"Hello, {you}, I am {self_present}. How are you?"
                     return (
                         f"{you}. Welcome. How are things going? Remember to take care about your ship, ok?"
-                        " I don't want to have to retreive you from the wrack."
+                        " I don't want to have to retrieve you from the wreck."
                     )
                 if soc < 20:
                     return f"Ah... yeah. Cool. Name's {first}. {role.capitalize()}. You ok?"
@@ -298,7 +298,7 @@ class SettlementChat(Conversation):
                     )
                 return (
                     f"If it is not the great {you}! To what do we owe this visit?"
-                    " I thought you had already appeared crushed inside a wrack somewhere."
+                    " I thought you had already appeared crushed inside a wreck somewhere."
                 )
             if emp < 80:
                 if soc < 20:
@@ -321,7 +321,7 @@ class SettlementChat(Conversation):
             return (
                 f"Nice to meet you, {you}! How are you doing? I am {self_present}."
                 "\n\nI have heard about you. Good things! Do you want a coffee? Or maybe something... stronger?"
-                "Something to smoke?"
+                " Something to smoke?"
                 "\n\nHow is space treating you? Have you seen Kaiselin? Tell me!"
             )
 
@@ -405,7 +405,7 @@ class SettlementChat(Conversation):
                         " Be careful in space. It is hard. You can get yourself killed. Avoid the asteroid belts."
                         "\n\nBut if you build yourself a good basis of mines and then do some science work on rocks,"
                         " everything will be ok. Safe way to build up some reputation and then back home, yes?"
-                        "\n\nLife's too precious to loose it so soon."
+                        "\n\nLife's too precious to lose it so soon."
                     )
         else:  # noqa: PLR5501 - High emp
             if soc < 20:
@@ -632,7 +632,7 @@ class SettlementChat(Conversation):
                 " and a ton of sealant, at least."
             )
         return (
-            "Don't go there if you don't want to get killed. Not without a well-prodected ship"
+            "Don't go there if you don't want to get killed. Not without a well-protected ship"
             " and a ton of sealant, at least. I mean it. We lose enough people as it is."
         )
 
@@ -698,7 +698,7 @@ class SettlementChat(Conversation):
                 "You know the slogan, yes? 'Never Against Humans'. I know they take it seriously, that's why we share"
                 " with them our best technology. But there are those so-called neomilitarists...",
                 "Militarism started with E. Sagan, centuries ago, and the EAF are still heavily influenced by it."
-                " That's good... in a sense, the The Aspects are its continuation. And their job is to think the"
+                " That's good... in a sense, the Three Aspects are its continuation. And their job is to think the"
                 " unthinkable.",
                 "Yes, them. Oh, yes, we share them our nukes. But it is not out of generosity, this time. They only"
                 " work if we want. And they have none of their own.",
@@ -1414,7 +1414,7 @@ class SettlementChat(Conversation):
         if self.interlocutor.sympathy100 < 20:
             return random.choice(self.unfriendly_rejections(soc))
         facts: tuple[str, ...] = (
-            "We survived the Disaster, his name was Jaswant Singh Gakhal, the Guru Sahib talks about him."
+            "We survived the Disaster, his name was Jaswant Singh Gakhal, the Guru Sahib talks about him.",
             "You find the Khalsa everywhere, also outside Those-Who-Share.",
             "They say we are brave, strong and honest. Also loud, and we love a party.",
             "They say we like to party... ha! What a slander! Hold my drink!",
@@ -1526,7 +1526,7 @@ class SettlementChat(Conversation):
         return my_random.choice([
             "Ancient stuff indeed, right after the Disaster. Somebody was far-seeing enough to freeze some eggs and"
             " sperm. When the shit hit the fan, some people could be born from the tube. I guess we would not have"
-            " survived else. But the concieved naturally had a problem with it, and kept their surnames. Surnemalists.",
+            " survived else. But the naturally conceived had a problem with it, and kept their surnames. Surnemalists.",
             "Ancient stuff... after the Disaster, there was the people who had surnames and the ones from the tube,"
             " who had not. The ones who had thought they were better. Surname, surnemalists, you get it?",
             "That's... from the old times. Some people were descendents of somebody important, and like worshipped"
@@ -1536,9 +1536,9 @@ class SettlementChat(Conversation):
             "Very confusing people. I heard they are like... priests. But also ancient dynasties. And they invented"
             " surnames, which is actually cool. And they were a kind of Community. I know, it makes no sense.",
             "That's... the Charismatic Revolution, I think. Big leaders for a first Community, but organised around"
-            " families. Very old, very, and I am not an expect.",
+            " families. Very old, very, and I am not an expert.",
             "That's the people who built the Concessions, in the times of the Charismatic Revolution. I learned about"
-            " that but damn if I remmember. But they are also a Church now, no?",
+            " that but damn if I remember. But they are also a Church now, no?",
             "This is a... Church, a Community based on faith and worship and rituals regarding ancestors of... like,"
             " centuries ago. But they origins are even older.",
             "They believed in ancestry, so big families, honoring their ancestors. Which is nothing bad, actually. But"
@@ -2246,14 +2246,14 @@ class SettlementChat(Conversation):
             ])
         if soc < 80:
             return my_random.choice([
-                "They are romantic people, I tell you. They way to enjoy life is not ours.",
+                "They are romantic people, I tell you. Their way to enjoy life is not ours.",
                 "Don't underestimate them. Real engineers of the rock and the habitat.",
             ])
         return my_random.choice([
             "I like them. Great people. And with a strange sense of romanticism. The way they see the world, the"
             " metropolis or the small outpost, is not like ours. They imagine the future, remember the past or can"
             " read it from the walls.",
-            "Practical people, a bit like the smiths. But I must say, the way they look a wall... that's not how"
+            "Practical people, a bit like the smiths. But I must say, the way they look at a wall... that's not how"
             " a janitor looks at it, and janitors are great too, but... a builder is another level.",
             "You know how you see a couple of stevedores working and it looks like they are dancing around your ship?"
             " Well, these guys do it in groups. Our ants, pad in the hand and auriculars, ER glasses and sharp eyes.",
@@ -2500,7 +2500,7 @@ class SettlementChat(Conversation):
                     "Here is mostly construction, printers, melters. But you know us: everything goes. And nothing"
                     " works without us.",
                     "Practical, cheap, and it has to last. Keep the printers working, baby...",
-                    "I love more the theoretical work, just give me a CAD assistant an I'm happy.",
+                    "I love more the theoretical work, just give me a CAD assistant and I'm happy.",
                 ),
                 (
                     "Design and handle all kinds of machinery, starting from the heavy industry that keeps us alive."
@@ -2602,17 +2602,17 @@ class SettlementChat(Conversation):
         if soc < 20:
             return my_random.choice([
                 "Food. Luminaria. Domouses.",
-                "Algae. Crops. Orchrads. Pot.",
+                "Algae. Crops. Orchards. Pot.",
                 "Noninses. Insects. Booze.",
             ])
         if soc < 80:
             return my_random.choice([
                 "Grow all kinds of plants and care about the animals too. Even domouses, the fertile ones.",
                 "They do the funny things... booze, pot...",
-                "The Luminaria is what I like the most. At night it looks beautiful, all the colors...",
+                "The Luminaria is what I like the most. At night it looks beautiful, all the colours...",
             ])
         return my_random.choice([
-            "They care about everything living, I would say. The crop plantations, champignons,  the herbs"
+            "They care about everything living, I would say. The crop plantations, champignons, the herbs"
             " hydroponics, fruit orchards, algae... to eat, to decorate, medicine... and well, booze too."
             " And the other stuff. I am vegan. Let's forget that part, ok?",
             "They care about everything living, I would say. Plants, insects, noninses, our domouses but also"
@@ -2648,7 +2648,7 @@ class SettlementChat(Conversation):
                     " day something goes wrong, and when it does, I decide in a second. I'm ready. I hope I never"
                     " need to be.",
                     "Nobody wants this but somebody has to do it. And I'd rather be the one watching than the one"
-                    " caught off guard.\n\nYou have a lot of time to think. Not the normal hithel."
+                    " caught off guard.\n\nYou have a lot of time to think. Not the normal hithel.",
                     "Drill it again, the same routine, until it's in the hands. Get the specs, learn to calculate"
                     " in a fraction of a second, check incoming paths. And be the kind of person who can kill another"
                     " human being if it's necessary.",
@@ -2693,12 +2693,12 @@ class SettlementChat(Conversation):
                 ),
                 (
                     "Checking the life support, making usual repairs of everything possible, commanding the rumbas,"
-                    " keeping stock until some sucker of a meteoroid makes a leak our water goes away.",
+                    " keeping stock until some sucker of a meteoroid makes a leak and our water goes away.",
                     "Keeping you all alive here <laughs>. Running around, checking everything. Not your servant,"
                     " not wipe your ass, not your cook. But if a pipe bursts in your room, I'm the one.",
                     "Not a cute job, a useful job. We check the air, water, power, devices, repair before things"
-                    " break bcs it's easier to work when you are alive.",
-                    "I love it when I am done and I everything is tidy. OCD, yes? Maybe. I'm proud when everything"
+                    " break because it's easier to work when you are alive.",
+                    "I love it when I am done and everything is tidy. OCD, yes? Maybe. I'm proud when everything"
                     " works the way it should.",
                     "Most people only notice us when something is wrong. I'd like them to notice when everything is"
                     " fine, but that's not how it works, is it?",
@@ -2830,7 +2830,7 @@ class SettlementChat(Conversation):
                     f"We are elected by the people here, to organise things around. We represent the {haven_or_city}"
                     " towards higher authorities, but also elect them.",
                     "We are local. The Komisariat is mostly not. It is just natural we are forced to negotiate"
-                    " sometimes. It's not a big deal, we can escalate if some is unreasonable.",
+                    " sometimes. It's not a big deal, we can escalate if something is unreasonable.",
                     f"In good years, you see the {haven_or_city} grow and that's fantastic. But in bad years is when"
                     " people really need you and this can also be rewarding in its own way.",
                     f"After some time, it is hard not to see this as 'your {haven_or_city}'. You learn every corner"
@@ -2876,7 +2876,7 @@ class SettlementChat(Conversation):
                 ),
                 (
                     "We break up fights before they escalate. Talking first, always.",
-                    "We are here so nobody gets hurt. We try to de-escalete first, always.",
+                    "We are here so nobody gets hurt. We try to de-escalate first, always.",
                     "We use violence only when everything else has failed.",
                     "We handle conflicts. We are trained to de-escalate, but also for violence.",
                     "There are no 'mysterious murders' here <laugh>. Serious crime is rare.",
@@ -2889,9 +2889,9 @@ class SettlementChat(Conversation):
                     " it works. The rest of the time... well, we train for that too.",
                     "When there's a fight, the first thing I do is listen to both sides. Sometimes that's all it takes."
                     " Sometimes it isn't, and then I do what has to be done.",
-                    "This is not a soap opera, so were not all the time running around and resoving mysterious murders"
-                    " <laugh>. Serious crime is rare. Maybe because this is Those-Who-Share. Theft does not make a lot"
-                    " of sense here, does it?",
+                    "This is not a soap opera, so we're not all the time running around and resolving mysterious"
+                    " murders <laugh>. Serious crime is rare. Maybe because this is Those-Who-Share. Theft does"
+                    " not make a lot of sense here, does it?",
                     "Sometimes we get a call. You would not expect what an attentive janitor, a builder, a gardener,"
                     " can realise about somebody who is not doing their job.",
                     "Life is not a soap opera, but forensics is sometimes really necessary. Grim job, that one. More"
@@ -2918,7 +2918,7 @@ class SettlementChat(Conversation):
                     " uniforms.",
                     "Yes, the captain can veto our election, but it does not end there and does not happen often,"
                     " believe me.",
-                    "Illegal orders? Damn, then we *have* to disobey and call immediately a Komisar."
+                    "Illegal orders? Damn, then we *have* to disobey and call immediately a Komisar.",
                     "I served in a Mobile Defence Platform. Our job there is to imagine the horrible.",
                 ),
                 (
@@ -2934,7 +2934,7 @@ class SettlementChat(Conversation):
                     " Komisariat, the captain must present solid arguments, he risks a lot of reputation... does not"
                     " happen often. There was no discussions when I was elected, for example.",
                     "We know what is expected from us, we are disciplined. Even against an illegal order, I would first"
-                    " indicate the fact, give the captain a chance to recapitulate before I call the Komisariat.",
+                    " indicate the fact, give the captain a chance to reconsider before I call the Komisariat.",
                     "Yes, you will find us in the Mobile Platforms too. I served in one. Here we have to think"
                     " bad stuff like murder, sabotage, brawls. There, we have to think the Reeturn. Yes, that Reeturn."
                     " No, we are not ready. The EAF is ready, that's why we share with them. But we are ready to get"
@@ -2972,8 +2972,8 @@ class SettlementChat(Conversation):
                     " of UniDiv crashing in our shores. It's... tense.",
                     "Honestly, Lieutenants do almost all the work here. Sometimes I feel like a bureaucrat. Then I"
                     " organise a drill <laugh>.",
-                    "When I was elected I thought this would harder, to be honest. On the other side, you have to read"
-                    " things. Things you wish you did not know.",
+                    "When I was elected I thought this would be harder, to be honest. On the other side, you have to"
+                    " read things. Things you wish you did not know.",
                     "Illegal orders? You mean really, like overreach? I'd arrest the Commander myself.",
                     "Tamper with your autopilot, get too near a structure, and we will shoot you down. I mean it. You"
                     " know how fragile those domes are?"
@@ -2987,15 +2987,15 @@ class SettlementChat(Conversation):
                     " commander.",
                     "The hardest task? Well, rogue Polyvalents, I would say. I am sorry, but if you spend all your time"
                     " telling people they should do all by themselves, some will start getting serious weapons. And"
-                    " we cannot have that, can we?"
+                    " we cannot have that, can we?",
                     "Being elected as captain has sure enhanced my views. When I was rank-and-file I never thought"
-                    " about industrial spionage from UniDiv corporations. Here, I must. You know? We command people"
-                    " do do not even know we command <dry smile>.",
+                    " about industrial espionage from UniDiv corporations. Here, I must. You know? We command people"
+                    " who do not even know we command <dry smile>.",
                     "Yes, it can be a bit like a hithel. Or even more than a bit. But when you reach this position,"
                     " you have been briefed on that like hell, I assure you. Maybe from a particular perspective, but"
                     " still. And on need, I can ask a Gunner.",
                     "Ha ha! What do you want, me barking orders? You are thinking soap operas, not us. I start to"
-                    " treat people like shit, I loose the next elections, and that was it. No, no... we listen, we"
+                    " treat people like shit, I lose the next elections, and that was it. No, no... we listen, we"
                     " think, then we decide. Seriously, I wonder sometimes why the soldiers in the soap operas do not"
                     " shoot their officers in the back. Maybe in reality, some did.",
                     "We are the ones in uniform <laugh>. That's my people, the lot of them. Yes, we are dark sometimes,"
@@ -3003,7 +3003,7 @@ class SettlementChat(Conversation):
                     " be my heart <somebody behind makes a thumbs-up>.",
                     "The contrast, yes? We help you with your escaped domouse. We bring you your kiddo lost in the"
                     " gardens. We tell travellers where is the best coffee. Then we go to our barracks and study"
-                    " how to surive a nuclear attack.",
+                    " how to survive a nuclear attack.",
                     "I am in charge of security, gunners, even pilots. Almost an administrative job, you could tell."
                     " If not by the things we must be ready to face.",
                     "We are the little Ministry of Protection in your place, no? We do our best, really. Here, you are"
@@ -3019,13 +3019,13 @@ class SettlementChat(Conversation):
                     " we drill full civil war there, nukes included. We, we being also in the receiving end, don't"
                     " look surprised. In reality, nobody knows. But it builds reputation. I think it's a reason why"
                     " I got elected.",
-                    "How is it, in an MDP? Well, we make much more drills. Wethink civil wars, terrorist attacks, the"
+                    "How is it, in an MDP? Well, we make much more drills. We think civil wars, terrorist attacks, the"
                     " disintegration of UniDiv crashing in our shores. It's... tense. And no, I know some Polyvalents"
                     " myself, you won't hear me talking shit about them, they only want some good old spirit of the"
                     " Founders. And when a Captain tells you *that* we have really got too bureaucratic.",
                     "Honestly, Lieutenants do almost all the work here. Sometimes I feel like a bureaucrat. Then I"
                     " organise a drill <laugh>. But for Protection, you know, boring times are good times.",
-                    "When I was elected I thought this would harder, to be honest. On the other side, you have to..."
+                    "When I was elected I thought this would be harder, to be honest. On the other side, you have to..."
                     " you read stuff. You learn stuff. What we do, ok, but also what we must be ready to do. And that"
                     " is... ok, enough about that.",
                     "What would I do if I get illegal orders? Well, stand my ground. The commander can go discuss"
@@ -3089,7 +3089,7 @@ class SettlementChat(Conversation):
                     " same, maybe saving the ice ones. In reality, every planet has its own singular story, depending"
                     " on so many factors that you will never, ever, find two planets which are really 'the same'.",
                     "Mineralogy. If you started as a miner, you know what I am talking about. Those missions about"
-                    " strange rocks, yes? Trying to find the best places. We need those platinium-group minerals"
+                    " strange rocks, yes? Trying to find the best places. We need those platinum-group minerals"
                     " but also REEs, nickel-iron alloys, gallium, magnesium, silicon, aluminium, organics and more.",
                     "Geology. You rarely see them from the surface, but once you start digging, there are fantastic"
                     " things under the surface. And the places we dig our cities in, even the outposts, are never"
@@ -3114,7 +3114,7 @@ class SettlementChat(Conversation):
                     " a Democratic Popular Republic which was no democracy, not popular and not a republic? Who was"
                     " Hitler Stalin? Maybe we will never know.",
                     "I am an historian. My field is PreDis, the history on Earth and the Alpha and the two colonies."
-                    " It is a huge fields, thousands of years of history of a full planet much larger than the Moon."
+                    " It is a huge field, thousands of years of history of a full planet much larger than the Moon."
                     " You would not believe how much we lost with the Disaster.",
                     "I am an historian. My field is the Disaster to the Charismatic Revolution. Dark times and few"
                     " records. They had a Rush of their own, in the first generations. For a while they could use"
@@ -3127,11 +3127,11 @@ class SettlementChat(Conversation):
                     " the moon, the first semi-transparent domes... that kind of stuff. In a way, those years the"
                     " whole mankind was strangely similar to our Community. Chen-Ning was the end, of course. 290.",
                     "I am an historian. Fourth century, well, from Chen-Ning to the Surnemalism you and me would"
-                    " recognize, and the emergence of Federalism. Yes, that Federalism, 'Cultural Parallax' is from"
-                    " that time, you though it was older, yes?",
+                    " recognise, and the emergence of Federalism. Yes, that Federalism, 'Cultural Parallax' is from"
+                    " that time, you thought it was older, yes?",
                     "It's history for me. I specialise in the war, the Exterminating Mother's War, and"
                     " the Rush. But you must study the brutal conflicts between Federalists and Militarists in the"
-                    " years prior to understand how this affected us. We were in the brink of a civil war"
+                    " years prior to understand how this affected us. We were on the brink of a civil war"
                     " when she appeared.",
                     "I am an historian of our Community. Starting with Catherine Fan... by the way, it's Catherine,"
                     " not really 'Kaiselin'... to the Diversification and then, well, current affairs. From an"
@@ -3141,8 +3141,8 @@ class SettlementChat(Conversation):
         if soc < 20:
             return my_random.choice([  # TODO: Bring this into the wiki - sciences.
                 "Cartographers. Politicians. Biologists.",
-                "Pychologists. Nanologists. Geologists.",
-                "Mineralogues. Memeticists. Philosophers.",
+                "Psychologists. Nanologists. Geologists.",
+                "Mineralogists. Memeticists. Philosophers.",
                 "Historians. Mathematicians. Sociologists.",
             ])
         if soc < 80:
@@ -3205,7 +3205,7 @@ class SettlementChat(Conversation):
                         "Somebody had to watch over the portal ring as it travelled. The lives of people, too: no"
                         " portal can travel with all the supplies you need to build and keep the portal base."
                         " We see it grow, from zero. It is beautiful.",
-                        "I am the  coordinator of the expansion effort in this system. It is heavy, sometimes. But the "
+                        "I am the coordinator of the expansion effort in this system. It is heavy, sometimes. But the"
                         " Ministry trusts me, and I try to deserve it.",
                         "We are solitary nerds put in charge of thousands of lives. Do not ask me how it works, but"
                         " it does."
@@ -3234,8 +3234,8 @@ class SettlementChat(Conversation):
                         " ship that arrives comes through me. Heavy, yes. But somebody has to carry it, and I am"
                         " proud of my role.",
                         "Every settlement of this system will be carefully decided. And I do not decide alone, but the"
-                        " train stops here. This is my last task. After that, retierement, this time. I could not do"
-                        " this all over again, it is enough."
+                        " train stops here. This is my last task. After that, retirement, this time. I could not do"
+                        " this all over again, it is enough.",
                         "Few people understand what you feel when the rings separate, and you and your team of builders"
                         " wave the Network goodbye to cross the space between the stars. The first chamber slowly"
                         " growing while we accelerate... the embryo of the portal base you see now around you."
@@ -3312,13 +3312,13 @@ class SettlementChat(Conversation):
                     " alive.",
                     "We needed centuries to learn to make transparent domes. Now we do the math in seconds. We get"
                     " the theory from UniDiv all right. But we are the ones who build it.",
-                    "It's not only melting mind you? It's cutting, smoothing, freezig, shocking, sometimes even"
+                    "It's not only melting mind you? It's cutting, smoothing, freezing, shocking, sometimes even"
                     " growing things. And this is mass production.",
                     "Alloys are chaotic. That's what we said, for decades, maybe more. This is changing now, I tell"
-                    " we are in the brink of a revolution.",
+                    " we are on the brink of a revolution.",
                     "They say quantity has a quality of its own. When you see one million parts produced in one day,"
                     " you understand that.",
-                    "Do us a favor... if you visit us, follow the instructions. And no, you can NOT bring children"
+                    "Do us a favour... if you visit us, follow the instructions. And no, you can NOT bring children"
                     " there, this is no hydroponic garden and we have no small suits.",
                     "Every bar I make goes into something else: a ship, a pump, a frame. It's a long chain. I like"
                     " being at the start of it.",
@@ -3332,7 +3332,7 @@ class SettlementChat(Conversation):
             ])
         if soc < 80:
             return my_random.choice([
-                "Foundries as hot as a star's core. They make the parts everbody else uses.",
+                "Foundries as hot as a star's core. They make the parts everybody else uses.",
                 "Not only foundries, they use chemical and electrical methods too. They make the domes.",
                 "Be careful when you visit them. Do what they say. And don't bring the kids this time.",
             ])
@@ -3413,12 +3413,14 @@ class SettlementChat(Conversation):
         if self.interlocutor.role is roles.TEACHER:
             return self.talk_of_own_role(
                 (
-                    "TODO: teacher, very short (sociability under 20).",
+                    "Basic school. Yeah, I know. I just gaze at them. It works. <gazes at you>",
+                    "High school. Yeah. They manage with me. I manage with them.",
+                    "System Operation. Informatics. I express better in network diagrams.",
                 ),
                 (
                     "I am a basic school teacher. I just love them little bastards...",
                     "Basic school. Yes, the most powerful nerves of the network. Gunners envy us.",
-                    "Basic school. I dare you make me loose my temper. Try me.",
+                    "Basic school. I dare you make me lose my temper. Try me.",
                     "I teach nanology. Yes, the school one. And the fields go whooooosh!",
                     "Xenology. No, it's not dark, it's not like we teach what the Mother did in Mars, your teacher"
                     " was a psycho or something?",
@@ -3431,13 +3433,13 @@ class SettlementChat(Conversation):
                     "I am a basic school teacher. It may be a cliché, but I just think they are sweet. Yeah, hygiene"
                     " can be a hazard, not denying that. We get all kinds of vaccines and checks. But it's worth it.",
                     "Yes, I am a school teacher. I do my job, but parents also should to theirs, yes? When it comes"
-                    " to values, we must coordinate. When there's no alignement there... well... bad.",
+                    " to values, we must coordinate. When there's no alignment there... well... bad.",
                     "I teach Evolutionary Equilibrium in the Faculty of Memetics. Sometimes people laugh. Yes, it does"
                     " not exist, but it serves as reference, and for that is invaluable.",
                     "I am a politician through-and-through, my speciality is local administration in big settlements."
                     " Lately I have been studying random selection. Polyvalents? No, I am a politician, I do not mess"
                     " around with public discussions, I must remain neutral.",
-                    "I teach behavioral therapy in the Faculty of Psychology here. It's great. They say we have the"
+                    "I teach behavioural therapy in the Faculty of Psychology here. It's great. They say we have the"
                     " best psychologists of the network, you know, because of synergies with memetics, sociology"
                     " and politics.",
                 ),
@@ -3520,7 +3522,7 @@ class SettlementChat(Conversation):
             self.player.flags.add(promotion.VERSATILE_FLAG)
             self.offer(['Yes, please', 'No, thanks.'], self.promotion_versatile_answered)
             text = (
-                f"If looks like you have been doing much more than just mining ore... {title}."
+                f"It looks like you have been doing much more than just mining ore... {title}."
                 " All according to The Three Aspects, though. Very well!\n\n"
                 "Maybe you could use a... more versatile ship, Pilot? One with less cargo capacity, about"
                 " the half. But more acceleration and containers for life support. And a bit more robust.\n\n"
@@ -3546,7 +3548,7 @@ class SettlementChat(Conversation):
                 " use the ship, no need to leave it here.\n\n"
                 "Some things, though... first, if you are leaving the system for good, please give away the mine"
                 " codes. And also... please be aware I cannot give you clearance to bring the ship outside our"
-                " whole territory. This exceeds my authority."
+                " whole territory. This exceeds my authority.\n\n"
                 "So... think about it. And if we don't see you again, it has been a"
                 " honour to know you.\n\n"
                 f"{long_live}"
@@ -3575,7 +3577,7 @@ class SettlementChat(Conversation):
         self.offer(["Yes, I am sure.", "Wait, I must think this again."], self.give_away_answered)
         return (
             f"Are you sure? You give away the control of all your {count} mine{'s' if count > 1 else ''} in this"
-            " system. We will give the codes to ther miners, so for us it's all good. And thanks."
+            " system. We will give the codes to other miners, so for us it's all good. And thanks."
             )
 
     def give_away_answered(self, answer: int) -> None:
@@ -3585,7 +3587,7 @@ class SettlementChat(Conversation):
             self.say(self.give_away_declined)
 
     def give_away_declined(self) -> str:
-        return "As you wish, we are no in a rush."
+        return "As you wish, we are not in a rush."
 
     def give_away_done(self) -> str:
         """All the pilot's mines of the system become 'not theirs'."""
@@ -3703,7 +3705,7 @@ class SettlementChat(Conversation):
             text = (
                 f"<whispering> When you have... enough money. You go to the {self._chief_title()}. Not anybody else!"
                 " You offer him the credits for the ship. In exchange of 'private property' of the ship. He will"
-                " hate you. Hell, many people here will hate you. But the hypocrits can well use those Credits."
+                " hate you. Hell, many people here will hate you. But the hypocrites can well use those Credits."
                 " You will become a foreigner with a ship... your own... 'property'... 'personal property'."
                 "\n\nThen you can leave. And be free."
                 )

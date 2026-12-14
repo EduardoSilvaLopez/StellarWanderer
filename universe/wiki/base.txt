@@ -8,3 +8,6 @@ THE PORTAL BASE
     - In the case of Those-Who-Share, for small stations, it is 100 m to 200 m of ring radius in steps of 5 m. Its names start with "Protecting-" followed by a emotion, behaviour or attitude defended by the ideology, like "Solidarity". In Those-Who-Share, a small portal base will have: communication officers, dockmasters, stevedores (two teams working at the same time), gunners (without substitutes), janitors and security, in teams that rotate in three shifts of 8 hours, plus two people always on duty: a Komisar and a Ringmaster. The Ringmaster is the chief of the base and thus the leader of the whole Community in a freshly developing system, with responsibility over the Coordinators of any outpost there. The Komisar analyses, encourages and eventually ensures ideological alignment in that stellar system.
 
 - Portal bases offer largely the same services than outposts, and more.
+
+[[- The Ringmaster runs the whole system, not only the base, until it can stand alone. Then majors are elected, the portal base becomes a defence base and a Commander relieves the Ringmaster. The base grows from a first chamber built while the ring travels between the stars.
+- Protection in a portal base must think "the horrible": terrorist attacks, or a civil war with United Diversity or The Shining Throne.]]

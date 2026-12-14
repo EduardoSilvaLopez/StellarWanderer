@@ -48,7 +48,7 @@ It considers that society must retrun to an extent to the feelings of the first 
 
 It is centralistic, remarks the individual duty towards the State.
 
-It defends the creation of Armed Forces, which are focused on the "four phases" and should never, under no circumstances, be used against other humans. This is called "The Horror". "Never Against Humans" is a slogan everybody understands.
+It defends the creation of Armed Forces, which are focused on the "four phases" and should never, under no circumstances, be used against other humans. This is called "The Horror". "Never Against Humans" is a slogan everybody understands. [[In Those-Who-Share some see The Three Aspects as its continuation.]]
 
 It defends republican ideals, also out of fear of what a unique leader can do with the Armed Forces. It is fiercly opposed to corruption in public officials, leaving more leeway to private individuals.
 
@@ -59,7 +59,7 @@ This ideology emerges between 200 and 250 and is directly descending from "Ancie
 
 It defends the importance of some big families and the culture they defend and represent, often associated with old Earth nations, but also with the different "Concesions" and new settlements. This love for diversity connects it with future Federalism.
 
-It develops rituals and ideological elites, later called "priests". In a sense, it becomes a religion.
+It develops rituals and ideological elites, later called "priests". In a sense, it becomes a religion. [[In Those-Who-Share it is known vaguely as "the Church": mini-communities with rituals and dynasties in United Diversity and The Shining Throne, not found in the Community. Some think it is now the cult of The Shining Throne.]]
 
 It accepts the economic consensus established my Militarism, calling out its progressive drift to a central economy around the Armed Forces.
 

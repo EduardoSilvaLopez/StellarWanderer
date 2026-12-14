@@ -9,7 +9,7 @@ from OpenGL import GL, GLU
 
 from common.frame_watch import frame_watch
 from presentation.constants import (
-    CONSOLE_TOP, VIEW_VERTICAL_FOV_RADIANS, NEAR_CLIP, MAX_DEPTH, SHADOWS_BELOW_TIME_SCALE,
+    CITY_SHADOWS, CONSOLE_TOP, VIEW_VERTICAL_FOV_RADIANS, NEAR_CLIP, MAX_DEPTH, SHADOWS_BELOW_TIME_SCALE,
 )
 from .ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
@@ -116,7 +116,8 @@ class Rocks:
                 frame_watch.mark('excavations')
         ExcavationGl.draw_unlit(excavations, ship.position.x, ship.position.z)
         if world is not None:
-            CityBasementGl.draw(basements, world, ship.position.x, ship.position.z, light)
+            with ShadowedSurface.receiving(shadow if CITY_SHADOWS else None, light, rotation, textured=True):
+                CityBasementGl.draw(basements, world, ship.position.x, ship.position.z, light)
         frame_watch.mark('ore fields, mines, outposts')
 
         RockBatches.draw(km2s, ship.position.x, ship.position.z, light, ship.position.y, shadow, rotation)
@@ -155,7 +156,15 @@ class Rocks:
             pit_centres = np.array([(q.pit.x - x, q.pit.floor - y, q.pit.z - z) for q in excavations])
             reach = np.array([q.pit.half_length + 100.0 for q in excavations])
             near_excavations = [q for q, taken in zip(excavations, shadow.covers(cascade, pit_centres, reach)) if taken]
-        if not near_km2s and not near_outposts and not near_excavations:
+        near_basements = []
+        if CITY_SHADOWS and world is not None:
+            basements = [o.city_basement for o in getattr(world, 'outposts', {}).values()
+                         if o.city_basement is not None]
+            if basements:
+                middles = np.array([(b.pit.x - x, b.pit.floor - y, b.pit.z - z) for b in basements])
+                reach = np.array([b.pit.half_length + 100.0 for b in basements])
+                near_basements = [b for b, taken in zip(basements, shadow.covers(cascade, middles, reach)) if taken]
+        if not near_km2s and not near_outposts and not near_excavations and not near_basements:
             return
         GL.glMatrixMode(GL.GL_PROJECTION)
         GL.glPushMatrix()
@@ -170,6 +179,10 @@ class Rocks:
                 ExcavationGl.cast(near_excavations, world, x, z)
         RockBatches.cast(near_km2s, x, z, shadow.render_matrices[cascade], y)
         Outposts.cast(near_outposts, x, z)
+        if near_basements:
+            with frame_watch.timed('city shadows'):
+                CityBasementGl.cast(near_basements, world, x, z)
+                CityDomeGl.cast(near_basements, world, x, z)
         GL.glPopMatrix()
         GL.glMatrixMode(GL.GL_PROJECTION)
         GL.glPopMatrix()

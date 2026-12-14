@@ -12,5 +12,9 @@ Docks: The whole area with the outpost buidlings (big and small), launching pads
 
 Vault: The pit with buildings, parks, obelisks. It has 8 sectors.
 
+[[Focus: what a settlement lives from, in its people's words: mining ("we dig"), industry ("a workshop"), defence ("the watch never sleeps"), research, administration ("papers, permits, rosters"), life support ("air, water and food"). The reason can be the Community's choice, the surface, the temperature, an odd surface, the low gravity of a moon, the ore, the orbit or a nearby giant.
+Authorities: an outpost has an elected Coordinator; a settlement large enough for families to move in elects a Major.
+Every settlement celebrates its Happy Founding, and the Happy star of its system.]]
+
 Model for population:
 https://docs.google.com/spreadsheets/d/133_SVh4LD7VqrFjkqI0FKpis4muumoG0LG3I1auNfCw
