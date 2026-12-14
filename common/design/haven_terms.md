@@ -7,7 +7,7 @@ Standing vocabulary for the settlements of size 7 to 12, for code, dialogue and 
 | **haven** | the whole settlement of size 7 to 12: a level between the outpost (sizes 1 to 6) and the city |
 | **Docks** | the surface part of a haven: the annex and the landing pads |
 | **Vault** | the part in the pit: everything inside the glass roof (street, buildings, parks, lakes, posters) |
-| **quarter** | from size 11, a group of sectors: the Docks Quarter (with the Dock Tunnel), the Vault Quarter and the Builders Quarter (the tunnel past the Vault) |
+| **quarter** | from size 11, a group of sectors: the Docks Quarter (with the Dock Tunnel), the Vault Quarter and the Builders Quarter (the tunnel past the Vault); at size 12 the Vault has four and the Builders two |
 | **sector** | a division of the Docks, the Vault or a tunnel, made of blocks: never used for a quarter |
 | **excavation** | the technical word for the hole, in the code (`Excavation`, `excavation.py`) and for the pit as it is at size 5, before anyone lives in it |
 

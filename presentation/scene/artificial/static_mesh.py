@@ -39,7 +39,9 @@ class Mesh:
     white: int = 0           # a texture of white, for what is not textured (made when first needed)
 
     def __init__(self, positions: np.ndarray, normals: Optional[np.ndarray] = None,
-                 colours: Optional[np.ndarray] = None, uvs: Optional[np.ndarray] = None, lit: bool = False) -> None:
+                 colours: Optional[np.ndarray] = None, uvs: Optional[np.ndarray] = None, lit: bool = False,
+                 primitive: int = GL.GL_QUADS) -> None:
+        self.primitive = primitive
         self.count = len(positions)
         self._position = _upload(positions.astype(np.float32))
         self._uv = _upload(uvs.astype(np.float32)) if uvs is not None else 0
@@ -91,7 +93,7 @@ class Mesh:
             GL.glEnableClientState(GL.GL_TEXTURE_COORD_ARRAY)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._uv)
             GL.glTexCoordPointer(2, GL.GL_FLOAT, 0, None)
-        GL.glDrawArrays(GL.GL_QUADS, 0, self.count)
+        GL.glDrawArrays(self.primitive, 0, self.count)
         self._end()
 
     def draw_depth(self) -> None:

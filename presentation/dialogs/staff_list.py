@@ -38,6 +38,7 @@ CARD_GAP = 12
 PORTRAIT_MAX_WIDTH = 120
 PORTRAIT_RATIO = 1.5  # height over width, as the portraits (512 x 768)
 PORTRAIT_FILL = (16, 52, 56)  # the box of a person whose portrait cannot be loaded; it names the files searched
+PORTRAITS_A_FRAME = 1  # read from disk in one frame: a new list's would hang it
 COMMENT_LINES = 3  # the most lines of a comment a card shows; a longer one ends with an ellipsis
 EMPTY_TEXT = 'Nobody is available.'
 SEARCH_GAP = 8  # between the search box and the first card
@@ -86,6 +87,7 @@ class StaffList:
         self._card_cache: Dict[Tuple[Any, ...], pygame.Surface] = {}
         self._layouts: Dict[Tuple[Any, ...], CardLayout] = {}
         self.content_height: int = 0
+        self._portraits_left: int = 0  # that may still be read in the frame being drawn
         self._cards: List[Tuple[pygame.Rect, Person]] = []  # where each card was last drawn, and its person
 
     def place(self, rect: pygame.Rect) -> None:
@@ -192,9 +194,12 @@ class StaffList:
     def _card(self, person: Person, width: int, selected: bool, focused: bool) -> pygame.Surface:
         """The card of `person` (see _draw_card), kept while the person, what it says and its look are the same. It loads
         their portrait, so it is asked only for the cards in view."""
-        icon = person.icon  # before missing_portrait, which loading it sets
+        ready = person.icon_loaded or self._portraits_left > 0
+        if ready and not person.icon_loaded:
+            self._portraits_left -= 1
+        icon = person.icon if ready else None  # before missing_portrait, which loading it sets
         key = (id(person), width, selected, focused, person.get_full_name(), role_label(person),
-               person.last_time_met_text(), person.comment, person.missing_portrait, id(icon))
+               person.last_time_met_text(), person.comment, person.missing_portrait, ready, id(icon))
         if key not in self._card_cache:
             if len(self._card_cache) >= CARD_CACHE_LIMIT:
                 self._card_cache.clear()
@@ -218,8 +223,9 @@ class StaffList:
             pygame.draw.rect(card, ACCENT, card.get_rect().inflate(-8, -8), 1)
 
         portrait = pygame.Rect(CARD_PAD, CARD_PAD, *portrait_size)
-        if person.icon is not None:
-            card.blit(pygame.transform.smoothscale(person.icon, portrait_size), portrait)
+        icon = person.icon if person.icon_loaded else None  # one not read yet is an empty box for now
+        if icon is not None:
+            card.blit(pygame.transform.smoothscale(icon, portrait_size), portrait)
         else:
             pygame.draw.rect(card, PORTRAIT_FILL, portrait)
             y_missing = portrait.top + CARD_PAD
@@ -265,6 +271,7 @@ class StaffList:
         self.content_height = sum(height + CARD_GAP for _, height in cards) - CARD_GAP if cards else 0
         self.scroll = min(self.scroll, self._max_scroll())
         self._cards = []
+        self._portraits_left = PORTRAITS_A_FRAME
         previous_clip = surface.get_clip()
         surface.set_clip(self.text_rect)
         if not cards:

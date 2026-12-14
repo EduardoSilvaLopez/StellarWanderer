@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 import pygame
 from datetime import datetime
+from common.frame_watch import frame_watch
 from presentation.constants import (
     CONSOLE_TOP, CONSOLE_EDGE_COLOR, HULL_DARK, ACCENT_DIM, AMBER,
 )
@@ -64,6 +65,7 @@ class Console:
         shift = bars_w // 2
         map_shift = int(w * 0.047)
 
+        frame_watch.mark('console: background')
         # Left cluster: altitude bar (bound) or proximity columns (unbound), and the readouts
         cluster_left = int(w * 0.02)
         cluster_top = top + int(height * 0.24)
@@ -108,12 +110,16 @@ class Console:
             ProximityMeter.draw_advice(surface, fonts, h, cluster_left, TravelButton.rect.bottom + line_spacing,
                                        line_spacing)
 
+        frame_watch.mark('console: left cluster')
         Broken.register(Instrument.WORLD_MAP if ship.is_bound else Instrument.RADAR, screen)
         if ship.is_bound:
             Compass.draw(surface, fonts, layout_w, h, ship, cluster_top, cluster_height, compass_left_bound)
+            frame_watch.mark('console: compass')
             WorldMap.draw(surface, fonts, screen, h, ship, date_time)
+            frame_watch.mark('console: world map')
         else:
             Radar.draw(surface, screen, ship, date_time)
+            frame_watch.mark('console: radar')
 
         # The scanner and cargo titles sit on the top of the map's screen; their boxes and the cargo hold start below
         # the titles and end at the bottom of the cluster. The resource bars start on the titles' line, so that their
@@ -124,22 +130,26 @@ class Console:
 
         # Scanner
         Scanner.draw(surface, fonts, bars_left, h, ship, screen.top, screen.bottom, mfd.right)
+        frame_watch.mark('console: scanner')
 
         # Resource bars
         bars_rect = pygame.Rect(bars_left, screen.top, bars_w, panel_bottom - screen.top)
         ResourceBars.draw(surface, fonts, h, ship, bars_rect)
+        frame_watch.mark('console: resource bars')
 
         # Cargo
         cargo_rect = pygame.Rect(0, 0, cargo_width, screen.bottom - box_top)
         cargo_rect.top = box_top
         cargo_rect.right = w - cargo_margin
         Cargo.draw(surface, fonts, h, ship, cargo_rect, screen.top)
+        frame_watch.mark('console: cargo')
 
         # Notification bar
         light = max(4, int(height * 0.045))
         notification_height = int(height * 0.12)
         notification_y = h - light * 2 - notification_height
         notification_bar.draw(surface, fonts, w, notification_y, notification_height, ship)
+        frame_watch.mark('console: notification bar')
         Broken.paint('console', surface, fonts, h)
 
         # Indicator lights

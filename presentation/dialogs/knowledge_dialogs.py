@@ -488,24 +488,15 @@ class KnownPeopleDialog(_ListDialog):
 
     def _build(self, width: int) -> List[Tuple[pygame.Surface, int]]:
         import game_environment as gem
-        from universe.society.people import knowledge
 
         if self._tab == CONTACTS_TAB:
             return self._build_contacts(width)
 
-        galaxy = gem.current_environment.galaxy
-        settlements = [
-            settlement
-            for key in knowledge.current_knowledge.bodies
-            if (system := galaxy.system_of_key(key)) is not None
-            for settlement in system.settlements()
-        ]
         self._people = {}
         self._boxes = []
         blocks: List[Tuple[pygame.Surface, int]] = []
         for seed, alterations in gem.current_environment.persons.items():
-            person: Optional[Person] = next(
-                (found for settlement in settlements if (found := settlement.person_with_seed(seed)) is not None), None)
+            person: Optional[Person] = gem.current_environment.find_person(seed)
             if person is not None:
                 self._people[seed] = person
             if not self._matches(person, seed, alterations['first_met_at']):

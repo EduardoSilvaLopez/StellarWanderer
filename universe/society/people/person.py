@@ -482,6 +482,8 @@ class Person:
         self.workplace_address: Optional[str] = residency.workplace_address_at(self.hired_at) \
             if isinstance(residency, Settlement) else None
         self.last_communication_at: Optional[datetime] = None
+        # (sector, template person) of who comes from a template sector (sector.py), who is not among the staff
+        self.template_place: Optional[Tuple[int, int]] = None
 
         self._icon: Optional[pygame.Surface] = None  # stays None if the portrait cannot be loaded
         self._icon_loaded: bool = False
@@ -822,6 +824,11 @@ class Person:
     # endregion
 
     # region Record
+    @property
+    def icon_loaded(self) -> bool:
+        """Whether asking for `icon` reads nothing from disk any more."""
+        return self._icon_loaded
+
     def serialize(self) -> dict:
         from universe.artifacts.settlements.settlement import Settlement  # local: the settlements load the people
         interactions_dict: dict = {
@@ -833,6 +840,8 @@ class Person:
         result: dict = {'seed': self.seed, 'name': self.get_full_name(), 'first_met_at': self.first_met_at}
         if isinstance(self.residency, Settlement):  # where to find them again, without asking every settlement
             result['residency'] = self.residency.full_keys()
+        if self.template_place is not None:
+            result['template_place'] = list(self.template_place)
         if self.comment:
             result['comment'] = self.comment
         if self.last_communication_at:

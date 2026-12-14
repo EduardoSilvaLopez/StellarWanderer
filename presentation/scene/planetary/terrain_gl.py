@@ -65,6 +65,7 @@ KEEP_ALL_ROUND = 1200.0            # m: within this the ground is refined all ro
 VIEW_PADDING = 1.15               # the view's tangents are widened by this, so that a small turn shows nothing new
 REUSE_MOVE = 10.0                 # m: the choice of chunks is kept while the camera has moved less than this
 REUSE_TURN = 0.05                 # ... and no element of the view's rotation has changed by more than this (3 degrees)
+REUSE_SECONDS = 0.1               # ... and is redone for a move or for new chunks no sooner than this after the last
 NEAR_SLACK = 1.5                  # the near pass takes the chunks whose gap is under this times its depth
 NEAR_ROOTS_NOW = 12000.0          # m: the level-0 chunks within this of the camera are built at once when missing
 SPLIT = 2.5                       # a node splits when the camera is nearer than its side times this
@@ -302,8 +303,12 @@ class _Renderer:
         self.horizon = (0.0, 0.0, 1.0)     # the ground under the camera, the distance to the horizon, the radius
         self.unsettled: List[_Node] = []   # this frame's nodes shown coarser than wanted, or not at all
         # The last choice of chunks: the near and far ones, the camera and the rotation it was made for. It is used
-        # again until the camera has moved or turned more than REUSE_MOVE or REUSE_TURN, or something has been built.
+        # again until the camera has turned more than REUSE_TURN, or, REUSE_SECONDS after it was made, it has moved more
+        # than REUSE_MOVE or something has been built.
         self.selection: Optional[Tuple[_Batch, _Batch, Tuple[float, float, float], np.ndarray]] = None
+        self.chosen_at = 0.0               # when the selection was made
+        self.arrived = False               # chunks have been built since
+        self.wanted: List[Tuple[float, Key]] = []   # its missing chunks not yet asked for, the next one last
         self.root_keys: List[Key] = []     # the roots in range, as last seen, with the data to test them by
         self.root_data = np.zeros((0, 5))
         self.shadow: Optional[ShadowMap] = None
@@ -395,6 +400,7 @@ class _Renderer:
         self.cache.clear()
         self.nodes.clear()
         self.selection = None
+        self.wanted = []
         self.casters = None
         if self.shadow is not None:
             self.shadow.invalidate()
@@ -437,61 +443,63 @@ class _Renderer:
         ground, horizon, radius = self.horizon
         return gap > horizon and chunk.top - ground + HORIZON_MARGIN < (gap - horizon) ** 2 / (2.0 * radius)
 
-    def _gap(self, node: _Node) -> float:
-        """The horizontal distance from the camera to the nearest point of the node (0 when it is over it)."""
-        cam_x, _, cam_z = self.camera
-        half = node.edge / 2.0
-        return math.hypot(max(abs(node.centre_x - cam_x) - half, 0.0), max(abs(node.centre_z - cam_z) - half, 0.0))
+    def _select(self, roots: List[Key], out: List[Tuple[_Chunk, float]],
+                requests: List[Tuple[float, Key]]) -> None:
+        """The leaves to draw from these nodes down, nearest first, with their gap (the horizontal distance to the
+        nearest point of each). A leaf shown coarser than wanted (the finer one is still being built) is noted in
+        `unsettled`, as is a hole.
 
-    def _visible(self, node: _Node, gap: float) -> bool:
-        if gap > FAR_RANGE:
-            return False
-        cam_x, cam_y, cam_z = self.camera
-        wx, wy, wz = node.centre_x - cam_x, node.centre_y - cam_y, node.centre_z - cam_z
-        limit = -node.radius
-        return all(nx * wx + ny * wy + nz * wz >= limit for nx, ny, nz in self.planes)
-
-    def _select(self, key: Key, out: List[Tuple[_Chunk, float]], requests: List[Tuple[float, Key]]) -> None:
-        """The leaves to draw, with their gap, from this node down. A leaf shown coarser than wanted (the finer one
-        is still being built) is noted in `unsettled`, as is a hole."""
-        node = self._node(key)
-        gap = self._gap(node)
-        seen = self._visible(node, gap)
-        if not seen and gap > KEEP_ALL_ROUND:
-            return
-        level, ix, iz = key
-        own = self.cache.get(key)
-        if own is not None:
-            own.last_used = self.frame
-        cam_x, cam_y, cam_z = self.camera
-        dist = math.sqrt((node.centre_x - cam_x) ** 2 + (node.centre_y - cam_y) ** 2 + (node.centre_z - cam_z) ** 2)
-        if level < mesh.MAX_LEVEL:
-            reach = node.edge * SPLIT
-            if dist - self.lookahead < reach * PREFETCH:
-                children = [(level + 1, ix * 2 + cx, iz * 2 + cz) for cx in (0, 1) for cz in (0, 1)]
-                missing = []
-                for child_key in children:
-                    child = self.cache.get(child_key)
-                    if child is None:
-                        missing.append(child_key)
-                    else:
-                        child.last_used = self.frame   # kept while the camera is near: a split and a merge need it
-                urgent = dist < reach
-                priority = (0.0 if urgent else 1e11) + (level + 1) * 1e9 + dist   # coarse first, then near
-                requests.extend((priority, child_key) for child_key in missing)
-                if urgent and not missing:
+        The tree is walked a level at a time, so that the distances and the view's test are worked out for a whole level
+        at once: node by node in Python it took 10 ms a frame while flying."""
+        camera = np.array(self.camera)
+        planes = np.array(self.planes).T
+        cache, frame, lookahead = self.cache, self.frame, self.lookahead
+        keys, level = roots, 0
+        while keys:
+            edge = mesh.chunk_size(level)
+            nodes = [self._node(key) for key in keys]
+            offsets = np.array([(node.centre_x, node.centre_y, node.centre_z) for node in nodes]) - camera
+            gaps = np.hypot(np.maximum(np.abs(offsets[:, 0]) - edge / 2.0, 0.0),
+                            np.maximum(np.abs(offsets[:, 2]) - edge / 2.0, 0.0))
+            seen = (gaps <= FAR_RANGE) & (offsets @ planes >= -nodes[0].radius).all(axis=1)
+            kept = np.nonzero(seen | (gaps <= KEEP_ALL_ROUND))[0].tolist()
+            gap_of, seen_of = gaps.tolist(), seen.tolist()
+            dist_of = np.sqrt((offsets * offsets).sum(axis=1)).tolist()
+            reach = edge * SPLIT
+            finer: List[Key] = []
+            for index in kept:
+                key, dist = keys[index], dist_of[index]
+                own = cache.get(key)
+                if own is not None:
+                    own.last_used = frame
+                if level < mesh.MAX_LEVEL and dist - lookahead < reach * PREFETCH:
+                    ix, iz = key[1] * 2, key[2] * 2
+                    children = ((level + 1, ix, iz), (level + 1, ix, iz + 1),
+                                (level + 1, ix + 1, iz), (level + 1, ix + 1, iz + 1))
+                    missing = []
                     for child_key in children:
-                        self._select(child_key, out, requests)
-                    return
-                if urgent:
-                    self.unsettled.append(node)
-        if own is not None:
-            if seen and not self._behind_horizon(own, gap):
-                out.append((own, gap))
-        else:
-            requests.append((dist, key))
-            self.holes += 1
-            self.unsettled.append(node)
+                        child = cache.get(child_key)
+                        if child is None:
+                            missing.append(child_key)
+                        else:
+                            child.last_used = frame   # kept while the camera is near: a split and a merge need it
+                    urgent = dist < reach
+                    if missing:   # coarse first, then near
+                        priority = (0.0 if urgent else 1e11) + (level + 1) * 1e9 + dist
+                        requests.extend((priority, child_key) for child_key in missing)
+                    if urgent:
+                        if not missing:
+                            finer.extend(children)
+                            continue
+                        self.unsettled.append(nodes[index])
+                if own is None:
+                    requests.append((dist, key))
+                    self.holes += 1
+                    self.unsettled.append(nodes[index])
+                elif seen_of[index] and not self._behind_horizon(own, gap_of[index]):
+                    out.append((own, gap_of[index]))
+            keys, level = finer, level + 1
+        out.sort(key=lambda leaf: leaf[1])
 
     def _roots(self) -> List[Key]:
         cam_x, _, cam_z = self.camera
@@ -574,15 +582,15 @@ class _Renderer:
         self.horizon = (ground, math.sqrt(2.0 * terrain.radius * max(ship.position.y - ground, 0.0)), terrain.radius)
         right, up, back = modelview[0, :3], modelview[1, :3], modelview[2, :3]
         frame_watch.mark('ground: setup')
-        arrived = self._collect()
-        if arrived:
-            self.selection = None   # something new can be shown
+        self.arrived |= self._collect()   # something new can be shown
         frame_watch.mark('ground: uploads')
         rotation = modelview[:3, :3]
         chosen = self.selection
         moved = chosen is None or np.linalg.norm(np.subtract(self.camera, chosen[2])) > REUSE_MOVE
-        if moved or np.abs(rotation - chosen[3]).max() > REUSE_TURN:
-            if arrived:
+        # a turn cannot wait: it would show the edge of what was chosen
+        due = (moved or self.arrived) and now - self.chosen_at >= REUSE_SECONDS
+        if chosen is None or due or np.abs(rotation - chosen[3]).max() > REUSE_TURN:
+            if self.arrived:
                 frame_watch.count('terrain: choice rebuilt, new chunks')
             elif chosen is None:
                 frame_watch.count('terrain: choice rebuilt, first')
@@ -606,21 +614,23 @@ class _Renderer:
             self.unsettled = []
             visible = self._visible_roots(roots)
             frame_watch.mark('ground: visible roots')
-            for root in visible:
-                self._select(root, out, requests)
+            self._select(visible, out, requests)
             frame_watch.mark('ground: select')
-            self._request(requests)
-            frame_watch.mark('ground: request')
+            requests.sort(reverse=True)
+            self.wanted = requests
             # A chunk is in the near pass if it can have anything within that depth (a point at that depth can be
             # farther from the camera, to the side), and in the far pass if it can have anything beyond the split.
             near = [chunk for chunk, gap in out if gap < NEAR_RANGE * NEAR_SLACK]
             split = NEAR_RANGE - DEPTH_OVERLAP
             far = [chunk for chunk, gap in out if gap + mesh.chunk_size(chunk.key[0]) * 1.5 > split]
             self.selection = chosen = (_Batch(near), _Batch(far), self.camera, rotation.copy())
+            self.chosen_at, self.arrived = now, False
         else:
             for chunk in chosen[0].chunks + chosen[1].chunks:
                 chunk.last_used = self.frame   # kept while shown, so the unused ones can be evicted
         frame_watch.mark('ground: choosing chunks')
+        self._request()
+        frame_watch.mark('ground: request')
 
         shadows = self.shadows_active = shadows and light.sun.y > SHADOW_SUN_MIN
         if shadows:
@@ -660,11 +670,11 @@ class _Renderer:
                 uploaded = True
         return uploaded
 
-    def _request(self, requests: List[Tuple[float, Key]]) -> None:
-        requests.sort()
-        for _, key in requests:
-            if self.builder.pending >= MAX_REQUESTS_IN_FLIGHT:
-                break
+    def _request(self) -> None:
+        """Gives the helpers as many of the wanted chunks as they take; every frame, so that they are never idle while
+        the choice is kept."""
+        while self.wanted and self.builder.pending < MAX_REQUESTS_IN_FLIGHT:
+            _, key = self.wanted.pop()
             if key not in self.cache:
                 frame_watch.count('terrain: chunks requested')
                 self.builder.request(key, self.terrain.seed, self.terrain.radius, self.terrain.relief,

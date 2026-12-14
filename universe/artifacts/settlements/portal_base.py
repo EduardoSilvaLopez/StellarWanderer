@@ -430,8 +430,8 @@ class PortalBase(Body, Settlement):
         return result
 
     def residency_line(self, person: Person) -> str:
-        """Also the section of the person's home (see home_section)."""
-        return f"Portal base {self.name}, {self.home_section(person)}, {self._stellar_system.name}"
+        """Begins with the section of the person's home (see home_section)."""
+        return f"{self.home_section(person)}, {self.name}, {self._stellar_system.star.name}"
 
     def place_details(self) -> list[str]:
         system = self._stellar_system

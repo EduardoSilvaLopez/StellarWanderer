@@ -2,6 +2,8 @@
 (city_basement.py): a grid of pedestrian streets of uneven length round an irregular town of about 1 km2, its blocks
 still unbuilt, and the metro entrances on them, beside crossings.
 
+From city_basement.DOME_FROM_SIZE the town is round, bigger and complete (round_streets).
+
 The same town in every haven, as the Vault's layouts are. Places are in the town's frame: metres from the middle of the
 basement, x across the Vault's axis and z toward the Vault. The rules of blocks and streets (user's design):
 temp/ideas/haven_size11/blocks.md.
@@ -22,6 +24,8 @@ ENTRANCES = 8
 ENTRANCE_SPACING = 300.0  # m, the least between two
 FROM_CROSSING = 20.0      # m, along the street
 FROM_MIDDLE = 4.0         # m, off the street's middle line, so that the way stays free
+ROUND_RADIUS = 1130.0     # m, of the round town: 4 km2
+RING_PARTS = 96           # straight pieces of the street round it
 STREETS_SEED = 11
 ENTRANCES_SEED = 7
 
@@ -65,9 +69,24 @@ def streets() -> Tuple[Rect, ...]:
 
 
 @functools.lru_cache(maxsize=None)
-def entrances() -> Tuple[Entrance, ...]:
+def round_streets() -> Tuple[Rect, ...]:
+    """The grid of the round town, every street from side to side."""
+    out: List[Rect] = []
+    half = STREET / 2.0
+    for k in range(-13, 13):
+        offset = (k + 0.5) * PITCH
+        if abs(offset) >= ROUND_RADIUS - PITCH / 2.0:
+            continue
+        end = math.sqrt(ROUND_RADIUS ** 2 - offset ** 2)
+        out.append((offset - half, offset + half, -end, end))
+        out.append((-end, end, offset - half, offset + half))
+    return tuple(out)
+
+
+@functools.lru_cache(maxsize=None)
+def entrances(rounded: bool = False) -> Tuple[Entrance, ...]:
     generator = random.Random(ENTRANCES_SEED)
-    listed = streets()
+    listed = round_streets() if rounded else streets()
     ways = [r for r in listed if r[1] - r[0] > r[3] - r[2]]     # along x
     cross = [r for r in listed if r not in ways]                # along z
     crossings = [((c[0] + c[1]) / 2.0, (w[2] + w[3]) / 2.0, w, c) for w in ways for c in cross

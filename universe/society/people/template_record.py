@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timedelta
-from functools import cache
+from functools import cache, cached_property
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -27,7 +27,7 @@ MINOR_AGE_DAYS = 16 * 365  # a minor lives in their mother's household
 
 def template_slug(entity_name: str) -> str:
     """How a political entity's name is written in the names of its templates."""
-    return entity_name.lower().replace(' ', '_')
+    return entity_name.lower().replace(' ', '_').replace('-', '_')
 
 
 @cache
@@ -94,10 +94,18 @@ class TemplateRecord:
         mixed = (household.astype(np.uint64) + np.uint64(sector_seed)) * np.uint64(0x9E3779B97F4A7C15)
         return ((mixed >> np.uint64(33)) % np.uint64(blocks)).astype(np.int64)
 
+    @cached_property
+    def _jobs_by_person(self) -> Tuple[np.ndarray, np.ndarray]:
+        """The jobs sorted by who holds them, and that column: a list asks for hundreds of people at once."""
+        jobs = self.data['jobs']
+        ordered = jobs[np.argsort(jobs[:, 0], kind='stable')]
+        return ordered, ordered[:, 0].copy()
+
     def job_at(self, index: int, day: int) -> Tuple[str, int] | None:
         """The kind of the role of the job that template person `index` holds on `day`, and its first day; else None."""
-        jobs = self.data['jobs']
-        rows = jobs[(jobs[:, 0] == index) & (jobs[:, 2] <= day) & (jobs[:, 3] > day)]
+        jobs, owners = self._jobs_by_person
+        rows = jobs[np.searchsorted(owners, index, 'left'):np.searchsorted(owners, index, 'right')]
+        rows = rows[(rows[:, 2] <= day) & (rows[:, 3] > day)]
         if not len(rows):
             return None
         row = rows[np.argmax(rows[:, 2])]

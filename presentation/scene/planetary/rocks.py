@@ -15,6 +15,7 @@ from .ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
 from presentation.scene.artificial.outposts import Outposts
 from presentation.scene.artificial.city_basement_gl import CityBasementGl
+from presentation.scene.artificial.city_dome_gl import CityDomeGl
 from presentation.scene.artificial.excavation_gl import ExcavationGl
 from presentation.scene.artificial.far_outposts import FarOutposts
 from .rock_batches import RockBatches
@@ -120,6 +121,9 @@ class Rocks:
 
         RockBatches.draw(km2s, ship.position.x, ship.position.z, light, ship.position.y, shadow, rotation)
         frame_watch.mark('rocks')
+        if world is not None:
+            CityDomeGl.draw(basements, world, ship.position.x, ship.position.z, light)
+            frame_watch.mark('city dome')
 
         GL.glDisable(GL.GL_DEPTH_TEST)
         GL.glMatrixMode(GL.GL_MODELVIEW)

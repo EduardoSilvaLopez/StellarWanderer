@@ -117,9 +117,10 @@ def _margin(height: int) -> int:
 
 
 def _dark_panel(surface: pygame.Surface, panel: pygame.Rect) -> None:
-    shade = pygame.Surface(panel.size, pygame.SRCALPHA)
-    shade.fill(MESSAGE_PANEL_SHADE)
-    surface.blit(shade, panel)
+    # blended in place, over what is opaque already: a shade surface of this size each frame is slow
+    *colour, alpha = MESSAGE_PANEL_SHADE
+    surface.fill([255 - alpha] * 3, panel, special_flags=pygame.BLEND_RGB_MULT)
+    surface.fill([part * alpha // 255 for part in colour], panel, special_flags=pygame.BLEND_RGB_ADD)
     pygame.draw.rect(surface, ACCENT_DIM, panel, 1)
 
 
@@ -237,6 +238,7 @@ class SettlementScreenDialog(Dialog):
         # The dockmaster on duty when the screen opens, who is the one that talks: their name and age are read at each
         # draw, but the shift changing while the screen is open does not change who is shown.
         self.officer: Optional[Person] = settlement.dockmaster
+        self._layer: Optional[pygame.Surface] = None  # what the screen is drawn on (see render_panel)
         self._portrait: Optional[pygame.Surface] = None  # the officer's portrait, made for _portrait_source and _box
         self._portrait_source: Optional[pygame.Surface] = None
         self._portrait_box: int = 0
@@ -314,9 +316,12 @@ class SettlementScreenDialog(Dialog):
         return pygame.Rect(0, 0, *window_size), 1.0
 
     def render_panel(self, window_size: Tuple[int, int]) -> Tuple[pygame.Surface, pygame.Rect]:
-        panel = pygame.Surface(window_size, pygame.SRCALPHA)
-        self.draw(panel)
-        return panel, panel.get_rect()
+        # one layer for every frame: making one of the window's size each time is slow
+        if self._layer is None or self._layer.get_size() != window_size:
+            self._layer = pygame.Surface(window_size, pygame.SRCALPHA)
+        self._layer.fill((0, 0, 0, 0))
+        self.draw(self._layer)
+        return self._layer, self._layer.get_rect()
 
     def compose_overlay(self, window_size: Tuple[int, int]) -> pygame.Surface:
         """The screen itself: the host draws it in place of the cockpit, so there is no backdrop to dim."""
@@ -550,9 +555,9 @@ class SettlementScreenDialog(Dialog):
         person_focus = self._focus[1] if self._focus_visible and self._focus[0] == 'person' else None
         self._draw_chat_log(surface, conversation, height)
         listing = _list_in_panel(surface, people, _margin(height))
-        if self._ring is not None and (self.settlement.chat_sections() or self.settlement.chat_by_section()):
+        kind = self.settlement.place_kind()
+        if self._ring is not None and kind is not None:
             font = body_font(max(13, height // 50))
-            kind = 'Block' if self.settlement.chat_sections() else 'Sector'  # a haven's blocks; a portal base's sectors
             caption = font.render(f"{kind}: {self._ring}", True, TEXT_COLOR)
             surface.blit(caption, (listing.left, listing.top))
             line = caption.get_height() + _margin(height) // 2
@@ -650,11 +655,12 @@ class SettlementScreenDialog(Dialog):
         if self._ring is None:
             return []
         made_from = self._ring_people_of
+        sector_people = self.settlement.chat_sector_people(self._ring)  # a sector made from a template has its own
+        if sector_people is not None:
+            return sector_people  # asked every frame: a new list grows as its people are made
         if made_from is None or made_from[0] is not people or made_from[1] != self._ring:
             ring = self._ring
-            sector_people = self.settlement.chat_sector_people(ring)  # a sector made from a template has its own
-            self._ring_people = sector_people if sector_people is not None else [
-                person for person in people if self.settlement.chat_place_of(person) == ring]
+            self._ring_people = [person for person in people if self.settlement.chat_place_of(person) == ring]
             self._ring_people_of = (people, ring)
         return self._ring_people
 
@@ -1261,7 +1267,8 @@ class SettlementScreenDialog(Dialog):
         self._office_list = None
         if BUTTON_LABELS[self.selected] == 'Offices':
             if self.settlement.office_sectors():  # the offices are those of the sector chosen on the map
-                self._ring_map = HavenMap(self.settlement.seed, self.settlement.size, self.settlement.name, True)
+                self._ring_map = HavenMap(self.settlement.seed, self.settlement.size, self.settlement.name, True,
+                                          self.settlement.major_sector())
                 self._offices = ()
             else:
                 self._offices = self.settlement.offices_in(None)

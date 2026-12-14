@@ -166,26 +166,29 @@ def _build_lamps(excavation: Excavation) -> Tuple[Mesh, Mesh]:
     return heads.mesh(), glow.mesh()
 
 
-def _far_tunnel(geometry: Quads, length: float, adit_length: float) -> None:
-    """The tunnel beyond the trench's far wall: dark concrete (lit only by its lamps), and black at its far end."""
+def _far_tunnel(geometry: Quads, length: float, adit_length: float, rise: float) -> None:
+    """The tunnel beyond the trench's far wall: dark concrete (lit only by its lamps), and black at its far end, which
+    is `rise` higher than its mouth."""
     half = ADIT_WIDTH / 2.0
     end = length + adit_length
     dark = tuple(c * ADIT_AMBIENT for c in CONCRETE)
     floor, roof = 0.0, ADIT_HEIGHT
-    geometry.add([(length, floor, -half), (end, floor, -half), (end, floor, half), (length, floor, half)],
+    low, high = floor + rise, roof + rise
+    geometry.add([(length, floor, -half), (end, low, -half), (end, low, half), (length, floor, half)],
                  normal=(0.0, 1.0, 0.0), colour=dark)
-    geometry.add([(length, roof, -half), (length, roof, half), (end, roof, half), (end, roof, -half)],
+    geometry.add([(length, roof, -half), (length, roof, half), (end, high, half), (end, high, -half)],
                  normal=(0.0, -1.0, 0.0), colour=dark)
-    geometry.add([(length, floor, -half), (length, roof, -half), (end, roof, -half), (end, floor, -half)],
+    geometry.add([(length, floor, -half), (length, roof, -half), (end, high, -half), (end, low, -half)],
                  normal=(0.0, 0.0, 1.0), colour=dark)
-    geometry.add([(length, floor, half), (end, floor, half), (end, roof, half), (length, roof, half)],
+    geometry.add([(length, floor, half), (end, low, half), (end, high, half), (length, roof, half)],
                  normal=(0.0, 0.0, -1.0), colour=dark)
-    geometry.add([(end, floor, -half), (end, floor, half), (end, roof, half), (end, roof, -half)],
+    geometry.add([(end, low, -half), (end, low, half), (end, high, half), (end, high, -half)],
                  normal=(-1.0, 0.0, 0.0), colour=(4, 4, 4))
     for step in LAMP_STEPS:
         along = length + step
-        geometry.add([(along + 0.5, roof - 0.05, -0.6), (along + 0.5, roof - 0.05, 0.6),
-                      (along - 0.5, roof - 0.05, 0.6), (along - 0.5, roof - 0.05, -0.6)],
+        under = roof + rise * step / adit_length - 0.05
+        geometry.add([(along + 0.5, under, -0.6), (along + 0.5, under, 0.6),
+                      (along - 0.5, under, 0.6), (along - 0.5, under, -0.6)],
                      normal=(0.0, -1.0, 0.0), colour=LAMP_LIGHT)
 
 
@@ -205,7 +208,6 @@ def _build_trench(excavation: Excavation) -> Mesh:
         geometry.add([(along, 0.07, -0.06), (along + 3.0, 0.07, -0.06), (along + 3.0, 0.07, 0.06), (along, 0.07, 0.06)],
                      normal=(0.0, 1.0, 0.0), colour=LINE)
         along += 12.0
-    _far_tunnel(geometry, length, excavation.adit_length)
     for along, across in excavation.lamps:  # the construction lamps' poles (the heads glow: see _build_lamps)
         geometry.add([(along - 0.15, 0.0, across), (along + 0.15, 0.0, across), (along + 0.15, 7.0, across),
                       (along - 0.15, 7.0, across)], normal=(0.0, 0.0, 1.0), colour=POLE)
@@ -468,6 +470,7 @@ class ExcavationGl:
 
     _shared: Optional[_Shared] = None
     _rims: Dict[Pit, _Rim] = {}
+    _tunnels: Dict[Pit, Mesh] = {}             # the one beyond a trench's far wall
     _trench_meshes: Dict[int, Mesh] = {}       # by the haven's size (0: a trench)
     _lamp_meshes: Dict[int, Tuple[Mesh, Mesh]] = {}
     _masked: bool = False
@@ -546,6 +549,9 @@ class ExcavationGl:
                 rim.walls.draw(HavenGl.concrete() if excavation.haven else shared.strata)
                 geometry.light(local_sun, WHITE)
                 geometry.draw()
+                tunnel = ExcavationGl._tunnel(excavation)
+                tunnel.light(local_sun, WHITE)
+                tunnel.draw()
                 if excavation.haven:
                     HavenGl.draw(excavation, local_sun, tint)
             else:
@@ -645,6 +651,15 @@ class ExcavationGl:
             ExcavationGl._ensure()
             ExcavationGl._trench_meshes[excavation.haven] = _build_trench(excavation)
         return ExcavationGl._trench_meshes[excavation.haven]
+
+    @staticmethod
+    def _tunnel(excavation: Excavation) -> Mesh:
+        """The tunnel beyond a trench's far wall: each pit's own, as its slope is."""
+        if excavation.pit not in ExcavationGl._tunnels:
+            geometry = Quads()
+            _far_tunnel(geometry, excavation.length, excavation.far_tunnel_length, excavation.far_rise)
+            ExcavationGl._tunnels[excavation.pit] = geometry.mesh(lit=True)
+        return ExcavationGl._tunnels[excavation.pit]
 
     @staticmethod
     def _rim(excavation: Excavation, world: World) -> _Rim:

@@ -1,7 +1,8 @@
 """A sector of a big settlement (temp/ideas/megapolis_generation_plan.md): about 10,000 people read from a societal
 template's record (template_record.py) instead of replayed. Nobody is stored: each template person has a seed of the
 sector, a list shows names only, and the full Person is made, by the game's own `Person.from_life`, for the one the
-pilot speaks to. The sector's own calendar starts at its founding (not before the template's start).
+pilot speaks to. The sector opens at its founding (not before the template's start), already some years into its
+template, so that two sectors on the same one are no twins.
 """
 
 from __future__ import annotations
@@ -24,21 +25,35 @@ if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
 
 
+OFFSET_YEARS = 10  # a sector opens 0 to 9 years into its template
+
+
 class Sector:
     """The people of one sector of `settlement`, founded on `founded`, read from `record`."""
 
-    def __init__(self, record: TemplateRecord, seed: int, settlement: 'Settlement', founded: datetime) -> None:
+    def __init__(self, record: TemplateRecord, seed: int, settlement: 'Settlement', founded: datetime,
+                 number: int = 0) -> None:
+        self.number: int = number  # the sector's in its haven: with a person's index, where to find them again
         self.record: TemplateRecord = record
         self.seed: int = seed
         self.settlement: Settlement = settlement
         self.founded: datetime = founded
-        self.origin: datetime = max(founded, TEMPLATE_START)
+        self.opened: datetime = max(founded, TEMPLATE_START)
+        offset = seeds.derive(seed, 'offset') % OFFSET_YEARS
+        self.origin: datetime = self.opened - timedelta(days=round(offset * 365.25))  # the template's first day
         self._indices: Dict[int, int] = {}  # template person by seed, to find a progenitor
         self._lives: Dict[int, Life] = {}
         self._listed: Dict[int, Person] = {}
         self._made: Dict[int, Person] = {}
         self._cache_day: int = -1  # the people made are kept for one day: their roles change with the date
         self.major: Optional[int] = None  # the template person who is the municipality's Major: not on the lists
+
+    def _start_day(self, when: datetime) -> int:
+        """The template's day of `when`; the people made on another day are dropped."""
+        day = self.day_of(when)
+        if day != self._cache_day:
+            self._cache_day, self._listed, self._made = day, {}, {}
+        return day
 
     def seed_of(self, index: int) -> int:
         seed = seeds.derive(self.seed, 'template person', index)
@@ -49,8 +64,7 @@ class Sector:
         return (when - self.origin).days
 
     def population(self, when: datetime) -> int:
-        day = self.day_of(when)
-        return self.record.population_at(day) if day >= 0 else 0
+        return self.record.population_at(self.day_of(when)) if when >= self.opened else 0
 
     def _life_of(self, index: int) -> Life:
         life = self._lives.get(index)
@@ -104,23 +118,31 @@ class Sector:
         made = Person.from_life(life, self.settlement, role, hired,
                                 lambda parent: self.person(self._indices[parent], when),
                                 life.age_at(when) < DEPENDENT_AGE_MAX, self._born_here(index, life))
+        made.template_place = (self.number, index)
         self._made[seed] = made
         return made
+
+    def person_again(self, index: int, when: datetime) -> Person:
+        """The full Person of template person `index`, for whoever looks for someone already known."""
+        self._start_day(when)
+        return self.person(index, when)
+
+    def block_of_index(self, index: int, when: datetime, blocks: int) -> Optional[int]:
+        """The block (of `blocks`) where template person `index` lives on `when`, None if they are not here."""
+        here, household = self.record.households_at(self.day_of(when))
+        found = household[here == index]
+        return int(self.record.block_of(found, self.seed, blocks)[0]) if len(found) else None
 
     def block_people(self, when: datetime, blocks: int, block: int) -> List[Person]:
         """The names-only list of a block."""
         return [self.listed(int(index), when) for index in self.indices_in_block(when, blocks, block)]
 
-    def available_in_block(self, when: datetime, blocks: int, block: int) -> List[Person]:
-        """The people of a block that the Stroll lists at `when`: those who work and are free (see is_available), as
-        full Persons, in the order of the record."""
-        day = self.day_of(when)
-        if day != self._cache_day:
-            self._cache_day, self._listed, self._made = day, {}, {}
+    def working_in_block(self, when: datetime, blocks: int, block: int) -> List[int]:
+        """The template people of a block who work at `when` and may be listed (see is_available), in the order of the
+        record."""
+        day = self._start_day(when)
         working = set(self.record.working_at(day).tolist()) - set(self._komisars(day).tolist()) - {self.major}
-        people = [self.person(int(index), when) for index in self.indices_in_block(when, blocks, block)
-                  if int(index) in working]
-        return [person for person in people if self.is_available(person, when)]
+        return [int(index) for index in self.indices_in_block(when, blocks, block) if int(index) in working]
 
     def _komisars(self, day: int) -> np.ndarray:
         """The sector's komisars on `day`: its Komisariat, the template's chief komisars among them."""
@@ -128,18 +150,14 @@ class Sector:
 
     def komisars_on_duty(self, when: datetime) -> List[Person]:
         """The komisars of the sector's Komisariat who are on duty at `when`, as full Persons."""
-        day = self.day_of(when)
-        if day != self._cache_day:
-            self._cache_day, self._listed, self._made = day, {}, {}
+        day = self._start_day(when)
         people = [self.person(int(index), when) for index in self._komisars(day)]
         return [person for person in people if self.is_available(person, when)]
 
     def bureaucrats_on_duty(self, when: datetime) -> List[Person]:
         """The bureaucrats of the sector on duty at `when`: the Municipality's staff when its Major lives here. The
         role mapping may have made a template's engineer or researcher a bureaucrat, so those are looked at too."""
-        day = self.day_of(when)
-        if day != self._cache_day:
-            self._cache_day, self._listed, self._made = day, {}, {}
+        day = self._start_day(when)
         candidates = self.record.holding_at(day, tuple(role.seed_kind for role in GROUPS[0]) + (MAJOR.seed_kind,))
         people = [self.person(int(index), when) for index in candidates
                   if int(index) != self.major and self._role_at(int(index), day, self._life_of(int(index)), when)[0]
@@ -150,9 +168,11 @@ class Sector:
         """The full Person of template person `index` in `role` since `hired`, made now and not kept (an election at a
         past date must not leave its people in the day's lists)."""
         life = self._life_of(index)
-        return Person.from_life(life, self.settlement, role, hired,
-                                lambda parent: self._as_they_were(self._indices[parent], when),
-                                life.age_at(when) < DEPENDENT_AGE_MAX, self._born_here(index, life))
+        person = Person.from_life(life, self.settlement, role, hired,
+                                  lambda parent: self._as_they_were(self._indices[parent], when),
+                                  life.age_at(when) < DEPENDENT_AGE_MAX, self._born_here(index, life))
+        person.template_place = (self.number, index)
+        return person
 
     def _as_they_were(self, index: int, when: datetime) -> Person:
         life = self._life_of(index)

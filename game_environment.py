@@ -1,7 +1,8 @@
+from __future__ import annotations
 import datetime
 import logging
 import math
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from universe.bodies.body import Body
 from universe.structure.constants import EPOCH as EPOCH_DATE
 from universe.structure.galaxy import Galaxy
@@ -10,8 +11,15 @@ from universe.structure.orbit_layout import OrbitLayout
 from universe.structure.stellar_system import StellarSystem
 from universe.bodies.world import World
 from common.vector3 import Vector3
+from universe.society.people import knowledge
+
+if TYPE_CHECKING:
+    from universe.artifacts.settlements.settlement import Settlement
+    from universe.society.people.person import Person
 
 logger = logging.getLogger(__name__)
+
+STAFF_MADE_SINCE = datetime.timedelta(days=30)  # a staff made to a date this recent is quick to bring to today
 
 
 class GameEnvironment:
@@ -62,6 +70,34 @@ class GameEnvironment:
         """The fixed body when it is a world, else None (the star, or outside every fixed zone). For the code that needs
         a surface: bound mode, the scanner, the mines, the world map. Everything else asks for targeted_body."""
         return self.fixed_body if self.fixed_body is not None and self.fixed_body.is_world else None
+
+    def find_person(self, seed: int) -> Optional[Person]:
+        """The person of a record of `persons`, or None. Staff is made for this only in the settlement the record names,
+        or where they were first met; the others are asked only if theirs is made already, since making every
+        settlement's takes many seconds. A record found elsewhere than it says is corrected."""
+        record: dict = self.persons[seed]
+        home: Optional[Settlement] = None
+        if 'residency' in record:
+            try:
+                home = self.galaxy.settlement_of(record['residency'])
+            except (KeyError, StopIteration, ValueError):
+                home = None  # a settlement the game no longer generates
+            if home is not None and (person := home.person_with_seed(seed)) is not None:
+                return person
+        systems: list[StellarSystem] = [system for key in knowledge.current_knowledge.bodies
+                                        if (system := self.galaxy.system_of_key(key)) is not None]
+        met: str = record.get('first_met_at') or ''
+        met_there: list[Settlement] = [
+            settlement for system in systems if system.name in met for settlement in system.settlements()
+            if (settlement is system.portal_base) == (', portal base, ' in met) and settlement.address() == met]
+        recent: datetime.datetime = self.date_time - STAFF_MADE_SINCE
+        made: list[Settlement] = [settlement for system in systems for settlement in system.settlements()
+                                  if settlement.staffing.made_to(recent)]
+        for settlement in met_there + made:
+            if settlement is not home and (person := settlement.person_with_seed(seed)) is not None:
+                record['residency'] = settlement.full_keys()
+                return person
+        return None
 
     def refresh_fixed_body(self, player_position: Vector3, keep_target: bool = False) -> None:
         """Pick fixed_body for this frame: the body nearest to the ship (distance from its centre) whose fixed zone

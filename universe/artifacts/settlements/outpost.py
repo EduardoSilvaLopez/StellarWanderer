@@ -233,10 +233,14 @@ class Outpost(Settlement):
                                               haven=self.size if self.size >= excavation.HAVEN_FROM_SIZE else 0)
             planet.terrain.add_pit(self.excavation.pit)
         self.city_basement: Optional[city_basement.CityBasement] = None
+        self.airspace_warnings: int = 0      # given on the present approach to its airspace (airspace.py)
+        self.airspace_holding: bool = False  # the ship is at the edge of its airspace, and was told
         if self.excavation is not None and self.size >= city_basement.FROM_SIZE:
             self.city_basement = city_basement.CityBasement.place(planet.terrain, self.excavation.pit, self.seed,
                                                                  self.size)
             planet.terrain.add_pit(self.city_basement.pit)
+            self.excavation = dataclasses.replace(
+                self.excavation, far_rise=self.city_basement.pit.floor - self.excavation.pit.floor)
 
     def prepare(self) -> Settlement:
         super().prepare()
@@ -323,13 +327,28 @@ class Outpost(Settlement):
 
     def chat_place_of(self, person: Person) -> Optional[str]:
         """Where a person lives and works, for the haven's map: the core lives in the Docks. The base's rule elsewhere."""
+        import game_environment as gem  # local: the environment imports the galaxy
         if not self.chat_sections():
             return super().chat_place_of(person)
-        return self.sectors.block_of(person) or 'Docks'
+        if person.template_place is None:
+            return 'Docks'
+        return self.sectors.block_of(person, gem.current_environment.date_time)
+
+    def person_with_seed(self, seed: int) -> Optional[Person]:
+        """As the base's, and the people of the template sectors, found by the place their record keeps."""
+        import game_environment as gem  # local: the environment imports the galaxy
+        place = gem.current_environment.persons.get(seed, {}).get('template_place')
+        if place is not None:
+            self.generate_staff()
+            person = self.sectors.person_at(place[0], place[1], gem.current_environment.date_time)
+            if person is not None and person.seed == seed:
+                return person
+        return super().person_with_seed(seed)
 
     def residency_line(self, person: Person) -> str:
-        return (f"Outpost {self.name}, planet {self.planet.name}"
-                f", {self.planet.parent_orbit.parent_stellar_system.name}")
+        block = self.chat_place_of(person) if self.chat_sections() else None
+        star = self.planet.parent_orbit.parent_stellar_system.star
+        return ', '.join(part for part in (block, self.name, self.planet.name, star.name) if part)
 
     def place_details(self) -> list[str]:
         system = self.planet.parent_orbit.parent_stellar_system
@@ -504,6 +523,13 @@ class Outpost(Settlement):
     def office_sectors(self) -> Tuple[str, ...]:
         names = self.sectors.names()
         return ('Docks',) + names if names else ()
+
+    def major_sector(self) -> Optional[str]:
+        self.generate_staff()
+        major = self.staffing.sector_major
+        if major is not None:
+            return self.sectors.names()[major[0] - 1]
+        return 'Docks' if self.roster(MAJOR) else None
 
     def offices_in(self, sector: Optional[str]) -> Tuple[Role, ...]:
         """The Municipality is in the sector its Major lives in only."""

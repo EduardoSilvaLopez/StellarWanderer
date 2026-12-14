@@ -22,7 +22,7 @@ import pygame
 from presentation import audio
 from universe.society.people.chat_log import PLAYER, ChatLog, Word
 from .dialog import is_cancel
-from .dialog_fonts import body_font
+from .dialog_fonts import FallbackFont, body_font
 from .message_dialog import ACCENT, ACCENT_DIM, TEXT_COLOR
 from .mission_board_dialog import DIM_COLOR, PAGE_KEYS, ROW_FILL, SCROLL_BAR_GAP, SCROLL_STEP
 from .scroll_bar import ScrollBar
@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from universe.society.people.person import Person
 
 BODY_SIZE = 16
+ROW_CACHE_LIMIT = 400  # the tag rows kept; the cache starts again when it is full
 BUBBLE_PAD = 10
 BUBBLE_GAP = 10
 BUBBLE_MAX_FRACTION = 0.8  # the most a bubble takes, of the view's width
@@ -267,6 +268,7 @@ class ChatTags(_ScrolledList):
         self.follow = False  # the rows start at the top, unlike the chat, which starts at its last line
         self.active: bool = False
         self.query: str = ''  # what the search box holds
+        self._rows: dict[Tuple[Any, ...], Tuple[pygame.Surface, pygame.Rect]] = {}  # by what a row shows
         self.search_focused: bool = False  # whether the typed text goes into the search box
         self.search_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)  # set by place
 
@@ -324,20 +326,13 @@ class ChatTags(_ScrolledList):
         blocks: List[Block] = []
         y = 0
         for index, tag in enumerate(tags):
-            row = pygame.Surface((width, row_height), pygame.SRCALPHA)
-            row.fill(ROW_FILL)
-            focused = focus == index
-            pygame.draw.rect(row, ACCENT if focused else ACCENT_DIM, row.get_rect(), 2 if focused else 1)
-            is_pinned = tag in pinned
-            side = row_height - 2 * BUBBLE_PAD
-            button = pygame.Rect(width - BUBBLE_PAD - side, BUBBLE_PAD, side, side)
-            caption = font.render(tag, True, TEXT_COLOR if active else DIM_COLOR)
-            caption_room = button.left - 2 * BUBBLE_PAD  # a long tag is cut short before the button
-            row.blit(caption, (BUBBLE_PAD, row_height // 2 - caption.get_height() // 2),
-                     area=pygame.Rect(0, 0, caption_room, caption.get_height()))
-            row.fill(ROW_FILL, button)
-            pygame.draw.rect(row, ACCENT_DIM, button, 1)
-            draw_pin_icon(row, button.inflate(-4, -4), ACCENT if is_pinned else TEXT_COLOR, is_pinned)
+            look = (tag, width, row_height, focus == index, tag in pinned, active)
+            made = self._rows.get(look)
+            if made is None:
+                if len(self._rows) >= ROW_CACHE_LIMIT:
+                    self._rows.clear()
+                made = self._rows[look] = self._row(font, *look)
+            row, button = made
             hits = [(button, ('pin', tag)), (row.get_rect(), ('tag', tag))]  # the button first: it is inside the row
             blocks.append((row, y, 0, hits))
             y += row_height + BUBBLE_GAP
@@ -348,6 +343,24 @@ class ChatTags(_ScrolledList):
                          self.text_rect.topleft)
             surface.set_clip(previous_clip)
         self._paint(surface, blocks)
+
+    @staticmethod
+    def _row(font: FallbackFont, tag: str, width: int, row_height: int, focused: bool, is_pinned: bool,
+             active: bool) -> Tuple[pygame.Surface, pygame.Rect]:
+        """A tag's row, and where its pin button is in it."""
+        row = pygame.Surface((width, row_height), pygame.SRCALPHA)
+        row.fill(ROW_FILL)
+        pygame.draw.rect(row, ACCENT if focused else ACCENT_DIM, row.get_rect(), 2 if focused else 1)
+        side = row_height - 2 * BUBBLE_PAD
+        button = pygame.Rect(width - BUBBLE_PAD - side, BUBBLE_PAD, side, side)
+        caption = font.render(tag, True, TEXT_COLOR if active else DIM_COLOR)
+        caption_room = button.left - 2 * BUBBLE_PAD  # a long tag is cut short before the button
+        row.blit(caption, (BUBBLE_PAD, row_height // 2 - caption.get_height() // 2),
+                 area=pygame.Rect(0, 0, caption_room, caption.get_height()))
+        row.fill(ROW_FILL, button)
+        pygame.draw.rect(row, ACCENT_DIM, button, 1)
+        draw_pin_icon(row, button.inflate(-4, -4), ACCENT if is_pinned else TEXT_COLOR, is_pinned)
+        return row, button
 
     def _pressed(self, payload: Any) -> bool:
         if payload[0] == 'pin':

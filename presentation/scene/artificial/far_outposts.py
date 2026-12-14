@@ -18,6 +18,7 @@ from presentation.constants import MAX_DEPTH
 from universe.artifacts.settlements.excavation import HAVEN_PATH, HAVEN_PATH_HALF, HAVEN_ROOF_RISE, STREET_HALF
 from presentation.scene.planetary.terrain_gl import TerrainGl
 from .city_basement_gl import CityBasementGl
+from .city_dome_gl import CityDomeGl
 from .excavation_gl import ExcavationGl
 from .static_mesh import Mesh, Quads
 from .outposts import Outposts
@@ -92,6 +93,10 @@ class FarOutposts:
                     matrix, local_sun = Outposts._frame(outpost, x, z, sun)
                     matrix[13] += offset
                     FarOutposts._place(FarOutposts._complex(outpost), matrix, local_sun, tint)
+        for outpost in world.outposts.values():  # last: the glass of a dome shows what is behind it
+            if outpost.city_basement is not None:
+                CityDomeGl.draw_far(outpost.city_basement, world,
+                                    lambda h, d: TerrainGl.shown_heights(world, h, d, ground), x, z, light)
 
     @staticmethod
     def _offset(world: World, height: float, distance: float, ground: float) -> Optional[float]:

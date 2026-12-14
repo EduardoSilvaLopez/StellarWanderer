@@ -25,6 +25,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+AIRSPACE_LEFT = 20.0  # m off a closed airspace: from there, coming back to it is told again
+
 
 class CoastState(NamedTuple):
     """Where an unbound ship in a body's fixed zone was at the end of its last frame, relative to that body, with the
@@ -373,6 +375,7 @@ class Navigation:
         start = ship.position.as_vector()
         ship.position.add_vector(ship.velocity.as_vector() * delta_time)
         self._collide_with_outposts(start)  # before the wrap at the anti-meridian, which would split the frame's path
+        self._stop_at_airspace(start)
 
         world = gem.current_environment.fixed_world
         if world is None:
@@ -635,6 +638,35 @@ class Navigation:
                 (x, y, z), velocity_after = resolved
                 ship.position.set_vector((outpost.longitude + x, y + ground, outpost.latitude + z))
                 ship.velocity.set_vector(velocity_after)
+
+    def _stop_at_airspace(self, start: Vector3) -> None:
+        """Bound, a ship is stopped at the boundary of a closed airspace (airspace.py) and keeps only the motion
+        that does not lead in."""
+        ship = self.ship
+        world = gem.current_environment.fixed_world
+        if ship.is_docked or not isinstance(world, RockyWorld):
+            return
+        for outpost in world.outposts.values():
+            basement = outpost.city_basement
+            airspace = None if basement is None else basement.airspace
+            if airspace is None:
+                continue
+            hit = airspace.entry((start.x, start.y, start.z), (ship.position.x, ship.position.y, ship.position.z),
+                                 world.radius)
+            if hit is None:
+                end = (ship.position.x, ship.position.y, ship.position.z)
+                if airspace.gap(end, world.radius) > AIRSPACE_LEFT:
+                    outpost.airspace_holding = False
+                continue
+            point, normal = hit
+            velocity = ship.velocity.as_vector()
+            inward = -velocity.dot(Vector3(*normal))
+            ship.position.set_vector(point)
+            if inward > 0.0:
+                ship.velocity.set_vector(velocity + Vector3(*normal) * inward)
+            if not outpost.airspace_holding:
+                outpost.airspace_holding = True
+                ship.notification.set("City interdiction area. Autopilot activated.")
 
     @staticmethod
     def _swept_within_reach(start: Vector3, path: Vector3, reach: float) -> list[float]:

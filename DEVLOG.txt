@@ -142,11 +142,16 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * Haven 11: Present. The platform of the main dome is complete, four streets and some more around the centre.
   * Haven 11: Enter: +6 sectors.
 
+### 2026-12-14 (4/14)
 
 
 
-> STARTED: Extra time: 222h30' 9:30 - 11:45
 
+  * Haven 12: Enter.
+
+> STARTED: Extra time: 224h15' + 6:00 - 7:30
+
+  * Haven 12: Present. Advanced construction of the center of the main dome.
   * talk_: teacher (and other TODOs)
   * talk_: eaf
   * Extract science from talk_ into wiki.
@@ -157,8 +162,6 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 > BACKLOG
 
 * TRIP TO KAISELIN
-  * Haven 12: Enter.
-  * Haven 12: Present. Advanced construction of the center of the main dome.
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
   * Extra: Role: DOCTOR
   * Extra: Settlement with focus Medicine (after DOCTOR)

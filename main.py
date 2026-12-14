@@ -60,6 +60,7 @@ from presentation.dialogs import (
 from universe.artifacts.settlements.outpost import Outpost
 from universe.artifacts.settlements.portal_base import PortalBase
 from universe.artifacts.settlements.portal_defence import PortalDefence
+from universe.artifacts.settlements.airspace import AirspaceDefence
 from universe.artifacts.spaceships.long_distance_advice import LongDistanceAdvisor
 from presentation.opengl_gui import OpenGLGui
 from presentation.cockpit.instruments.clock import Clock
@@ -705,6 +706,7 @@ def main() -> None:
         update_queue.update(gem.current_environment.date_time)
         LongDistanceAdvisor.update(player, gem.current_environment)
         gem.current_environment.clock.advance(PortalDefence.update(player, gem.current_environment))  # a forced return
+        AirspaceDefence.update(player, gem.current_environment)
         frame_watch.mark('queue and advice')
 
         gui.draw(screen, fonts, gem.current_environment, player)  # the settlement screen, if the pilot is inside one

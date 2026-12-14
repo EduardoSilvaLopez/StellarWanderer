@@ -7,19 +7,23 @@ political entity's templates (common/resources/templates, see template_record.py
 
 from __future__ import annotations
 
+import string
+import time
 from datetime import datetime, timedelta
+from functools import cache
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
+from universe.society.people.role import BUREAUCRAT, KOMISAR, Role
 from universe.structure import seeds
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.outpost import Outpost
     from universe.society.people.person import Person
-    from universe.society.people.role import Role
     from universe.society.people.sector import Sector
 
 # The template sectors at each size set, and the blocks of each (their maps: haven_map.py). A sector keeps its place in
 # the order from size to size: its number is what tells its people apart.
+LIST_SECONDS = 0.012  # of making a list's people in one call: a block has too many for one frame
 TEMPLATE_SECTORS: Dict[int, Tuple[Tuple[str, int], ...]] = {
     7: (('Vault-West', 9), ('Vault-East', 9)),
     8: (('Vault-West', 8), ('Vault-East', 8), ('Dock Tunnel', 10), ('Vault Tunnel', 10)),
@@ -42,7 +46,30 @@ TEMPLATE_SECTORS[11] = tuple(
         'Builders-4', 'Vault-CN1', 'Vault-CN3', 'Vault-CN6', 'Vault-CN8', 'Vault-CS1', 'Vault-CS3', 'Vault-CS6',
         'Vault-CS8', 'Docks-S'] + [f'Vault-{side}{number}' for side in 'NS' for number in range(1, 9)]
     + [f'Dock Tunnel-{number}' for number in range(1, 5)] + [f'Builders-{number}' for number in range(5, 17)])
-TEMPLATE_SECTORS[12] = TEMPLATE_SECTORS[11]  # until size 12 is designed
+
+
+def _heir(name: str) -> str:
+    """What a size-11 sector is called at size 12: the Vault's slab nearer the middle, a tunnel's north side."""
+    if name == 'Docks-S':
+        return 'Docks-SW'
+    if name.startswith('Vault-'):
+        side = name.rstrip(string.digits)
+        number = int(name[len(side):])
+        return f"{side}{2 * number if number <= 4 else 2 * number - 1}"
+    tunnel, number_text = name.split('-')
+    return f"{tunnel}-N{number_text}"
+
+
+# The Docks grow deeper, the Vault's sectors are cut into slabs and both tunnels get a south side. The sectors of size 11
+# come first, in their order, then the new ones.
+_HEIRS = [_heir(name) for name, _ in TEMPLATE_SECTORS[11]]
+_NEW = (['Docks-NE', 'Docks-SE', 'Docks Middle-N', 'Docks Middle-S', 'Docks Lower']
+        + [f'Dock Tunnel-S{number}' for number in range(1, 9)]
+        + [name for side in ('N', 'CN', 'CS', 'S') for number in range(1, 17)
+           if (name := f'Vault-{side}{number}') not in _HEIRS]
+        + [f'Builders-N{number}' for number in range(17, 25)] + [f'Builders-S{number}' for number in range(1, 25)])
+_SQUARE_DOCKS = ('Docks-NE', 'Docks-SW', 'Docks-SE', 'Docks Lower')  # 3 x 3 blocks
+TEMPLATE_SECTORS[12] = tuple((name, 9 if name in _SQUARE_DOCKS else 10) for name in _HEIRS + _NEW)
 LAST_HAVEN_SIZE = 12
 
 
@@ -52,10 +79,12 @@ def haven_design(size: int) -> int:
 
 
 def block_name(sector: str, number: int) -> str:
-    """The name of a sector's block, with a hyphen after a sector's own number or letter."""
-    return f"{sector}-{number}" if sector[-1].isdigit() or sector.startswith('Docks-') else f"{sector}{number}"
+    """The name of a sector's block, with a hyphen where the sector's name ends in its own number or is one of the
+    Docks'."""
+    return f"{sector}-{number}" if sector[-1].isdigit() or sector.startswith('Docks') else f"{sector}{number}"
 
 
+@cache
 def _sector_blocks(size: int) -> Dict[str, Tuple[str, int]]:
     """Each template block at `size`, sector by sector: its sector's name and its number there."""
     return {block_name(name, number): (name, number)
@@ -73,8 +102,10 @@ class HavenSectors:
     def __init__(self, outpost: Outpost) -> None:
         self.outpost: Outpost = outpost
         self._sectors: List[Sector] = []
-        self._lists: Dict[str, Tuple[datetime, List[Person]]] = {}  # by block: when it was made, and who is listed
-        self._block_of: Dict[int, str] = {}  # the block of each person listed, by seed
+        # by block: when it was begun, who is listed so far, and the template people still to make (last first)
+        self._lists: Dict[str, Tuple[datetime, List[Person], List[int]]] = {}
+        # by office and sector, as _lists: the screen asks every frame
+        self._duty: Dict[Tuple[Role, str], Tuple[datetime, List[Person]]] = {}
         self._majors: Dict[Tuple[int, int, datetime], Person] = {}  # the Majors made, by sector, person and election
 
     def _founded(self) -> List[Sector]:
@@ -92,7 +123,7 @@ class HavenSectors:
             record = load_template(files[seeds.derive(seed, 'template') % len(files)])
             first = min(size for size, sectors in TEMPLATE_SECTORS.items() if len(sectors) >= number)
             founded = self.outpost.enlargement_dates[first - 1]
-            self._sectors.append(Sector(record, seed, self.outpost, founded))
+            self._sectors.append(Sector(record, seed, self.outpost, founded, number))
         return self._sectors
 
     def names(self) -> Tuple[str, ...]:
@@ -105,23 +136,27 @@ class HavenSectors:
         return template_blocks(self.outpost.size) if self._founded() else ()
 
     def people(self, place: str, now: datetime) -> Optional[List[Person]]:
-        """Who the Stroll lists in `place` at `now`, None if `place` is no block of a template sector."""
+        """Who the Stroll lists in `place` at `now`, None if `place` is no block of a template sector. A new list is made
+        over several calls: ask again each frame."""
         if place not in self.blocks():
             return None
         made = self._lists.get(place)
         hour = now.replace(minute=0, second=0, microsecond=0)
+        name, block = _sector_blocks(self.outpost.size)[place]
+        sector = self._founded()[self.names().index(name)]
         if made is None or made[0] != hour:
-            name, block = _sector_blocks(self.outpost.size)[place]
-            number = self.names().index(name) + 1
             count = dict(TEMPLATE_SECTORS[haven_design(self.outpost.size)])[name]
-            sector = self._founded()[number - 1]
             major = self.outpost.staffing.sector_major
-            sector.major = major[1] if major is not None and major[0] == number else None
-            listed = sector.available_in_block(now, count, block - 1)
-            self._lists[place] = (hour, listed)
-            self._block_of.update((person.seed, place) for person in listed)
-            made = self._lists[place]
-        return [person for person in made[1] if not person.is_imprisoned(now)]
+            sector.major = major[1] if major is not None and major[0] == sector.number else None
+            made = self._lists[place] = (hour, [], sector.working_in_block(now, count, block - 1)[::-1])
+        _, listed, pending = made
+        deadline = time.perf_counter() + LIST_SECONDS
+        first = len(listed)
+        while pending and (len(listed) == first or time.perf_counter() < deadline):
+            person = sector.person_again(pending.pop(), now)
+            if sector.is_available(person, now):
+                listed.append(person)
+        return [person for person in listed if not person.is_imprisoned(now)]
 
     def populations(self, when: datetime) -> List[int]:
         """How many live in each sector at `when`, in their order."""
@@ -142,12 +177,35 @@ class HavenSectors:
 
     def bureaucrats(self, name: str, now: datetime) -> List[Person]:
         """The bureaucrats on duty of sector `name` at `now`."""
-        return self._founded()[self.names().index(name)].bureaucrats_on_duty(now)
+        return self._on_duty(BUREAUCRAT, name, now)
 
     def komisars(self, name: str, now: datetime) -> List[Person]:
         """The komisars on duty of the Komisariat of sector `name` at `now`."""
-        return self._founded()[self.names().index(name)].komisars_on_duty(now)
+        return self._on_duty(KOMISAR, name, now)
 
-    def block_of(self, person: Person) -> Optional[str]:
-        """The block of a person listed from a template sector, None for anybody else."""
-        return self._block_of.get(person.seed)
+    def _on_duty(self, role: Role, name: str, now: datetime) -> List[Person]:
+        """Who of `role` (bureaucrats or komisars) is on duty in sector `name`, worked out once an hour."""
+        hour = now.replace(minute=0, second=0, microsecond=0)
+        made = self._duty.get((role, name))
+        if made is None or made[0] != hour:
+            sector = self._founded()[self.names().index(name)]
+            find = sector.bureaucrats_on_duty if role is BUREAUCRAT else sector.komisars_on_duty
+            made = self._duty[(role, name)] = (hour, find(now))
+        return [person for person in made[1] if not person.is_imprisoned(now)]
+
+    def person_at(self, number: int, index: int, now: datetime) -> Optional[Person]:
+        """Template person `index` of sector `number`, None while the haven has no such sector."""
+        founded = self._founded()
+        return founded[number - 1].person_again(index, now) if number <= len(founded) else None
+
+    def block_of(self, person: Person, now: datetime) -> Optional[str]:
+        """The block where a person of a template sector lives at `now`, None for anybody else."""
+        if person.template_place is None:
+            return None
+        number, index = person.template_place
+        founded = self._founded()
+        if number > len(founded):
+            return None
+        name, blocks = TEMPLATE_SECTORS[haven_design(self.outpost.size)][number - 1]
+        block = founded[number - 1].block_of_index(index, now, blocks)
+        return None if block is None else block_name(name, block + 1)

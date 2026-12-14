@@ -78,7 +78,7 @@ FOCUS_TEAM_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
 # TEMPORARY test switch (search TEST_SIZE_LIMIT to remove it, with its one use in Settlement.__init__): no settlement
 # grows beyond this size, so that the sizes can be tested one by one in a game whose history goes further. None: no
 # limit.
-TEST_SIZE_LIMIT: Optional[int] = 11
+TEST_SIZE_LIMIT: Optional[int] = 12
 
 
 class Settlement(Updatable):
@@ -335,6 +335,10 @@ class Settlement(Updatable):
         """The Major who is template person `index` of sector `number`, elected on `since` (see Staffing._elect)."""
         raise NotImplementedError("Only a settlement with sectors has a Major from one")
 
+    def major_sector(self) -> Optional[str]:
+        """Where of office_sectors the Major is, None where there is none to tell."""
+        return None
+
     def office_sectors(self) -> Tuple[str, ...]:
         """The sectors whose offices the Offices ask to choose from first, none for a settlement with one set of offices
         (see offices_in)."""
@@ -360,6 +364,10 @@ class Settlement(Updatable):
     def chat_by_section(self) -> bool:
         """Whether the pilot chooses a section of a ring (A1, E3...) on the chat's map, rather than a whole ring."""
         return False
+
+    def place_kind(self) -> Optional[str]:
+        """What a place of chat_place_of is called where the chat names it, None where it names none."""
+        return 'Block' if self.chat_sections() else 'Sector' if self.chat_by_section() else None
 
     def chat_place_of(self, person: Person) -> Optional[str]:
         """Where the chat's map has a person: their ring, or their section where the map asks for one."""

@@ -52,7 +52,8 @@ FLOOR_HEIGHT = 3.0        # m, of a building's floors
 LAMP_COUNT = 40           # the lamps of the construction, scattered over the trench
 HAVEN_WIDTH = 400.0       # m, the haven's Vault across the axis
 HAVEN_LENGTH = 2400.0     # m, along the axis
-HAVEN_ADIT_LENGTH = 600.0           # m, both of a haven's tunnels
+HAVEN_ADIT_LENGTH = 600.0           # m, a haven's Dock Tunnel
+HAVEN_VAULT_TUNNEL_LENGTH = 2000.0  # m, from the far end of the Vault to the city basement
 HAVEN_HEAD_FROM_CENTRE = 630.0      # m: the Dock Tunnel ends under the Docks
 HAVEN_PATH = 90.0         # m, from the axis, the side path on each side of the street
 HAVEN_PATH_HALF = 4.0     # m, half its width
@@ -360,6 +361,7 @@ class Excavation:
     trench: bool = False
     haven: int = 0
     posters: Tuple[Optional[str], ...] = ()
+    far_rise: float = 0.0   # m, how much higher (or lower) the far tunnel ends: it slopes to the city basement
 
     @property
     def length(self) -> float:
@@ -373,6 +375,11 @@ class Excavation:
     def adit_length(self) -> float:
         """How long each of its tunnels is."""
         return HAVEN_ADIT_LENGTH if self.haven else ADIT_LENGTH
+
+    @property
+    def far_tunnel_length(self) -> float:
+        """Of the tunnel beyond a trench's far wall."""
+        return HAVEN_VAULT_TUNNEL_LENGTH if self.haven else ADIT_LENGTH
 
     @property
     def boulders(self) -> Tuple[Boulder, ...]:
