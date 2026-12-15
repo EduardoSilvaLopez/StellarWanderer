@@ -63,6 +63,7 @@ from universe.artifacts.settlements.portal_defence import PortalDefence
 from universe.artifacts.settlements.airspace import AirspaceDefence
 from universe.artifacts.spaceships.long_distance_advice import LongDistanceAdvisor
 from presentation.opengl_gui import OpenGLGui
+from presentation.scene.artificial.portal_base_hero import PortalBaseHero
 from presentation.cockpit.instruments.clock import Clock
 from presentation.cockpit.instruments.notification import notification_bar
 from presentation.cockpit.instruments.cockpit_buttons import MISSIONS, SHIP, SYSTEMS, CockpitButtons
@@ -708,6 +709,8 @@ def main() -> None:
         gem.current_environment.clock.advance(PortalDefence.update(player, gem.current_environment))  # a forced return
         AirspaceDefence.update(player, gem.current_environment)
         frame_watch.mark('queue and advice')
+        if PortalBaseHero.prepare(gem.current_environment.nearest_system.portal_base):
+            frame_watch.discard()  # an expected wait: a game loaded, another system reached, or the base grown
 
         gui.draw(screen, fonts, gem.current_environment, player)  # the settlement screen, if the pilot is inside one
         frame_watch.mark('draw')

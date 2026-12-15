@@ -2,19 +2,21 @@ Settlement is the generic name for every place where people live, even if tempor
 
 Portal base: Sizes 1-7.
 
-Outpost: Size 1-6
-Haven: Size 7-12, with two parts - Docks and Vault.
-City: Size 13-18, with the Dome, Vault and Docks.
-Metropolis: Size 19-24, with many Domes, Vault and many Docks.
-Megapolis: Size 25+, many Metropolis set together.
+Labels:
+* Outpost: Size 1-6, one or two buildings and zero to six landing pads. The former Docks.
+* Haven: Size 7-12, with two parts - Docks and Vault.
+* City: Size 13-18, with the Dome, Vault and Docks.
+* Metropolis: Size 19-24, with many Domes, Vault and many Docks.
+* Megapolis: Size 25+, many Metropolis set together.
 
 Docks: The whole area with the outpost buidlings (big and small), launching pads, and levels underground. It has 6 sectors.
 
-Vault: The pit with buildings, parks, obelisks. It has 8 sectors.
+Focus: what a settlement lives from, in its people's words: mining ("we dig"), industry ("a workshop"), defence ("the watch never sleeps"), research, administration ("papers, permits, rosters"), life support ("air, water and food"). The reason can be the Community's choice, the surface, the temperature, an odd surface, the low gravity of a moon, the ore, the orbit or a nearby giant.
 
-[[Focus: what a settlement lives from, in its people's words: mining ("we dig"), industry ("a workshop"), defence ("the watch never sleeps"), research, administration ("papers, permits, rosters"), life support ("air, water and food"). The reason can be the Community's choice, the surface, the temperature, an odd surface, the low gravity of a moon, the ore, the orbit or a nearby giant.
+Vault: The pit with buildings, parks, obelisks. It has two main tunnels: to the docks, and to the city.
+
 Authorities: an outpost has an elected Coordinator; a settlement large enough for families to move in elects a Major.
-Every settlement celebrates its Happy Founding, and the Happy star of its system.]]
+Every settlement celebrates its Happy Founding, and the Happy star of its system.
 
 Model for population:
-https://docs.google.com/spreadsheets/d/133_SVh4LD7VqrFjkqI0FKpis4muumoG0LG3I1auNfCw
+megapolis_generation_plan.md (in design when ready, until then in ideas)

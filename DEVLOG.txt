@@ -152,7 +152,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 
 
-> STARTED: Extra time: 224h15' + 6:00 - 7:30 + 14:00 - 
+> STARTED: Extra time: 224h15' + 6:00 - 7:30 + 14:00 - 16:45 + 14:15 - 
 
   * Extract science from talk_ into wiki: [[]]
 

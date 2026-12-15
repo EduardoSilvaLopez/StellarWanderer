@@ -1,5 +1,5 @@
-"""The unfinished dome over the city basement of a haven of size 12 (city_basement.py): a spherical cap on the wall,
-glazed in squares (seen from above), built only partway up. The same in every such haven.
+"""The dome over a city basement (city_basement.py): a spherical cap on the wall, glazed in squares (seen from
+above). Unfinished at a haven of size 12, built only partway up; complete from a city on. The same in every one.
 presentation/scene/artificial/city_dome_gl.py draws it.
 """
 
@@ -29,8 +29,8 @@ def height(r: float, foot: float) -> float:
 
 
 @functools.lru_cache(maxsize=None)
-def squares(foot: float) -> Tuple[Square, ...]:
-    """What is built of the dome: whole low down, ragged toward its upper edge."""
+def squares(foot: float, complete: bool) -> Tuple[Square, ...]:
+    """What is built of the dome: all of it if `complete`, else whole low down and ragged toward its upper edge."""
     generator = random.Random(SQUARES_SEED)
     out = []
     count = int(foot // PANE) + 1
@@ -41,9 +41,12 @@ def squares(foot: float) -> Tuple[Square, ...]:
                 continue
             rise = height(math.hypot((i + 0.5) * PANE, (j + 0.5) * PANE), foot)
             chance = generator.random()
-            if rise > BUILT_RISE + FRAME_AHEAD:
+            if complete:
+                share = 1.0
+            elif rise > BUILT_RISE + FRAME_AHEAD:
                 continue
-            share = 0.99 if rise < 0.82 * BUILT_RISE else 0.7 if rise < BUILT_RISE else 0.15
+            else:
+                share = 0.99 if rise < 0.82 * BUILT_RISE else 0.7 if rise < BUILT_RISE else 0.15
             corners = tuple((a * PANE, b * PANE) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)))
             out.append(Square(corners, chance < share))
     return tuple(out)

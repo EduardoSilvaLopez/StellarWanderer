@@ -1,7 +1,8 @@
 """The still picture of the portal base, for the scanner: the base as in the hero view, with its ring at rest.
 
-It is drawn once per base and size, in software (flat colours, no texture, the faces sorted far to near), and kept: the
-scanner shows it without spinning, to keep the frame rate. The model is the one the 3D view draws
+It is drawn once per base and stage, in software (flat colours, no texture, the faces sorted far to near), and kept: the
+scanner shows it without spinning, to keep the frame rate. Drawing it takes long enough to be seen, so `main` has it
+made (`prepare`) as soon as there is a base to show, not when it is first scanned. The model is the one the 3D view draws
 (portal_base_shape.py), with the same light from the star.
 """
 
@@ -18,6 +19,7 @@ from .portal_base_grand import make_base_model
 VIEW_FROM = (1.1, -0.7, -3.2)
 VIEW_AT = (0.0, 0.0, -0.1)
 MARGIN = 0.08  # of the picture's size, round the base
+DRAWN_SIZE = 512  # pixels a side it is drawn at, then scaled to where it is shown
 PARTS = ('spinning_hull', 'hub', 'medium_hub', 'large_hub', 'walls', 'sides', 'side_plating', 'spokes', 'medium_hull',
          'medium_walls',
          'medium_panes', 'medium_sides', 'medium_side_plating', 'medium_spokes', 'large_hull', 'large_walls',
@@ -43,16 +45,26 @@ MATERIAL = {
 class PortalBaseHero:
     """Makes and keeps the pictures of the bases."""
 
-    _pictures: dict[tuple[int, int, int], pygame.Surface] = {}  # the base grows: its picture follows its size
+    _drawn: dict[tuple[int, int], pygame.Surface] = {}  # the base grows: its picture follows its stage
+    _scaled: dict[tuple[int, int, int], pygame.Surface] = {}
+
+    @staticmethod
+    def prepare(base) -> bool:
+        """Draws the picture of `base` (None: a system without one) if it is not made yet; whether it did."""
+        if base is None or (base.seed, base.stage) in PortalBaseHero._drawn:
+            return False
+        PortalBaseHero._drawn[(base.seed, base.stage)] = PortalBaseHero._draw(base, DRAWN_SIZE)
+        return True
 
     @staticmethod
     def picture(base, size: int) -> pygame.Surface:
-        """The picture of `base` in a `size` x `size` square, transparent where there is no base. Made the first
-        time."""
-        key = (base.seed, size, base.stage)
-        if key not in PortalBaseHero._pictures:
-            PortalBaseHero._pictures[key] = PortalBaseHero._draw(base, size)
-        return PortalBaseHero._pictures[key]
+        """The picture of `base` in a `size` x `size` square, transparent where there is no base."""
+        key = (base.seed, base.stage, size)
+        if key not in PortalBaseHero._scaled:
+            PortalBaseHero.prepare(base)
+            drawn = PortalBaseHero._drawn[(base.seed, base.stage)]
+            PortalBaseHero._scaled[key] = pygame.transform.smoothscale(drawn, (size, size))
+        return PortalBaseHero._scaled[key]
 
     @staticmethod
     def _draw(base, size: int) -> pygame.Surface:

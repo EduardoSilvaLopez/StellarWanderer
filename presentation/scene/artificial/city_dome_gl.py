@@ -1,5 +1,5 @@
 """Draws what a domed city basement (universe/artifacts/settlements/city_basement.py) has besides its floor, walls and
-streets (city_basement_gl.py): the unfinished glass dome on the wall, the lamps of the street to the tunnel and the
+streets (city_basement_gl.py): the glass dome on the wall, the lamps of the street to the tunnel and the
 laser turrets round the rim. Near, in the basement's frame; far, the same again in the terrain's far pass, curved away
 with the ground. The glass and its frame go last, as what is behind them shows through. The glass casts no shadow:
 the frame does, as beams (`cast`), which are never seen.
@@ -185,7 +185,7 @@ class CityDomeGl:
         glass: List[Point] = []
         ribs: List[Point] = []
         drawn = set()
-        for square in city_dome.squares(foot):
+        for square in city_dome.squares(foot, basement.complete):
             corners = square.corners
             if square.glazed:
                 glass += [point(*c) for c in corners]

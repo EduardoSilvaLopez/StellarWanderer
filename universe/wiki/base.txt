@@ -9,5 +9,6 @@ THE PORTAL BASE
 
 - Portal bases offer largely the same services than outposts, and more.
 
-[[- The Ringmaster runs the whole system, not only the base, until it can stand alone. Then majors are elected, the portal base becomes a defence base and a Commander relieves the Ringmaster. The base grows from a first chamber built while the ring travels between the stars.
-- Protection in a portal base must think "the horrible": terrorist attacks, or a civil war with United Diversity or The Shining Throne.]]
+- The Ringmaster runs the whole system, not only the base, until it can stand alone. Then majors are elected, the portal base becomes a defence base and a Commander relieves the Ringmaster. The base grows from a first chamber built while the ring travels between the stars.
+
+- Protection in a portal base must think "the horrible": terrorist attacks, or a civil war with United Diversity or The Shining Throne.

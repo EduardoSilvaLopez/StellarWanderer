@@ -54,20 +54,24 @@ class SectorMaps:
     sectors_a_side: int = 0
     tunnel_columns: int = 0
     tunnel_sectors: int = 1
+    dock_tunnel_sectors: int = 0  # and its columns: when the Dock Tunnel differs from the other (0: it does not)
+    dock_tunnel_columns: int = 0
+    vault_tunnel_sectors: int = 0  # the same for the Vault Tunnel
     quarters: bool = False  # the map first shows the quarters
     builders_sectors: int = 0  # along the Builders' tunnel
+    builders_west: int = 0  # of them, in the Western Quarter, when layered (the rest are the Eastern's)
     # the Docks go deeper, the Vault has four quarters of slabs, and every tunnel sector is one side of its tunnel
     layered: bool = False
 
 
 SECTOR_LAYOUTS: Dict[int, SectorMaps] = {
     7: SectorMaps(4, split=True), 8: SectorMaps(4, split=True, tunnel_columns=5),
-    9: SectorMaps(sectors_a_side=4, tunnel_columns=5),
-    10: SectorMaps(sectors_a_side=8, tunnel_columns=5, tunnel_sectors=4)}
+    9: SectorMaps(sectors_a_side=3, tunnel_columns=5, dock_tunnel_sectors=2, dock_tunnel_columns=4),
+    10: SectorMaps(sectors_a_side=8, tunnel_columns=5, tunnel_sectors=4, vault_tunnel_sectors=2)}
 SECTOR_LAYOUTS[11] = SectorMaps(sectors_a_side=8, tunnel_columns=5, tunnel_sectors=8, quarters=True,
-                                builders_sectors=16)
+                                builders_sectors=11)
 SECTOR_LAYOUTS[12] = SectorMaps(sectors_a_side=16, tunnel_columns=5, tunnel_sectors=8, quarters=True,
-                                builders_sectors=24, layered=True)
+                                builders_sectors=18, builders_west=10, layered=True)
 
 
 # A sector of a Vault of many: a rectangle of blocks with the deep pit along its inner side, drawn as a north one and
@@ -81,7 +85,7 @@ class VaultSector:
     wall: float  # the thickness of the rock at an end of the Vault
 
 
-SECTOR_SHAPES: Dict[int, VaultSector] = {4: VaultSector(600.0, 3, 3, 230.0, 36.0),
+SECTOR_SHAPES: Dict[int, VaultSector] = {3: VaultSector(800.0, 3, 3, 230.0, 36.0),
                                          8: VaultSector(300.0, 2, 5, 240.0, 22.0)}
 SECTOR_HEIGHT = 600.0
 SECTOR_STREETS = 2  # along the rock, each with a row of buildings on either side
@@ -101,6 +105,7 @@ HALF_COLUMN = 110.0
 HALF_ROCK = 40.0
 HALF_LABEL_Y = (264.0, 455.0)  # of the numbers of the north and the south row
 SPLIT_NAME_SIZE = 24  # the smaller names on the maps
+SMALLEST_NAME_SIZE = 14  # of a name made smaller to fit its place
 # A tunnel sector: a long thin pit, with rock and buildings on both sides. An open end goes on into the next sector.
 LONG_BOX: Box = (0.0, 0.0, 1200.0, 250.0)
 LONG_PIT = (106.0, 144.0)  # its top and bottom
@@ -132,7 +137,7 @@ BUILDERS_PART = 120.0  # a sector on the Builders Quarter's map
 SLAB_CELL = (100.0, 170.0)
 BUILDERS_CELL = (100.0, 140.0)
 MIDDLE_LAYER: Box = (750.0, 410.0, 1050.0, 710.0)
-LOWER_LAYER: Box = (1250.0, 460.0, 1450.0, 660.0)
+LOWER_LAYER: Box = (1150.0, 410.0, 1450.0, 710.0)  # as big as the Middle
 DOCKS_SQUARE: Box = (0.0, 0.0, 600.0, 600.0)
 # The south sector of the Docks, and a sector of a Vault with quarters (a square: the north ones drawn, the south ones
 # mirrored), each 5 blocks by 2.
@@ -237,12 +242,25 @@ class HavenMap:
         self._lit = None
         self._edges = {}
 
+    def _tunnel_parts(self, name: str) -> int:
+        """The sectors of the tunnel `name`."""
+        if name == 'Builders':
+            return self.sectors.builders_sectors
+        own = self.sectors.dock_tunnel_sectors if name == 'Dock Tunnel' else self.sectors.vault_tunnel_sectors
+        return own or self.sectors.tunnel_sectors
+
+    def _tunnel_columns(self) -> int:
+        """The columns of blocks of the tunnel sector opened."""
+        if self.view.startswith('Dock Tunnel') and self.sectors.dock_tunnel_columns:
+            return self.sectors.dock_tunnel_columns
+        return self.sectors.tunnel_columns
+
     def _tunnel_ends(self) -> Optional[Tuple[bool, bool]]:
         """Whether the west and the east end of the tunnel sector opened are open, None if the view is no tunnel's."""
         name, _, number = self.view.partition('-')
         number = number.lstrip('NS')
         ends = LONG_OPEN_ENDS.get(name)
-        parts = self.sectors.builders_sectors if name == 'Builders' else self.sectors.tunnel_sectors
+        parts = self._tunnel_parts(name)
         if ends is not None and number and int(number) < parts:
             return True, True
         return ends
@@ -257,9 +275,14 @@ class HavenMap:
 
     def _docks_sector(self) -> Tuple[Box, Tuple[int, int]]:
         """The drawing of the sector of the Docks opened, and the columns and rows of its blocks."""
-        if self.view == 'Docks-S' or self.view.startswith('Docks Middle'):
+        if self.view == 'Docks-S' or self.view.startswith(('Docks Middle', 'Docks Lower')):
             return DOCKS_SOUTH, TEN_BLOCKS
         return DOCKS_SQUARE, (3, 3)
+
+    def _builders_part(self) -> Tuple[int, int]:
+        """Of a layered haven's Builders: the sectors before the quarter shown on its tunnel, and how many it has."""
+        west = self.sectors.builders_west
+        return (0, west) if self.view == BUILDERS_QUARTERS[0] else (west, self.sectors.builders_sectors - west)
 
     def _vault_parts(self) -> Tuple[int, int]:
         """The columns and rows of the blocks of a sector of a Vault with quarters: a slab stands on its end."""
@@ -290,7 +313,7 @@ class HavenMap:
                 width, height = SLAB_CELL
                 return -60.0, -30.0, 4 * width + 60, len(VAULT_ROWS) * height + 30
             width, height = BUILDERS_CELL
-            return -60.0, -90.0, self.sectors.builders_sectors // 2 * width + 60, 2 * height + 40
+            return -60.0, -90.0, self._builders_part()[1] * width + 60, 2 * height + 40
         if self.view == 'Docks Quarter':
             return -40.0, -60.0, DOCK_SIDE + self.sectors.tunnel_sectors * DOCK_PART + 40, DOCK_SIDE + 60
         if self.view == 'Vault Quarter':
@@ -327,16 +350,17 @@ class HavenMap:
                       for row, ns in enumerate('NS') for k in range(self.sectors.tunnel_sectors)]
             x0, y0, x1, y1 = MIDDLE_LAYER
             middle = (y0 + y1) / 2
+            lx0, ly0, lx1, ly1 = LOWER_LAYER
+            lower = (ly0 + ly1) / 2
             return [*upper, *tunnel, ('Docks Middle-N', (x0, y0, x1, middle)), ('Docks Middle-S', (x0, middle, x1, y1)),
-                    ('Docks Lower', LOWER_LAYER)]
+                    ('Docks Lower-N', (lx0, ly0, lx1, lower)), ('Docks Lower-S', (lx0, lower, lx1, ly1))]
         if self.view in VAULT_QUARTERS:
             width, height = SLAB_CELL
             first = 4 * VAULT_QUARTERS.index(self.view)
             return [(f'Vault-{side}{first + k + 1}', (k * width, row * height, (k + 1) * width, (row + 1) * height))
                     for row, side in enumerate(VAULT_ROWS) for k in range(4)]
         width, height = BUILDERS_CELL
-        along = self.sectors.builders_sectors // 2
-        first = along * BUILDERS_QUARTERS.index(self.view)
+        first, along = self._builders_part()
         return [(f'Builders-{ns}{first + k + 1}', (k * width, row * height, (k + 1) * width, (row + 1) * height))
                 for row, ns in enumerate('NS') for k in range(along)]
 
@@ -369,8 +393,8 @@ class HavenMap:
                     ('Dock Tunnel' if own else 'Vault-West', west_tunnel), ('Vault-East', (middle, y0, x1, y1)),
                     ('Vault Tunnel' if own else 'Vault-East', east_tunnel)]
         boxes = [('Docks', GENERAL_DOCKS)]
-        parts = self.sectors.tunnel_sectors
         for name, (left, top, right, bottom) in (('Dock Tunnel', west_tunnel), ('Vault Tunnel', east_tunnel)):
+            parts = self._tunnel_parts(name)
             length = (right - left) / parts
             boxes += [(f'{name}-{k + 1}' if parts > 1 else name,
                        (left + k * length, top, left + (k + 1) * length, bottom)) for k in range(parts)]
@@ -404,7 +428,7 @@ class HavenMap:
 
     def _long_blocks(self) -> List[Tuple[str, Box]]:
         """The blocks of a tunnel that is a sector: its north row and its south row, both from west to east."""
-        columns = self.sectors.tunnel_columns
+        columns = self._tunnel_columns()
         width = (LONG_BOX[2] - LONG_BOX[0]) / columns
         axis = sum(LONG_PIT) / 2
         name = self.view
@@ -488,7 +512,7 @@ class HavenMap:
             across = self.sectors.sectors_a_side
             docks = self.view.startswith('Docks')
             sector = docks or bool(across) and self.view.startswith('Vault-')
-            big = docks or across == 4
+            big = docks or across == 3
             size = (SECTOR_NAME_SIZE if big else SPLIT_NAME_SIZE) if sector else LABEL_SIZE
             label = title_font(size).render(number, True, TEXT_COLOR)
             centred = label.get_rect(center=(plan.left + at[0], plan.top + at[1]))
@@ -538,7 +562,7 @@ class HavenMap:
         if self.view in ('Vault-West', 'Vault-East'):
             columns, heights = self.sectors.pit_columns, HALF_LABEL_Y
         elif self._tunnel_ends() is not None and not self.sectors.layered:
-            columns, heights = self.sectors.tunnel_columns, LONG_LABEL_Y
+            columns, heights = self._tunnel_columns(), LONG_LABEL_Y
         else:
             return labels
         rows = [self._px(0.0, y)[1] for y in heights]  # the pit's numbers stand clear of the buildings at it
@@ -705,7 +729,7 @@ class HavenMap:
                 self._city(surface, box, random.Random(seeds.derive(self.seed, 'docks', 1)))
             self._box(surface, box, None, LINE, 3)
             core = ('NW' if layered else 'N') if name == 'Docks' else ''
-            short = core or ('' if name == 'Docks Lower' else name.rpartition('-')[2])
+            short = core or name.rpartition('-')[2]
             if short:
                 self._text(surface, short, _centre(box), SECTOR_NAME_SIZE, name == 'Docks')
         self._text(surface, 'Docks', (DOCK_SIDE / 2, -32.0), SECTOR_NAME_SIZE)
@@ -760,7 +784,7 @@ class HavenMap:
     def _render_builders_side(self, surface: pygame.Surface) -> None:
         """One of the two Builders' quarters: a length of the tunnel, a sector on each side."""
         width, height = BUILDERS_CELL
-        full = self.sectors.builders_sectors // 2 * width
+        full = self._builders_part()[1] * width
         west = self.view == BUILDERS_QUARTERS[0]
         self._dashed(surface, (-60.0, height), (0.0, height))
         if west:  # the tunnel goes on into the other quarter
@@ -891,17 +915,32 @@ class HavenMap:
             names += [(short, box, SECTOR_NAME_SIZE) for short, box in self._general_vault_sectors()]
             names.append(('Vault', (x0, y0 - 72, x1, y0), SECTOR_NAME_SIZE))  # the title of the sectors, above them
             for name, box in zip(('Dock Tunnel', 'Vault Tunnel'), tunnels):
-                if self.sectors.tunnel_sectors == 1:
+                parts = self._tunnel_parts(name)
+                if parts == 1:
                     names.append((name, box, SPLIT_NAME_SIZE))
                     continue
                 names.append((name, (box[0], box[1] - 60, box[2], box[1]), SPLIT_NAME_SIZE))  # the title of the parts
-                length = (box[2] - box[0]) / self.sectors.tunnel_sectors
-                for k in range(self.sectors.tunnel_sectors):
+                length = (box[2] - box[0]) / parts
+                for k in range(parts):
                     part = (box[0] + k * length, box[1], box[0] + (k + 1) * length, box[3])
                     names.append((str(k + 1), part, SPLIT_NAME_SIZE))
+        def fitted(name: str, box: Box, size: int) -> int:
+            """The size of `name` that fits the width of its place, the requested one if it does."""
+            while size > SMALLEST_NAME_SIZE and title_font(size).size(name)[0] > self._rect(box).width - 16:
+                size -= 2
+            return size
+
+        # the numbers of a kind of sector are all of one size, the smallest that fits the narrowest
+        numbers = {size: min(fitted(name, box, size) for name, box, other in names if len(name) <= 3 and other == size)
+                   for size in {size for name, _, size in names if len(name) <= 3}}
         for name, box, size in names:
-            label = title_font(size).render(name, True, TEXT_COLOR)
+            room = self._rect(box).width - 16
+            label = title_font(numbers[size] if len(name) <= 3 else fitted(name, box, size)).render(
+                name, True, TEXT_COLOR)
             at = label.get_rect(center=self._px(*_centre(box)))
+            if label.get_width() > room:  # still too long: above its place, like a title, on the side with room
+                at.midbottom = self._px(_centre(box)[0], box[1] - 6)
+                at.left = self._rect(box).left
             if name == 'Docks':
                 pygame.draw.rect(surface, PIT_FILL, at.inflate(16, 8))  # readable over the buildings
             surface.blit(label, at)
@@ -1057,7 +1096,7 @@ class HavenMap:
 
     def _render_long(self, surface: pygame.Surface) -> None:
         """A tunnel that is a sector: rock, two rows of buildings and a street on each side of its pit."""
-        columns = self.sectors.tunnel_columns
+        columns = self._tunnel_columns()
         x0, y0, x1, y1 = LONG_BOX
         pit_top, pit_bottom = LONG_PIT
         ends = self._tunnel_ends()

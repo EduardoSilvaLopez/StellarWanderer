@@ -32,6 +32,7 @@ RADIUS = 5000.0           # m: 10 km across
 DEPTH = 20.0              # m, below the natural ground at the centre of the basement
 STREETS_FROM_SIZE = 11
 DOME_FROM_SIZE = 12
+DOME_COMPLETE_FROM_SIZE = 13
 WALL_THICKNESS = 10.0     # m, inward from the rim, from DOME_FROM_SIZE
 TUNNEL_STREET = 16.0      # m, the width of the street to the tunnel
 LAMP_STEP = 40.0          # m between two lamps of a side
@@ -82,6 +83,7 @@ class CityBasement:
     tunnel: float
     streets: Tuple[Street, ...] = ()
     domed: bool = False
+    complete: bool = False    # the dome, if any
     lamps: Tuple[Tuple[float, float], ...] = ()
     lasers: Tuple[Laser, ...] = ()
 
@@ -114,7 +116,8 @@ class CityBasement:
             return CityBasement(pit, holes, tunnel, streets)
         holes, streets = _town(pit, vault, True)
         road, lamps = _tunnel_street(pit, tunnel)
-        return CityBasement(pit, holes, tunnel, streets + road, True, lamps, _lasers(pit, seed, tunnel))
+        return CityBasement(pit, holes, tunnel, streets + road, True, size >= DOME_COMPLETE_FROM_SIZE, lamps,
+                            _lasers(pit, seed, tunnel))
 
 
 def _town(pit: Pit, vault: Pit, rounded: bool) -> Tuple[Tuple[MetroEntrance, ...], Tuple[Street, ...]]:

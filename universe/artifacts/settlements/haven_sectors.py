@@ -27,25 +27,29 @@ LIST_SECONDS = 0.012  # of making a list's people in one call: a block has too m
 TEMPLATE_SECTORS: Dict[int, Tuple[Tuple[str, int], ...]] = {
     7: (('Vault-West', 9), ('Vault-East', 9)),
     8: (('Vault-West', 8), ('Vault-East', 8), ('Dock Tunnel', 10), ('Vault Tunnel', 10)),
-    # each half of the Vault is now four sectors, in a north and a south row; the old halves are N2 and N3
-    9: (('Vault-N2', 9), ('Vault-N3', 9), ('Dock Tunnel', 10), ('Vault Tunnel', 10), ('Vault-N1', 9), ('Vault-N4', 9),
-        ('Vault-S1', 9), ('Vault-S2', 9), ('Vault-S3', 9), ('Vault-S4', 9)),
-    # each Vault sector is halved and each tunnel is four: a size-9 sector keeps its place in the order, so its people
-    # stay in the half nearer the middle, or in the part of its tunnel next to the Vault
+    # the Vault is six sectors, in a north and a south row, the old halves N1 and N3; the Dock Tunnel is two, the old
+    # one the part next to the Vault
+    9: (('Vault-N1', 9), ('Vault-N3', 9), ('Dock Tunnel-2', 8), ('Vault Tunnel', 10), ('Vault-N2', 9),
+        ('Vault-S1', 9), ('Vault-S2', 9), ('Vault-S3', 9), ('Dock Tunnel-1', 8)),
+    # the Vault is eight sectors a side, the Dock Tunnel four and the Vault Tunnel two (templates left out, not
+    # taken away: 13 are added). A size-9 sector keeps its place in the order, so its people stay where the new
+    # sector covers its middle, or in the part of its tunnel next to the Vault (the Docks, for the Dock Tunnel's new one)
     10: tuple((name, 10) for name in (
-        'Vault-N4', 'Vault-N5', 'Dock Tunnel-4', 'Vault Tunnel-1', 'Vault-N2', 'Vault-N7',
-        'Vault-S2', 'Vault-S4', 'Vault-S5', 'Vault-S7',
-        'Dock Tunnel-1', 'Dock Tunnel-2', 'Dock Tunnel-3', 'Vault Tunnel-2', 'Vault Tunnel-3', 'Vault Tunnel-4',
-        'Vault-N1', 'Vault-N3', 'Vault-N6', 'Vault-N8', 'Vault-S1', 'Vault-S3', 'Vault-S6', 'Vault-S8'))}
+        'Vault-N2', 'Vault-N7', 'Dock Tunnel-4', 'Vault Tunnel-1', 'Vault-N4', 'Vault-S2', 'Vault-S4', 'Vault-S7',
+        'Dock Tunnel-1',
+        'Dock Tunnel-2', 'Dock Tunnel-3', 'Vault Tunnel-2',
+        'Vault-N1', 'Vault-N3', 'Vault-N5', 'Vault-N6', 'Vault-N8', 'Vault-S1', 'Vault-S3', 'Vault-S5', 'Vault-S6',
+        'Vault-S8'))}
 # The quarters come: each size-10 sector keeps its place in the order, as the Vault's half beside the pit, the part of
-# the Dock Tunnel next to the Vault and the start of the Builders Quarter (the Vault Tunnel)
+# the Dock Tunnel next to the Vault and the start of the Builders Quarter (the Vault Tunnel). The Builders Quarter has
+# 11 sectors, not 16: templates not added, 30 are.
 TEMPLATE_SECTORS[11] = tuple(
     (name, 10) for name in [
-        'Vault-CN4', 'Vault-CN5', 'Dock Tunnel-8', 'Builders-1', 'Vault-CN2', 'Vault-CN7', 'Vault-CS2', 'Vault-CS4',
-        'Vault-CS5', 'Vault-CS7', 'Dock Tunnel-5', 'Dock Tunnel-6', 'Dock Tunnel-7', 'Builders-2', 'Builders-3',
-        'Builders-4', 'Vault-CN1', 'Vault-CN3', 'Vault-CN6', 'Vault-CN8', 'Vault-CS1', 'Vault-CS3', 'Vault-CS6',
-        'Vault-CS8', 'Docks-S'] + [f'Vault-{side}{number}' for side in 'NS' for number in range(1, 9)]
-    + [f'Dock Tunnel-{number}' for number in range(1, 5)] + [f'Builders-{number}' for number in range(5, 17)])
+        'Vault-CN2', 'Vault-CN7', 'Dock Tunnel-8', 'Builders-1', 'Vault-CN4', 'Vault-CS2', 'Vault-CS4', 'Vault-CS7',
+        'Dock Tunnel-5', 'Dock Tunnel-6', 'Dock Tunnel-7', 'Builders-2', 'Vault-CN1', 'Vault-CN3', 'Vault-CN5',
+        'Vault-CN6', 'Vault-CN8', 'Vault-CS1', 'Vault-CS3', 'Vault-CS5', 'Vault-CS6', 'Vault-CS8',
+        'Docks-S'] + [f'Vault-{side}{number}' for side in 'NS' for number in range(1, 9)]
+    + [f'Dock Tunnel-{number}' for number in range(1, 5)] + [f'Builders-{number}' for number in range(3, 12)])
 
 
 def _heir(name: str) -> str:
@@ -60,15 +64,16 @@ def _heir(name: str) -> str:
     return f"{tunnel}-N{number_text}"
 
 
-# The Docks grow deeper, the Vault's sectors are cut into slabs and both tunnels get a south side. The sectors of size 11
-# come first, in their order, then the new ones.
+# The Docks grow deeper (the Middle and the Lower Layer are each two sectors), the Vault's sectors are cut into slabs and
+# both tunnels get a south side. The Builders are 18 sectors a side (10 in the Western Quarter, 8 in the Eastern), 71
+# templates are added in all, not 77. The sectors of size 11 come first, in their order, then the new ones.
 _HEIRS = [_heir(name) for name, _ in TEMPLATE_SECTORS[11]]
-_NEW = (['Docks-NE', 'Docks-SE', 'Docks Middle-N', 'Docks Middle-S', 'Docks Lower']
+_NEW = (['Docks-NE', 'Docks-SE', 'Docks Middle-N', 'Docks Middle-S', 'Docks Lower-N', 'Docks Lower-S']
         + [f'Dock Tunnel-S{number}' for number in range(1, 9)]
         + [name for side in ('N', 'CN', 'CS', 'S') for number in range(1, 17)
            if (name := f'Vault-{side}{number}') not in _HEIRS]
-        + [f'Builders-N{number}' for number in range(17, 25)] + [f'Builders-S{number}' for number in range(1, 25)])
-_SQUARE_DOCKS = ('Docks-NE', 'Docks-SW', 'Docks-SE', 'Docks Lower')  # 3 x 3 blocks
+        + [f'Builders-N{number}' for number in range(12, 19)] + [f'Builders-S{number}' for number in range(1, 19)])
+_SQUARE_DOCKS = ('Docks-NE', 'Docks-SW', 'Docks-SE')  # 3 x 3 blocks
 TEMPLATE_SECTORS[12] = tuple((name, 9 if name in _SQUARE_DOCKS else 10) for name in _HEIRS + _NEW)
 LAST_HAVEN_SIZE = 12
 
