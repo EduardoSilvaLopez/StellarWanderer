@@ -1,4 +1,4 @@
-"""A prototype of the identity step of a societal template (temp/ideas/megapolis_generation_plan.md): the Persons of
+"""A prototype of the identity step of a societal template (common/design/megapolis_generation.md): the Persons of
 one block of a sector, made from the template's compact record (tools/template_format.py) and the sector's seed. Run
 from the project root, with a file made by `template_format export`:
 

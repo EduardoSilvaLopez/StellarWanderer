@@ -1,4 +1,4 @@
-"""The compact record of a societal template (temp/ideas/megapolis_generation_plan.md): a society replayed once, by a
+"""The compact record of a societal template (common/design/megapolis_generation.md): a society replayed once, by a
 tool, and kept as arrays of numbers so that it can be read at any date without replaying it. It holds what drove the
 society's choices (sex, a few traits, parents, couples, jobs, when each person lived here), not names or looks: the
 people are made again from a sector's seed (sector.py). Dates are days from the template's first day.

@@ -19,4 +19,4 @@ Authorities: an outpost has an elected Coordinator; a settlement large enough fo
 Every settlement celebrates its Happy Founding, and the Happy star of its system.
 
 Model for population:
-megapolis_generation_plan.md (in design when ready, until then in ideas)
+common/design/megapolis_generation.md

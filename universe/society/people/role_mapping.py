@@ -1,4 +1,4 @@
-"""Gives the people of a sector the roles their settlement leans to (temp/ideas/megapolis_generation_plan.md). A
+"""Gives the people of a sector the roles their settlement leans to (common/design/megapolis_generation.md). A
 template draws roles by frequency alone, the same in every sector, while a haven's focus fades too fast to matter beyond
 its core. So the role of each job in the record is relabelled when it is read, within a group of roles that need the
 same schooling, by the weights the settlement already gives its roles. The janitors, builders and teachers (the

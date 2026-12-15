@@ -1,4 +1,4 @@
-"""A sector of a big settlement (temp/ideas/megapolis_generation_plan.md): about 10,000 people read from a societal
+"""A sector of a big settlement (common/design/megapolis_generation.md): about 10,000 people read from a societal
 template's record (template_record.py) instead of replayed. Nobody is stored: each template person has a seed of the
 sector, a list shows names only, and the full Person is made, by the game's own `Person.from_life`, for the one the
 pilot speaks to. The sector opens at its founding (not before the template's start), already some years into its

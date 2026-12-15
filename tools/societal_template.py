@@ -1,4 +1,4 @@
-"""A prototype of a societal template (temp/ideas/megapolis_generation_plan.md): one quarter run with the game's own
+"""A prototype of a societal template (common/design/megapolis_generation.md): one quarter run with the game's own
 staffing and residents code from the cut-off to the end, to measure its growth and its migration before anything is
 built on them. Run from the project root:
 

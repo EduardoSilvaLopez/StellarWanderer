@@ -1,4 +1,4 @@
-"""A prototype of the compact record of a societal template (temp/ideas/megapolis_generation_plan.md): what a template
+"""A prototype of the compact record of a societal template (common/design/megapolis_generation.md): what a template
 keeps of a replayed society so that it can be read at any date without replaying it, as arrays of numbers. Run from the
 project root:
 

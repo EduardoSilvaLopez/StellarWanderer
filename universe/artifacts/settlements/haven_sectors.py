@@ -1,4 +1,4 @@
-"""The sectors of a haven made from a societal template (temp/ideas/megapolis_generation_plan.md): the Docks are the
+"""The sectors of a haven made from a societal template (common/design/megapolis_generation.md): the Docks are the
 replayed core, and the template people live in the other sectors, the Vault's and the tunnels' (TEMPLATE_SECTORS). A
 sector is founded when the haven first reaches a size that has it. The Stroll asks for the people of a block here
 (`people`), which are made on demand and kept for the hour, as the staff's list is. A sector is made from one of its

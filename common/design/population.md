@@ -40,7 +40,7 @@ The core (the Docks) of a haven grows with its people, not with its size (user, 
 - Measured from size 7 reached in 630 (one haven, galaxy 987654321): about 240 people after
   11 years, 440 after 35, 650 after 70, 1,000 after 120 and 1,340 after 170. That is about 1.2% a year, the natural
   rate, and few leave for want of work (93 in all).
-- The template sectors are the growth of a haven (`temp/ideas/megapolis_generation_plan.md`).
+- The template sectors are the growth of a haven (`common/design/megapolis_generation.md`).
 
 `python -m tools.haven_growth N` gives how long the history holds a haven at size N.
 
