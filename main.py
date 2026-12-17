@@ -5,8 +5,8 @@ Controls:
     Keypad -   step back down, no slower than 1 s/s
     W/X        thrust forward/backward
     A/D        thrust left/right
-    Numpad 8/2 pitch up/down (unbound only)
-    Numpad 4/6 yaw left/right
+    Numpad 8/2 pitch down/up (unbound), thrust down/up (bound), or - and ` on a Spanish keyboard
+    Numpad 4/6 yaw left/right, or ñ and ç on a Spanish keyboard
     Q/E        roll left/right
     S          brake (linear and rotational)
     SPACE      switch the scanner beam on (heats a targeted rock, collects ore from a targeted mine); with the scoop
@@ -90,6 +90,12 @@ FRAME_MARGIN = 0.004  # s of each frame left free after the staff's preparation,
 EPOCH = gem.GameEnvironment.EPOCH
 # the keyboard while the settlement screen is open: no key is held, so the ship is not flown
 NO_KEYS = defaultdict(bool)
+# The Spanish keyboard has no numpad: these keys also steer the ship, as the numpad keys they stand for (the numpad
+# keys still work).
+NUMPAD_2_ALIAS = pygame.K_BACKQUOTE  # `
+NUMPAD_4_ALIAS = 241  # ñ
+NUMPAD_6_ALIAS = 231  # ç
+NUMPAD_8_ALIAS = pygame.K_MINUS  # -
 
 
 def center_window_on_screen(window_title: str, window_size: Tuple[int, int]) -> None:
@@ -621,19 +627,19 @@ def main() -> None:
         assisted = in_orbit or ship.navigation.travel is not None  # S then only stops the turns
 
         if player.time_scale == 1:  # Yaw, pitch, roll only at x1: disabled when faster.
-            # Yaw: Numpad 4 (left) and 6 (right)
+            # Yaw: Numpad 4 (left) and 6 (right), or ñ and ç
             ship.attitude.update_yaw(
                 delta_game_seconds,
-                1 if keys[pygame.K_KP_4] else 0,
-                1 if keys[pygame.K_KP_6] else 0,
+                1 if keys[pygame.K_KP_4] or keys[NUMPAD_4_ALIAS] else 0,
+                1 if keys[pygame.K_KP_6] or keys[NUMPAD_6_ALIAS] else 0,
                 keys[pygame.K_s]
             )
 
-            # Pitch: Numpad 2 (nose up) and 8 (nose down)
+            # Pitch: Numpad 2 (nose up) and 8 (nose down), or ` and -
             ship.attitude.update_pitch(
                 delta_game_seconds,
-                1 if keys[pygame.K_KP_2] else 0,
-                1 if keys[pygame.K_KP_8] else 0,
+                1 if keys[pygame.K_KP_2] or keys[NUMPAD_2_ALIAS] else 0,
+                1 if keys[pygame.K_KP_8] or keys[NUMPAD_8_ALIAS] else 0,
                 keys[pygame.K_s]
             )
 
@@ -661,7 +667,8 @@ def main() -> None:
         if assist_thrust is None:
             assist_thrust_given = False
             right_input = 1 if keys[pygame.K_d] else (-1 if keys[pygame.K_a] else 0)
-            up_input = (1 if keys[pygame.K_KP_8] else (-1 if keys[pygame.K_KP_2] else 0)) if ship.is_bound else 0
+            up_input = (1 if keys[pygame.K_KP_2] or keys[NUMPAD_2_ALIAS]
+                        else (-1 if keys[pygame.K_KP_8] or keys[NUMPAD_8_ALIAS] else 0)) if ship.is_bound else 0
             forward_input = 1 if keys[pygame.K_w] else (-1 if keys[pygame.K_x] else 0)
         else:
             assist_thrust_given = any(assist_thrust)
@@ -673,13 +680,16 @@ def main() -> None:
         frame_watch.mark('navigation')
         thrusting = (
             assist_thrust_given or travel_brake or translating
-            or (ship.is_bound and (keys[pygame.K_KP_8] or keys[pygame.K_KP_2]))
+            or (ship.is_bound and (keys[pygame.K_KP_8] or keys[NUMPAD_8_ALIAS]
+                                   or keys[pygame.K_KP_2] or keys[NUMPAD_2_ALIAS]))
             or (keys[pygame.K_s] and not assisted and ship.navigation.has_motion_to_brake()))
         # the hull's hum: a thrust key held, or the brake while there is motion to brake
         audio.set_loop('thrust', thrusting)
         rotating = player.time_scale == 1 and (
-            keys[pygame.K_KP_4] or keys[pygame.K_KP_6] or keys[pygame.K_e] or keys[pygame.K_q]
-            or (not ship.is_bound and (keys[pygame.K_KP_2] or keys[pygame.K_KP_8]))
+            keys[pygame.K_KP_4] or keys[NUMPAD_4_ALIAS] or keys[pygame.K_KP_6] or keys[NUMPAD_6_ALIAS]
+            or keys[pygame.K_e] or keys[pygame.K_q]
+            or (not ship.is_bound and (keys[pygame.K_KP_2] or keys[NUMPAD_2_ALIAS]
+                                       or keys[pygame.K_KP_8] or keys[NUMPAD_8_ALIAS]))
             or (assisted and keys[pygame.K_s]
                 and any((ship.attitude.yaw_rate, ship.attitude.pitch_rate, ship.attitude.roll_rate))))
         # the same hum, softer: yaw, pitch (numpad 2/8 thrust while bound) or roll key held, or S stopping them in

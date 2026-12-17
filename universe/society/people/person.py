@@ -85,6 +85,16 @@ def _pick_name(my_random: random.Random, file_name: str) -> str:
     return my_random.choice(names) if names else ''
 
 
+def seeded_first_name(seed: int) -> str:
+    """A first name drawn from the seed alone, in a language by its weight. For a name that must not wait for the staff
+    replay, which would loop back to the names it is building (a city's name)."""
+    my_random = random.Random(seed)
+    languages: list[str] = list(LANGUAGE_WEIGHTS)
+    language: str = my_random.choices(languages, weights=[LANGUAGE_WEIGHTS[name] for name in languages])[0]
+    gender: str = 'male' if my_random.random() < 0.5 else 'female'
+    return _pick_name(my_random, f'{language}_{gender}_names.txt')
+
+
 def _nudged(value: float, change: float) -> float:
     """
     A 'personality' trait (0 to 100) after `change`: if it moves to the extremes, it moves slower the nearer

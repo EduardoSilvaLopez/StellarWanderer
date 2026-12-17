@@ -2,72 +2,78 @@ More information in:
 https://docs.google.com/spreadsheets/d/133_SVh4LD7VqrFjkqI0FKpis4muumoG0LG3I1auNfCw/
 
 
-Alcoholic beverages: Vodka, gin, "vaser" (high-degree brandy from fruits), beer ("birra"). «They are made by the farmers ("the funky stuff").»
+Alcoholic beverages: Vodka, gin, "vaser" (high-degree brandy from fruits), beer ("birra"). They are brewed by the farmers.
 
-«Builders: They dig, drill, seal and pour the habitats: every wall of a settlement has passed through their hands. Each world is different for them (temperature, density, tectonics, pressure, composition), and the first thing a new team asks is in which worlds one has worked before. Dangers: radiation, storms, nanodust, landslides, pockets of gas, corrosion. Behind the covering people touch there are layers of carefully chosen isolation, with sensors and tubes of special materials, so some builders always remain in a settlement: they "listen to the walls" and seal and repair sections before anybody notices. Pilots travel along the lines, builders "make the dots". Others see them as romantic people who imagine the future and read the past from the walls; they work in groups like ants, pad in hand, with auriculars and ER glasses.»
+AR: Augmented Reality.
 
-«Bureaucrats: Requests, inspections, audits, complaints and project management, "the machine of the Community". Information goes up and down, and to the Ministry of Happiness. Every person has a file, and every file a stamp.»
+Builders: They dig, drill, seal and pour the habitats. Each world is different for them (temperature, density, tectonics, pressure, composition), and the first thing a new team asks is in which worlds one has worked before. Dangers: radiation, storms, nanodust, landslides, pockets of gas, corrosion. Behind the covering people touch there are layers of carefully chosen isolation, with sensors and tubes of special materials, so some builders always remain in a settlement: they "listen to the walls" and seal and repair sections before anybody notices. Some see them as romantic people who imagine the future and read the past from the walls; others see them as working "like ants", in groups, pad in hand, with auriculars and AR glasses.
+
+Bureaucrats: Requests, inspections, audits, complaints and project management, "the machine of the Community". Information goes up and down, and to the Ministry of Happiness. Every person has a file, and every file a stamp.
 
 Civil War: A war between humans. Note the difference with the PreDis term.
 
-«Communication officers: They belong to the Ministry of Protection, so they wear uniform. They talk with the ships and the other settlements, relay messages, spread tidings and protocol updates, and keep the digital signatures, the transponders and the autopilots tested. They detect smugglers by false transponder signals, obsolete keys or hack attempts. A quiet ship for an hour is normal ("shadowed"); for a day, something went wrong.»
+Communication officers: They belong to the Ministry of Protection, so they wear uniform. They talk with the ships and the other settlements, relay messages, spread tidings and protocol updates, and keep the digital signatures, the transponders and the autopilots tested. They detect smugglers by false transponder signals, obsolete keys or hack attempts. A quiet ship for an hour is normal ("shadowed"); for a day, something went wrong.
 
-«Coordinator: The elected authority of an outpost, a post for well-respected people. Settles disputes, removes obstacles, passes requests on to the portal base and brings back what it decides.»
+Coordinator: The elected authority of an outpost, a post for well-respected people. Settles disputes, removes obstacles, passes requests on to the portal base and brings back what the Ringmaster decides.
 
-«Credits: The currency of United Diversity, written with a symbol like a "c" with a slash. Contraband in Those-Who-Share.»
+Credits: Abbreviated with a Ȼ. Contraband in Those-Who-Share, regular cargo in The Shining Throne, currency of United Diversity.
 
-«Dockmasters: Responsible for the ships that land and their cargo: the pads, charging, checking the ships' status, maintenance, small repairs, sealing leaks.»
+Crime: There are crimes which people in Those-Who-Share have trouble understanding. From United Divesity:  counterfeiting, robbery, fraud, misleading advertising, insider trading and cartels. From The Shining Throne: duel break, disrespect, infidelity, pretension.
 
-«Domes: Mankind needed centuries to learn to make transparent domes; the first semi-transparent ones date from the third century PosDis. The smiths make them. A pilot who flies too near too fast is shot down: domes are fragile.»
+Dockmasters: Responsible for the ships that land and their cargo: the pads, charging, checking the ships' status, maintenance, small repairs, sealing leaks.
 
-Domouse(s): Species of mouse breed as pets. The fertile ones are controlled. «By the farmers.»
+Domes: Mankind needed centuries to learn to make transparent domes; the first semi-transparent ones date from the third century PosDis. The smiths make them. A pilot who flies too near too fast is stopped one way or another: domes are fragile.
 
-Drugs: Dope is known and used. «Pot ("in pots, hence the name") is grown by the farmers.»
+Domouse(s): Species of mouse breed as pets. The fertile ones are controlled by the farmers.
 
-Earthean Armed Forces: the only military organisation dedicated to the defense of the entire mankind against a new attack from the extraterrestrials, as opposed to a "civil war" between humans. Basically paid and staffed by United Diversity, Those-Who-Share provides them with top technology, including the only advanced nuclear weapons available. The Shining Throne provides them with amazingly trained officers and a thick network of resupply bases. «Their nukes only work if Those-Who-Share wants: it is dependence, not generosity. "Never Against Humans" is their slogan; using them against humans would be "the Horror", as the old Saganists said. They are heavily influenced by Militarism, and their job is "to think the unthinkable" (the Reeturn). Many Sikhs serve in them.»
+Drugs: Dope is known and used. Marihuana, called pot ("because it grows in pots") is grown by the farmers.
 
-«Engineers: They design, build and maintain all kinds of machinery, above all the heavy industry: printers, melters, plants. The philosophy of Those-Who-Share: practical, cheap, robust, and it has to last (micrometeoroids, dust, radiation, extreme temperatures); some ergonomy and decoration are allowed "since we are no longer in the First Phase". They designed and mostly built the pilot's ship. The Shining Throne has to "beg" them for expansion equipment. "The hidden ones" build the nukes for the EAF.»
+Earthean Armed Forces: the only military organisation dedicated to the defense of the entire mankind against a new attack from the extraterrestrials, as opposed to a "civil war" between humans. Basically paid and staffed by United Diversity, Those-Who-Share provides them with top technology, including the only advanced nuclear weapons available - weapons which can only be activated with TWS authorisation. The Shining Throne provides them with amazingly trained officers and a thick network of resupply bases. "Never Against Humans" is their slogan; using them against humans would be "the Horror", as the old Saganists said. They are heavily influenced by Militarism, and their job is "to think the unthinkable" (the Reeturn). Many Sikhs serve in them.
 
-«Farmers: They care about everything living: hydroponic gardens, tanks, algae, orchards, plantations, gardens, forests, luminaria, herbolariums (spices, but also medical supplies), funghi, insects and the three noninses, and the domouses (the fertile ones). They also make the alcohol and grow pot. The insects of old Earth were much smaller: the big ones were grown by mankind. Janitors send "their filth" to the hydroponics.»
+Engineers: They design, build and maintain all kinds of machinery, above all the heavy industry: printers, melters, plants. The philosophy of Those-Who-Share: practical, cheap, robust, and it has to last (micrometeoroids, dust, radiation, extreme temperatures); some ergonomy and decoration are allowed "since we are no longer in the First Phase". They designed and mostly built the pilot's ship. The Shining Throne has to "beg" them for expansion equipment. There are hidden settlements where engineers build the nukes for the EAF.
 
-«First Phase: The first phase of the "four phases" of Militarism ("survive, hide, grow, revenge"), when only survival counted.»
+Farmers: They care about everything living: hydroponic gardens, tanks, algae, orchards, plantations, gardens, forests, luminaria, herbolariums (spices, but also medical supplies), funghi, insects and the three noninses, which includes mice, which includes the fetile domouses. They also make the alcohol and grow pot. The insects of old Earth were much smaller: the big ones were grown by mankind. Janitors send excrements to the hydroponics.
 
-Food: Source of food are:
-* Insects: ants. «Grown big; insect burgers.»
-* Noninses: mice, centipedes and demodex «("the three noninses"). A "demomlette" sandwich with champignons is a treat. Some people are vegan.»
+Phases: The "four phases" of Militarism ("survive, hide, grow, revenge"), still known and used today, with most thinking mankind is in the "third phase".
+
+Food: Sources of food are:
+* Insects: for example ants. Grown big. Insect burgers are popular.
+* Noninses: mice, centipedes and demodex. A "demomlette" sandwich with champignons is a treat. Some people are vegan.
 * Fruits from orchards and more.
 * Vegetables
 * Spices from various sources.
 * Algae: Spirulina ("spira") including "rosaspira", Chlorella ("clora") and Euglena ("glena")
 * Some funghi: champignons.
 
-Hithel: "Human In THE Loop", a diplom and set of professions, where they are the only human(s) involved in ethically relevant decisions heavily depending on automation. Personnel department, scheduling, traffic control, security (including gunners). «Their training is in ethics, not technical, and they have their own manuals. They appear when a settlement grows ("until then we lack the machines in the loop"). Some work alone in factories, the only human there; some look tormented, "ethics being their job description". Gunners are "the most hithel you can be", and somber. The science behind it is "Hithely": pure mathematics, game theory, psychology and morality.»
+Hithel: "Human In THE Loop", a diplom and set of professions, where they are the only human(s) involved in ethically relevant decisions heavily depending on automation. Personnel department, scheduling, traffic control, security (including gunners). Their training is in ethics, not technical, and they have their own manuals. They appear when a settlement grows ("until then we lack the machines in the loop"). Some work alone in factories, the only human there. Some look tormented, "ethics being their job description". Gunners are sometimes considered "the most hithel you can be", and particularly somber. The science behind it is "Hithely": a combination of pure mathematics, game theory, psychology and morality.
 
-«Gunners: Hithels of the Ministry of Protection, in three shifts: they drill, simulate and wait for something they hope never happens, and decide in a second when it does. Only a captain outranks them.»
+Gunners: Hithels of the Ministry of Protection, in three shifts: they drill, simulate and wait, able to decide in a second when an emergency happens. Only captains outranks them.
 
-«Happy Founding, Happy star: The yearly feasts of a settlement: the anniversary of its founding, and of the arrival of the Portal in its system.»
+Happy Founding: The yearly feast of the anniversary of its founding.
 
-«Janitors: The maintenance of a settlement: life support (air, water, power), devices, repairs, checks, stock. "Not cleaners", not servants: the rumbas are theirs.»
+Happy Star: The yearly feast of the anniversary of the arrival of the Portal in the system.
 
-«Juice: The drug of coldsleep. Reckless pilots who take too much juice crash into settlements.»
+Janitors: The maintenance of a settlement: life support (air, water, power), devices, repairs, checks, stock. Eager to indicate they are nor servants nor cleaners - but they manage the rumbas.
 
-«Komisar: Social engineers and psychologists of the Ministry of Happiness, with the sociologists, publicists and historians. They make sure people understand "the will of the Community", show the right channels for protest, and give personal advice; they would rather convince than punish. Illegal orders in Protection are reported to them.»
+Juice: The drug of coldsleep. Reckless pilots who take too much juice can crash.
 
-«Langar: The Sikh word for solidarity.»
+Komisar: Social engineers and psychologists of the Ministry of Happiness, with the sociologists, publicists and historians. They make sure people understand "the will of the Community", show the right channels for protest, and give personal advice; they would rather convince than punish. They are responsible to prosecute abuse of power by Protection, which is usually responsible to prosecute other abuses of power.
 
-Luminaria: Mycena chlorophos, used for decoration. The name derives from the place they are grown. «It grows on the walls of settlements and is most beautiful at night; dark walls are boring.»
+Langar: The Sikh word for solidarity.
 
-«Major: The elected head of a settlement large enough for families to move in. Majors speak for the settlement towards higher authorities and elect them too, and negotiate with the Komisariat, escalating what is unreasonable.»
+Luminaria: Mycena chlorophos, used for decoration in the walls of settlements.
 
-«Mobile Defence Platform (MDP): The armed ships of the Ministry of Protection. Service there means drilling civil war, nukes included, terrorist attacks and the disintegration of United Diversity; it builds reputation.»
+Major: The elected head of a settlement large enough for families to move in. Majors speak for the settlement towards higher authorities and elect them too, and negotiate with the Komisariat, escalating when necessary.
 
-«Nanodust: Poisonous dust met when digging a habitat; it gets into everything.»
+Mobile Defence Platform (MDP): The armed ships of the Ministry of Protection. Service there means drilling civil war, nukes included, terrorist attacks and the disintegration of United Diversity; it builds reputation.
 
-«Noobie: A pilot just out of training. Many are "all eagerness and no idea".»
+Nanodust: Potentially poisonous dust met when digging an habitat; it gets into everything, damaging also equipment.
 
-«Paladin Xi: The trainer of pilots in the initial system. "Paladin" is no real rank (he is a Steward or Herald or so), but everybody calls him so. He wants everybody in space and is ruthless: some pilots have died.»
+Noobie: A pilot just out of training. Considered to be "all eagerness and no idea".
 
-«PGMs: Platinum-group metals. "No PGMs, no energy, no shields, no thrust." Iridium is the most important now. They are the first thing searched for in a new system, in the belts too, which are dangerous.»
+Paladin Xi: The trainer of pilots in the initial system. "Paladin" is no real rank (he is a Steward or Herald), but everybody calls him so. He is considered radical and ruthless, and with a higher death record as usual between his pupils.
+
+PGMs: Platinum-group metals. "No PGMs, no energy, no shields, no thrust." Iridium is the most important in the beginning of an expansion. They are the first thing searched for in a new system, in the belts too, which are dangerous.
 
 Plants: They are grown in:
 * Orchards: fruit trees and bushes
@@ -77,22 +83,22 @@ Plants: They are grown in:
 * Luminaria: funghi and Mycena chlorophos
 * Herbolariums: Herbs
 
-Reeturn, the: The return of the extraterrestrials, a new Exterminating Mother or an even worse invasion, possibly on Sun, maybe in many systems at the same time. The attempt to "finish the job". People prefer not even to think about it, they sometimes call it "the unthinkable". Expect people to stutter, make pauses, hesitate. «It is all the EAF thinks about. The Protection of Those-Who-Share is not ready for it, but knows how to open the seals and enter the codes to get ready the moment an ET appears.»
+Reeturn, the: The return of the extraterrestrials, a new Exterminating Mother or an even worse invasion, possibly on Sun, maybe in many systems at the same time. The attempt to "finish the job". People prefer not even to think about it, they sometimes call it "the unthinkable". Expect people to stutter, make pauses, hesitate. But it is "all the EAF thinks about". Nobody else is ready for it from day zero on, but have sealed instructions and codes to use to start getting ready in the moment an ET appears.
 
-«Researchers: From pure theory to engineering, but it must have some use. Fields named: cartography (fractal cartography; the "scan this, scoop that" missions), mineralogy, geology (the places where cities and outposts are dug are never random), materials, nanology (new materials, the "nanotechnological revolution"), biology and botany (new species of noninses and plants), sociology, psychology (Those-Who-Share is said to have the best psychologists of the network), memetics (defensive memetics against the soap operas; Evolutionary Equilibrium), Hithely, politics (alignment in organisations, local administration, random selection), xenology, mathematics, philosophy and history.»
+Researchers: From pure theory to engineering, but it must have some use. Fields named: cartography (fractal cartography; the "scan this, scoop that" missions), mineralogy, geology (the places where cities and outposts are dug are never random), materials, nanology (new materials, the "nanotechnological revolution"), biology and botany (new species of noninses and plants), sociology, psychology (Those-Who-Share is said to have the best psychologists of the network), memetics (defensive memetics against the soap operas; Evolutionary Equilibrium), Hithely, politics (alignment in organisations, local administration, random selection), xenology, mathematics, philosophy and history.
 
-«Ringmaster: A specialist of the Ministry of Expansion. Ringmasters cross the interstellar void with the Portal ring and its builders, and manage the whole new system until it can stand alone; then majors are elected, the portal base becomes a defence base and a Commander relieves them. If the ring breaks mid-travel, they are dead. The first chamber of the portal base grows while they accelerate.»
+Ringmaster: A specialist of the Ministry of Expansion. Ringmasters cross the interstellar void with the Portal ring and its builders, and manage the whole new system until it can stand alone; then majors are elected, the portal base becomes a defence base and a Commander relieves them. If the ring breaks mid-travel, they are dead. The first chamber of the portal base grows while they accelerate.
 
-Rumba(s): cleaning robots. «Commanded by the janitors.»
+Rumba(s): cleaning robots, usually commanded by the janitors.
 
-«Security: The police of the Ministry of Protection, in uniform. They de-escalate first; force is the last resort. Serious crime is rare in Those-Who-Share ("theft does not make sense here"). Ranks: rank-and-file security, lieutenants, captains (elected; the captain may veto an election, and the Komisariat then decides), commanders, generals, the Minister of Protection. An illegal order must be disobeyed and reported to a Komisar.»
+Security: The police of the Ministry of Protection, in uniform. They de-escalate first; force is the last resort. Serious crime is rare in Those-Who-Share ("theft does not make sense here"). Ranks: rank-and-file security, lieutenants, captains (elected; the captain may veto an election, and the Komisariat then decides), commanders, generals, the Minister of Protection. An illegal order must be disobeyed and reported to a Komisar.
 
-Sikh: a cultural and spiritual community (called "Khalsa") present in all three main political entities. They are considered brave, strong, honest, direct, hospitable, cheerful, loud, party-lovers and good pilots. Most wear a turban. They keep a record of their most admired deeds and traditions to serve as guidance (the "Guru Sahib"). The believe in a "universal spirit" with which people must be in "harmony". They are over-represented in the Earthean Armed Forces and both Those-Who-Share as well as in The Shining Throne. «The Guru Sahib tells of Jaswant Singh Gakhal and of the many Sikhs who fought the Exterminating Mother, since then seen as defenders. When Kaiselin (Catherine Fan) called, they answered: they were sharing already ("langar").»
+Sikh: a cultural and spiritual community (called "Khalsa") present in all three main political entities. They are considered brave, strong, honest, direct, hospitable, cheerful, loud, party-lovers and good pilots. Most wear a turban. They keep a record of their most admired deeds and traditions to serve as guidance (the "Guru Sahib"). The believe in a "universal spirit" with which people must be in "harmony". They are over-represented in the Earthean Armed Forces and both Those-Who-Share as well as in The Shining Throne. The Guru Sahib tells of Jaswant Singh Gakhal and of the many Sikhs who fought the Exterminating Mother, since then seen as defenders. When Kaiselin (Catherine Fan) called, many answered: in their view, they were sharing already under the tradition of "langar".
 
-«Smiths: They turn ore (from miners, mines, scavengers, imports) into standard materials, ingots and parts, the things a 3D printer cannot build, by melting, chemistry and electricity: "foundries as hot as a star's core", mass production. They make the domes. Children may not visit.»
+Smiths: They turn ore (from miners, mines, scavengers, imports) into standard materials, ingots and parts, the things a 3D printer cannot build, by melting, chemistry and electricity: "foundries as hot as a star's core", mass production. They make the domes. Children may not visit, an exception to the usually welcoming workplaces in Those-Who-Share.
 
-«Soap operas: Long dramas, mostly from The Shining Throne, watched across mankind. People of Those-Who-Share marvel at the crimes of foreigners in them: counterfeiting, duel break, robbery, disrespect, infidelity, fraud, pretension, misleading advertising, insider trading, cartels.»
+Soap operas: Long dramas, mostly from The Shining Throne, watched across mankind. Memetic engineering is used in Those-Who-Share to prevent admiration and wanderlust.
 
-«Stevedores: They move the cargo and the mines from and to the ships, always in pairs, because of the inertia: a load that slips can take a leg off. They are called "the sith", nobody knows why.»
+Stevedores: They move the cargo and the mines from and to the ships, always in pairs, because of the inertia: a load that slips can take a leg off. They are called "the sith", nobody knows why.
 
-«Teachers: Basic school, high school and the faculties of the universities, and the tutors of the collective homes. Tutors are "progenitor, Komisar and teacher at once", may get a custodian third, and many high administrators are former tutors. University teachers are deeply involved in politics.»
+Teachers: Basic school, high school, teachers in the faculties of the universities, and the tutors of the collective homes. Tutors are "progenitor, Komisar and teacher at once", may get a custodian third, and many high administrators are former tutors. Tutors and university teachers can get deeply involved in public affairs, something "real politicians" (that is, researchers and teachrs of political science) rather resent.

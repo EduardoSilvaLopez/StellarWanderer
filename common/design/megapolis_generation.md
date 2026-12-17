@@ -105,23 +105,26 @@ In the game: four templates of Those-Who-Share (`those_who_share_0` to `3`, seed
 opens 0 to 9 years into the one its seed takes (`Sector`). The other entities borrow them all.
 
 ## Size table
-- **Pop. in 700** is what a settlement of that size holds in 700, the game's start Sizes 1 to 6:
+- **Pop. in 700** is what a settlement of that size holds in 700, the game's start. Sizes 1 to 6:
   the staff measured in the game. Sizes 7 to 12: what their sectors give in 700. **From size 13 it is a population target**:
   size 13 holds 1,000,000 by definition, and its yearly growth toward size 14 is 1.5 %; each size after that has 90 % of
   the growth of the one before (size 14 1.35 %, size 15 1.215 %, and so on). A size's population is taken in the middle
   of the size, and a growth lasts the mean **Years** between the middles of two sizes. The natural growth is 1.2 % (see
   `common/design/population.md`); the difference with the target is the migration. It is inward up to size 15 and
   outward from size 16, growing with the size (about 54,000 people a year at size 24). No goal of a number of people
-  for the biggest sizes: size 25 holds about 7 million. **T-, T+, New T's, S's, S's in 700 and Q's from size 13 follow these targets (see New T's below).**
+  for the biggest sizes: size 25 holds about 7 million. **T-, T+, New T's, S's in 700 and Q's from size 13 follow these targets (see New T's below).**
+- **Emigr. %/yr** is the people a size sends out each year, in percent of those it holds: the natural 1.2 % minus its yearly
+  growth toward the next size. Negative is immigration. Below size 13 the growth is the one between the two sizes'
+  populations (size 6 to 7 is the arrival of the first templates).
 - **S's in 700**, the sectors a settlement of that size has in 700. Templates start in 660, so a
   settlement that was already big then cannot have grown its sectors since the old days; it has instead as many as
   its population needed 40 years before. The settlement is taken to be in the middle of its size in 700, and its sizes
-  go back by their mean **Years**, which gives its **Size in 660**. The sectors added after 660 come when their size
+  go back by their mean **Years**, which gives its size in 660. The sectors added after 660 come when their size
   comes; the ones it had by 660 all open in 660, each 0 to 9 years into its template, and there are as many as make
   the population in 700 equal the target (the core counted). A sector taken away is an old one. Sizes 9 to 12 add 5, 13, 30
   and 71 templates (9, 22, 52 and 123 in all), decided size by size. From size 13
-  it is the same number as **S's** (all the new sectors open in 660), and the quarters grow with it (57 at size 25).
-- **New T's**, new templates Size 7, the beginning of the real settlement: 2.
+  all the new sectors open in 660, and the quarters grow with it (57 at size 25).
+- **New T's**, new templates. Size 7, the beginning of the real settlement: 2.
   Then `int(pop / 2,500)`, pop being the people it holds when the size comes, until that reaches 1,000,000. **T+** is
   the templates added, **T-** the ones taken away, and **New T's** is T+ minus T-. **T- from size 13 is the emigration
   of the population targets**: the net migration a year of the size (target growth against the
@@ -129,10 +132,9 @@ opens 0 to 9 years into the one its seed takes (`Sector`). The other entities bo
   which hold about 4,900 people each in 700 (4,933: the mean of the four templates and their 0 to 9 years of offset), so the T- is the people lost over 4,933. No net emigration in sizes 13 to
   15, so T- is 0 there. Below zero, sectors disappear, each with the people of an old one. **T+ from size 13**: all
   the new sectors open in 660 and are small, so that none reaches 10,000 before 760. The sectors needed are the target
-  minus the core and minus the 124 designed ones (sizes 7 to 12, at their own dates), over 4,933; **S's** is 124 plus
-  that, and **New T's** its difference with the size before. **T+** is New T's plus T-. S's in 700 is the same number,
-  and Q's is S's over 25, rounded up.
-  **S's**, the sectors, = 1 (the core) + templates. **Q's** come from S's in 700.
+  minus the core and minus the 124 designed ones (sizes 7 to 12, at their own dates), over 4,933; **S's in 700** is 124 plus
+  that, and **New T's** its difference with the size before. **T+** is New T's plus T-.
+  **S's in 700**, the sectors, = 1 (the core) + templates. **Q's** is S's in 700 over 25, rounded up.
 - **Comments** give the blocks and their layout, decided size by size by the user (sizes 7 to 12 are set).
 - **Years** is the mean time an outpost stays at a size before the next (the history of three galaxies, only those
   that moved on). The median is much lower (size 7: 2.9, size 10: 4.6, size 11: 6.1). From size 19 there are under 70
@@ -147,33 +149,33 @@ opens 0 to 9 years into the one its seed takes (`Sector`). The other entities bo
 
 ### SIZES
 
-| Size | Years | Size in 660 | Pop. in 700 | Core | T+ | T- | New T's | S's | S's in 700 | Q's (25/s) | M's | Comments |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 6.2 | - | 9 | 9 | - | - | - | - | - | - | - | - |
-| 2 | 6.9 | - | 13 | 13 | - | - | - | - | - | - | - | - |
-| 3 | 7.7 | - | 22 | 22 | - | - | - | - | - | - | - | - |
-| 4 | 8.4 | - | 34 | 34 | - | - | - | - | - | - | - | - |
-| 5 | 9.1 | - | 58 | 58 | - | - | - | - | - | - | - | - |
-| 6 | 9.7 | - | 94 | 94 | - | - | - | - | - | - | - | - |
-| 7 | 10.6 | 6 | 5,800 | 190 | 2 | 0 | 2 | 3 | 3 | 1 | 1 | 19 blocks: Docks 1; Vault-West1 to 9, Vault-East1 to 9 |
-| 8 | 11.7 | 6 | 12,800 | 240 | 2 | 0 | 2 | 5 | 5 | 1 | 1 | 37 blocks: Docks 1; Vault-West and East 8 each; two tunnels 10 each |
-| 9 | 12.5 | 6 | 29,700 | 330 | 5 | 0 | 5 | 10 | 10 | 1 | 1 | 81 blocks: Docks 1; Vault-N1 to S3 9 each; Dock Tunnel-1 and -2 8 each; Vault Tunnel 10 |
-| 10 | 13.7 | 7 | 74,000 | 440 | 13 | 0 | 13 | 23 | 23 | 1 | 1 | 221 blocks: Docks 1; 22 sectors of 10: Vault-N1 to N8 and S1 to S8, Dock Tunnel 1 to 4, Vault Tunnel 1 and 2 |
-| 11 | 14.9 | 8 | 177,200 | 520 | 30 | 0 | 30 | 53 | 53 | 3 | 1 | 521 blocks: Docks Quarter (Docks N 1, Docks S 10, Dock Tunnel 8 sectors of 10); Vault Quarter (N, CN, CS, S 1 to 8, 10 each); Builders Quarter (Builders-1 to 11, 10 each) |
-| 12 | 15.7 | 9 | 425,600 | 610 | 71 | 0 | 71 | 124 | 124 | 7 | 1 | 1,228 blocks: Docks Quarter (Docks NW 1; NE, SW and SE 9 each; Middle N and S, Lower N and S 10 each; Dock Tunnel 8 sectors of 10 on each side); four Vault quarters (16 slabs of 10 each); Builders West (10 sectors of 10 on each side) and East (8 on each side) |
-| 13 | 15.9 | 10 | 1,000,000 | 710 | 97 | 0 | 97 | 221 | 221 | 9 | 1 | to decide |
-| 14 | 17.0 | 12 | 1,277,500 | 820 | 39 | 0 | 39 | 260 | 260 | 11 | 1 | to decide |
-| 15 | 17.7 | 13 | 1,612,200 | 940 | 68 | 0 | 68 | 328 | 328 | 14 | 1 | to decide |
-| 16 | 18.1 | 14 | 2,001,200 | 1,070 | 87 | 9 | 78 | 406 | 406 | 17 | 1 | to decide |
-| 17 | 17.8 | 15 | 2,432,600 | 1,190 | 111 | 23 | 88 | 494 | 494 | 20 | 1 | to decide |
-| 18 | 18.3 | 16 | 2,903,000 | 1,300 | 136 | 41 | 95 | 589 | 589 | 24 | 1 | to decide |
-| 19 | 20.4 | 17 | 3,443,100 | 1,300 | 178 | 68 | 110 | 699 | 699 | 28 | 2 or more | to decide |
-| 20 | 16.7 | 18 | 3,989,500 | 1,300 | 188 | 77 | 111 | 810 | 810 | 33 | 2 or more | to decide |
-| 21 | 19.4 | 19 | 4,539,000 | 1,300 | 228 | 117 | 111 | 921 | 921 | 37 | 2 or more | to decide |
-| 22 | 19.6 | 20 | 5,145,900 | 1,300 | 274 | 151 | 123 | 1,044 | 1,044 | 42 | 2 or more | to decide |
-| 23 | 22.4 | 21 | 5,811,800 | 1,300 | 345 | 210 | 135 | 1,179 | 1,179 | 48 | 2 or more | to decide |
-| 24 | 16.8 | 22 | 6,437,500 | 1,300 | 310 | 183 | 127 | 1,306 | 1,306 | 53 | 2 or more | to decide |
-| 25 | 17.4 | 23 | 6,975,700 | 1,300 | 327 | 218 | 109 | 1,415 | 1,415 | 57 | 2 or more | to decide |
+| Size | Years | Pop. in 700 | Emigr. %/yr | Core | T+ | T- | New T's | S's in 700 | Q's (25/s) | M's | Comments |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 6.2 | 9 | -4.6 | 9 | - | - | - | - | - | - | - |
+| 2 | 6.9 | 13 | -6.3 | 13 | - | - | - | - | - | - | - |
+| 3 | 7.7 | 22 | -4.4 | 22 | - | - | - | - | - | - | - |
+| 4 | 8.4 | 34 | -5.1 | 34 | - | - | - | - | - | - | - |
+| 5 | 9.1 | 58 | -4.1 | 58 | - | - | - | - | - | - | - |
+| 6 | 9.7 | 94 | -48.9 | 94 | - | - | - | - | - | - | - |
+| 7 | 10.6 | 5,800 | -6.2 | 190 | 2 | 0 | 2 | 3 | 1 | 1 | 19 blocks: Docks 1; Vault-West1 to 9, Vault-East1 to 9 |
+| 8 | 11.7 | 12,800 | -6.0 | 240 | 2 | 0 | 2 | 5 | 1 | 1 | 37 blocks: Docks 1; Vault-West and East 8 each; two tunnels 10 each |
+| 9 | 12.5 | 29,700 | -6.0 | 330 | 5 | 0 | 5 | 10 | 1 | 1 | 81 blocks: Docks 1; Vault-N1 to S3 9 each; Dock Tunnel-1 and -2 8 each; Vault Tunnel 10 |
+| 10 | 13.7 | 74,000 | -5.1 | 440 | 13 | 0 | 13 | 23 | 1 | 1 | 221 blocks: Docks 1; 22 sectors of 10: Vault-N1 to N8 and S1 to S8, Dock Tunnel 1 to 4, Vault Tunnel 1 and 2 |
+| 11 | 14.9 | 177,200 | -4.7 | 520 | 30 | 0 | 30 | 53 | 3 | 1 | 521 blocks: Docks Quarter (Docks N 1, Docks S 10, Dock Tunnel 8 sectors of 10); Vault Quarter (N, CN, CS, S 1 to 8, 10 each); Builders Quarter (Builders-1 to 11, 10 each) |
+| 12 | 15.7 | 425,600 | -4.4 | 610 | 71 | 0 | 71 | 124 | 7 | 1 | 1,228 blocks: Docks Quarter (Docks NW 1; NE, SW and SE 9 each; Middle N and S, Lower N and S 10 each; Dock Tunnel 8 sectors of 10 on each side); four Vault quarters (16 slabs of 10 each); Builders West (10 sectors of 10 on each side) and East (8 on each side) |
+| 13 | 15.9 | 1,000,000 | -0.30 | 710 | 97 | 0 | 97 | 221 | 9 | 1 | to decide |
+| 14 | 17.0 | 1,277,500 | -0.15 | 820 | 39 | 0 | 39 | 260 | 11 | 1 | to decide |
+| 15 | 17.7 | 1,612,200 | -0.02 | 940 | 68 | 0 | 68 | 328 | 14 | 1 | to decide |
+| 16 | 18.1 | 2,001,200 | 0.11 | 1,070 | 87 | 9 | 78 | 406 | 17 | 1 | to decide |
+| 17 | 17.8 | 2,432,600 | 0.22 | 1,190 | 111 | 23 | 88 | 494 | 20 | 1 | to decide |
+| 18 | 18.3 | 2,903,000 | 0.31 | 1,300 | 136 | 41 | 95 | 589 | 24 | 1 | to decide |
+| 19 | 20.4 | 3,443,100 | 0.40 | 1,300 | 178 | 68 | 110 | 699 | 28 | 2 or more | to decide |
+| 20 | 16.7 | 3,989,500 | 0.48 | 1,300 | 188 | 77 | 111 | 810 | 33 | 2 or more | to decide |
+| 21 | 19.4 | 4,539,000 | 0.55 | 1,300 | 228 | 117 | 111 | 921 | 37 | 2 or more | to decide |
+| 22 | 19.6 | 5,145,900 | 0.62 | 1,300 | 274 | 151 | 123 | 1,044 | 42 | 2 or more | to decide |
+| 23 | 22.4 | 5,811,800 | 0.68 | 1,300 | 345 | 210 | 135 | 1,179 | 48 | 2 or more | to decide |
+| 24 | 16.8 | 6,437,500 | 0.73 | 1,300 | 310 | 183 | 127 | 1,306 | 53 | 2 or more | to decide |
+| 25 | 17.4 | 6,975,700 | 0.78 | 1,300 | 327 | 218 | 109 | 1,415 | 57 | 2 or more | to decide |
 
 ### TEMPLATE GROWTH
 

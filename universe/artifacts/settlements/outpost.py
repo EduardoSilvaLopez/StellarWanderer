@@ -3,7 +3,7 @@ import copy
 import dataclasses
 import random
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import cached_property
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
@@ -75,6 +75,7 @@ class Outpost(Settlement):
     kind = SettlementKind.OUTPOST
     TBD_FROM_SIZE = 13
     HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
+    CITY_FROM_SIZE = 13  # the size from which it is a city, named after its first Major and a virtue
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
     COLLECTIVE_HOUSE_FROM_SIZE = HAVEN_FROM_SIZE  # a haven has one from the start
     DRAWN_TEAMS_ON_REACHING = {HAVEN_FROM_SIZE: 3}  # work for a few of the Unemployed families (178 people)
@@ -192,6 +193,9 @@ class Outpost(Settlement):
         self._outpost_name: str = f"{first} {second}"
         self._haven_stem: str = second or first  # what the haven keeps of it
         self._named_by_hand: bool = False
+        self._city_virtue: str = random.Random(seeds.derive(self.seed, 'city virtue')).choice(
+            entity.portal_base_names)[0]
+        self._city_first: Optional[str] = None  # the city's first name, once drawn from the seed
         named = self.planet.parent_orbit.parent_stellar_system.parent_galaxy.oldest_places.names_of(entity)
         if named is not None and self.seed in named.settlements:
             # the entity gave its oldest settlements their names by hand: they override every generated name
@@ -259,10 +263,22 @@ class Outpost(Settlement):
     def name(self) -> str:  # pyright: ignore[reportIncompatibleVariableOverride] - it changes at the haven size
         """The outpost's name: the entity's two words. From HAVEN_FROM_SIZE the first one goes and the focus's component
         follows ("Inspiring Task" of a research outpost becomes "Task Research Centre"): what was a plain word is now
-        a proper name, as "Neustadt" is. A name given by hand is never changed."""
+        a proper name, as "Neustadt" is. From CITY_FROM_SIZE it is "Viktoriia's Kindness" (see _city_name). A name
+        given by hand is never changed."""
         if self._named_by_hand or self.size < self.HAVEN_FROM_SIZE:
             return self._outpost_name
+        if self.size >= self.CITY_FROM_SIZE:
+            return self._city_name()
         return f"{self._haven_stem} {self.focus.haven_component}"
+
+    def _city_name(self) -> str:
+        """A first name from the seed, in its possessive, and the full virtue. From the seed alone, not from the staff
+        history: a replay of the staff needs the names of the cities, which would loop back here."""
+        if self._city_first is None:
+            from universe.society.people.person import seeded_first_name  # local: the people import the settlements
+            self._city_first = seeded_first_name(seeds.derive(self.seed, 'city first name'))
+        possessive = f"{self._city_first}'" if self._city_first.lower().endswith('s') else f"{self._city_first}'s"
+        return f"{possessive} {self._city_virtue}"
 
     def get_max_maintenance(self) -> float:
         return 0.8

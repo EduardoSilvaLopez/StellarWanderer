@@ -149,13 +149,20 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
   * talk_: teacher (and other TODOs)
   * talk_: eaf
 
+### 2026-12-15 (5/14)
+
+### 2026-12-16 (6/14)
+
+### 2026-12-17 (7/14)
 
 
 
-> STARTED: Extra time: 224h15' + 6:00 - 7:30 + 14:00 - 16:45 + 14:15 - 
 
-  * Extract science from talk_ into wiki: [[]]
+> STARTED: Extra time: 222h00' 8:45-
 
+  * Names of cities: "WU's KINdness" (City)
+  * Extract science from talk_ into wiki: « »
+  
 
 
 
@@ -163,19 +170,18 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 * TRIP TO KAISELIN
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
-  * Extra: Role: DOCTOR
-  * Extra: Settlement with focus Medicine (after DOCTOR)
-  * Open: contacts work somewhere... they should really.
-  * Names of cities: "WU's KINdness" (City)
-  * City: Present.
+  * Open: contacts live somewhere... they should really.
+  * City: Present. Dome is ready (more lasers?), so Docks. Vault remains same.
   * Extra: Fellows.
   * Extra: Polischools.
-  * City: Enter.
+  * City: Enter. The general map with the dome, the quarters and sectors there. The Vault is not <former haven name>.
   * Extra: Places like shops, schools and so on.
   * Extra: NPCs cycle of activities between the places - where to find them.
   * Names of metropolis: "WU's KINdness" => "Wukin" (Metropolis)
   * Metropolis: Present.
   * Metropolis: Enter.
+  * Extra: Role: DOCTOR
+  * Extra: Settlement with focus Medicine (after DOCTOR)
   * Extra: Binding slowly.
   * Extra: Move more than one but less than max, by keeping the button pressed.
   * Extra: Missions:

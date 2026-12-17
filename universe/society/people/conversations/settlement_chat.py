@@ -3112,7 +3112,7 @@ class SettlementChat(Conversation):
                     " adventurers or the civil war, even the Charismatic Revolution has some documents. But... PreDis?"
                     " That's really hard. Digital archives got corrupted, lots of knowledge is lost. Was there really"
                     " a Democratic Popular Republic which was no democracy, not popular and not a republic? Who was"
-                    " Hitler Stalin? Maybe we will never know.",
+                    " President Hitler Stalin? Maybe we will never know.",
                     "I am an historian. My field is PreDis, the history on Earth and the Alpha and the two colonies."
                     " It is a huge field, thousands of years of history of a full planet much larger than the Moon."
                     " You would not believe how much we lost with the Disaster.",

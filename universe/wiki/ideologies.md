@@ -48,20 +48,22 @@ It considers that society must retrun to an extent to the feelings of the first 
 
 It is centralistic, remarks the individual duty towards the State.
 
-It defends the creation of Armed Forces, which are focused on the "four phases" and should never, under no circumstances, be used against other humans. This is called "The Horror". "Never Against Humans" is a slogan everybody understands. «In Those-Who-Share some see The Three Aspects as its continuation.»
+It defends the creation of Armed Forces, which are focused on the "four phases" and should never, under no circumstances, be used against other humans. This is called "The Horror". "Never Against Humans" is a slogan everybody understands.
 
 It defends republican ideals, also out of fear of what a unique leader can do with the Armed Forces. It is fiercly opposed to corruption in public officials, leaving more leeway to private individuals.
 
 It stands in the middle between Surnemalism and Elitism in some aspects: Surnames are ok, but only one. Recover some aspects of the past, but not nationalism.
+
+In Those-Who-Share some see The Three Aspects as the continuation of the Militarist ideal.
 
 ## Surnemalism ("Modern")
 This ideology emerges between 200 and 250 and is directly descending from "Ancient" Surnemalism, but it has also some some differences.
 
 It defends the importance of some big families and the culture they defend and represent, often associated with old Earth nations, but also with the different "Concesions" and new settlements. This love for diversity connects it with future Federalism.
 
-It develops rituals and ideological elites, later called "priests". In a sense, it becomes a religion. «In Those-Who-Share it is known vaguely as "the Church": mini-communities with rituals and dynasties in United Diversity and The Shining Throne, not found in the Community. Some think it is now the cult of The Shining Throne.»
+It accepts the economic consensus established by Militarism, calling out its progressive drift to a central economy around the Armed Forces.
 
-It accepts the economic consensus established my Militarism, calling out its progressive drift to a central economy around the Armed Forces.
+In its late form, it develops rituals and ideological elites, later called "priests", and becomes a religion. In Those-Who-Share it is only vaguely known as it has no presence there. Some think of it in historical terms of different ages and mistake it with its Primitive form (see above), others consider it the Church of The Shining Throne.
 
 ## Federalism
 Emerging in the decade of the 300' and fully structured, this is a re-thinking of Elitist and Surnemalist ideals with a new basis: the "Cultural Parallax". It will be the second most important ideology until the arrival of the Exterminating Mother.

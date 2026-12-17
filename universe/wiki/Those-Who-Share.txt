@@ -3,7 +3,7 @@ Those-Who-Share is the second largest political entity of the game's setting, wi
 1. HISTORY
 It was created by the Founders, a group of believers in a non-capitalist empathy-based society, led by Catherine Fan, about 140 years ago. They also believed that mass psychology and social engineering were duties of the State and dangerous in private hands (corporate marketing, political parties...).
 
-Around the 610 the 'Diversification' started, an expansion through other stellar systems. «Ài had just been settled when the Founders began, and United Diversity "was not in a sharing mood". Catherine Fan is popularly called "Kaiselin". Today the Community opens about a new system a year.»
+Around the 610 the 'Diversification' started, an expansion through other stellar systems. Ai had just been settled when the Founders began, and United Diversity "was not in a sharing mood". Catherine Fan is popularly called "Kaiselin". Today the Community opens about a new system a year.
 
 2. POLITICAL PRINCIPLES:
 * Human rights, which includes the provision of "all needs" (meaning a minimum standard of living). They use the slogan "From each by their skills, to each by their needs" and also political participation in assemblies in basic democratic institutions, including all means of production (for example, the workers of a factory or the staff of an outpost).
@@ -18,7 +18,7 @@ Around the 610 the 'Diversification' started, an expansion through other stellar
 2.2. Internal currents.
 * There are Militarists inside Those-Who-Share who, within the context of the general common ideology, defend the creation of an own Armed Forces, cutting ties with UniDiv on the matter.
 * There are also the Preppers, who defend the extension of the Ministry of Protection to heavily arm Those-Who-Share against human aggression (civil war).
-* There are the Polyvalents, who undertone individual freedom and the one of small collectives against a central direction and vigilance from the whole Community. They favor desentralisation and reject the need of any kind of military - their defence strategy would be to destroy the rings. They have connections with Nomads of UniDiv. «Radical Polyvalents getting serious weapons are a worry of Protection; others see them as wanting "the good old spirit of the Founders".»
+* There are the Polyvalents, who undertone individual freedom and the one of small collectives against a central direction and vigilance from the whole Community. They favor desentralisation and reject the need of any kind of military - their defence strategy would be to destroy the rings. They have connections with Nomads of UniDiv. Some radicals have made non-bloody violent attacks, particularly to steal machinery and weapons. Sympatisers of Polyvalence as a whole see then as recovering "the good old spirit of the Founders".
 
 2.1. The <number> <noun> tradition.
 Slogans, targets and aspects of ideology are often expressed as "the <number> <noun>". Examples:
@@ -30,7 +30,10 @@ Slogans, targets and aspects of ideology are often expressed as "the <number> <n
 3. SOCIAL CLASSES
 People of very low reputation can be sent to "learn again the values of society" to the "polischools" (from "political school") and thus being demoted to the rank of "Student", the same rank as real students. People who keep misbehaving are degraded to "Dependent", which is the rank of children, and in this case means they are under surveillance because they "need special care". Serious crimes make them "prisoners", the lowest rank, and they are then actually imprisoned and forced to work for the State.
 
-Highly reputed people, on the other hand, get better housing, the de-facto permanent use of luxury items and special services. Reputation is indicated by the title used to address them, which is not strictly uniform (the personal opinion of each one can change the title they use towards others) but has a large consensus. «Reputation keeps the law better than force: "nobody wants to be called 'Citizen' again".»
+Reputation keeps the law better than force: "nobody wants to be called 'Citizen' again".
+
+Highly reputed people, on the other hand, get better housing, the de-facto permanent use of luxury items and special services. Reputation is indicated by the title used to address them, which is not strictly uniform (the personal opinion of each one can change the title they use towards others) but has a large consensus.
+
 
 3.1. Dissent and Exile
 
@@ -57,7 +60,11 @@ These urban legends are believed by some in other political entities:
 * They are a sect, just bigger: absolutely false, but they do have more focus on ideology than the other big entities. Crucial differences: leadership is made of honest believers, and psychologic well-being of the population is extremely important for it.
 
 5. ECONOMY
-Those-Who-Share has the biggest heavy industry of mankind, and also excel at the exploitation of natural resources. «It builds the expansion equipment of The Shining Throne and the nukes of the EAF. It takes the theory from United Diversity (the domes, for example), but builds better. UniDiv corporations practise industrial espionage against it.» They severely lack cultural production and soft power outside their territory, where propaganda does work to an extent: People in Those-Who-Share are usually proud of their sense of a common vision and purpose for the whole "Community", a very important term meaning all citizens.
+Those-Who-Share has the biggest heavy industry of mankind, and also excel at the exploitation of natural resources.
+
+It builds the expansion equipment of The Shining Throne and the nukes of the EAF. It takes the theory from United Diversity (the domes, for example), but builds better. UniDiv corporations practise industrial espionage against it.
+
+They severely lack cultural production and soft power outside their territory, where propaganda does work to an extent: People in Those-Who-Share are usually proud of their sense of a common vision and purpose for the whole "Community", a very important term meaning all citizens.
 
 6. DAILY LIFE
 - Hydroponic gardens, factories and other working places can be visited, as a free-time activity as well as by groups of children from a school class. Great care is taken in making the working place pleasant and accessible. Walking around the central square of a settlement or a quarter is also common, where small things can be purchased (with stamps), street food is available, and there are poetry or skill competitions and festivals. Indoor theatres are also common.
@@ -77,10 +84,10 @@ Those-Who-Share has the biggest heavy industry of mankind, and also excel at the
 
 7. ADMINISTRATION
 - The following Ministries have been defined already:
-    - Ministry of Expansion: Responsible of new stellar systems, which depends on the "mainland" to survive. «Its Ringmasters run a new system until it can stand alone (see glossary).»
+    - Ministry of Expansion: Responsible of new stellar systems, which depends on the "mainland" to survive. Its Ringmasters run a new system until it can stand alone (see glossary).
     - Ministry of Happiness: Responsible to happiness, which includes satisfaction with the political situation.
-    Komisars work for it, also professional social engineers, sociologists, publicists and historians.
-    - Ministry of Protection: Protects the whole community, handles the police ("Security") and other kinds of facilities, amounting to armed forces: armed ships ("Mobile Defence Platforms"), armed posts in settlements. «It includes security, gunners and communication officers, all in uniform; its officers are elected (see Security in the glossary). Each system has its stellar commander; the defence of the Portals ("The Network") has its own structure.»
+    Komisars work for it, also professional social engineers, sociologists, memeticists, publicists and historians.
+    - Ministry of Protection: Protects the whole community, handles the police ("Security") and other kinds of facilities, amounting to armed forces: armed ships ("Mobile Defence Platforms"), armed posts in settlements. It includes security, gunners and communication officers, all in uniform; its officers are elected (see Security in the glossary). Each system has its stellar commander; the defence of the Portals ("The Network") has its own structure.
 
 8. GEOGRAPHY
 The most important worlds are:

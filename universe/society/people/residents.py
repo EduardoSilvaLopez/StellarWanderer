@@ -147,7 +147,7 @@ class Residents:
         for couple in household.couples:
             if couple.start <= when:
                 self.history.append((couple.start, 'couple', (couple.first.seed, couple.second.seed), ''))
-            # How it ends, even after they came: the chart shows it once its date is past (the partner may be elsewhere).
+            # How it ends, even after they came: the chart shows it once its date is past (the partner may be elsewhere)
             if couple.separated:
                 self.history.append((couple.end, 'separation', (couple.first.seed, couple.second.seed), ''))
             else:  # ended by a death: the first one to die is the dead
@@ -345,8 +345,8 @@ class Residents:
 
     def _reputation_low(self, resident: Resident, when: datetime) -> None:
         """An Unemployed's reputation has reached their limit (or HELD_UNTIL): one held by their family stays until
-        HELD_UNTIL, then leaves alone; the others leave, with their household if their partner is Unemployed too. An event from an earlier time without a job finds them above it, and does
-        nothing."""
+        HELD_UNTIL, then leaves alone; the others leave, with their household if their partner is Unemployed too. An
+        event from an earlier time without a job finds them above it, and does nothing."""
         if resident.gone or resident.person is not None or resident.jobless_since is None \
                 or resident.life.age_at(when) >= UNEMPLOYED_UNTIL:
             return
@@ -591,9 +591,8 @@ class Residents:
     def person_of(self, resident: Resident, when: datetime) -> Person:
         """The Person of a resident as the pilot meets them at `when`: the one hired here, or one without a job, a
         Child, a Student (a Dependent under 16) by their age, or Unemployed (see after_fill), made again when that
-        changes. One without a
-        job is in the ring of their household (see home_of); an Unemployed's reputation has fallen REPUTATION_LOSS a year
-        since they had no job."""
+        changes. One without a job is in the ring of their household (see home_of); an Unemployed's reputation has
+        fallen REPUTATION_LOSS a year since they had no job."""
         if resident.person is not None:
             return resident.person
         from universe.society.people.person import DEPENDENT_AGE_MAX, Person  # local: see _schedule_look
@@ -622,16 +621,16 @@ class Residents:
         resident = self.by_seed.get(seed)
         if resident is None:
             return seed
-        progenitor_known = resident.main_progenitor is not None and resident.main_progenitor in self.by_seed
-        if progenitor_known and resident.life.age_at(gem.current_environment.date_time) < COMING_OF_AGE:
-            return self.household_seed(resident.main_progenitor)
+        progenitor: Optional[int] = resident.main_progenitor if resident.main_progenitor in self.by_seed else None
+        if progenitor is not None and resident.life.age_at(gem.current_environment.date_time) < COMING_OF_AGE:
+            return self.household_seed(progenitor)
         home = self.home_of(resident)
         if home is not None:
             return home.seed
         if resident.couple is not None:
             return resident.couple.seed
-        if progenitor_known:
-            return self.household_seed(resident.main_progenitor)
+        if progenitor is not None:
+            return self.household_seed(progenitor)
         return seed
 
     def home_of(self, resident: Resident) -> Optional[Person]:
@@ -652,7 +651,7 @@ class Residents:
         own: Optional[Person] = working(resident)
         if own is not None:
             with_partner: Optional[Person] = working(partner)
-            if with_partner is None:
+            if partner is None or with_partner is None:
                 return own
             return min((resident, partner), key=lambda member: member.hire_index or 0).person
         candidates: List[Optional[int]] = [partner.life.seed if partner is not None else None, resident.main_progenitor]
