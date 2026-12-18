@@ -50,6 +50,7 @@ from __future__ import annotations
 import heapq
 import logging
 import random
+import threading
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
@@ -105,6 +106,7 @@ class Staffing:
         self._reached: Optional[datetime] = None  # the date the replay has been carried to, None before the first
         self._cached_at: Optional[datetime] = None  # the date of the snapshot in the cache that this replay knows of
         self._worked: float = 0.0  # seconds of replay since the cache, to tell whether keeping it is worth it
+        self._storing: Optional[threading.Thread] = None  # the snapshot being written, while the replay waits
         self.teams: Dict[Role, int] = {}  # the teams of each role now: the size's, and the drawn ones
         self.drawn: Dict[Role, int] = {}  # the teams opened for the Unemployed (see _draw_teams)
         self._draws: int = 0  # the teams drawn so far: the key of the next draw
@@ -198,6 +200,11 @@ class Staffing:
         """Replays everything that happens up to `until`, resuming the first time from the cache if it has this
         replay up to a date before it. The replay is kept at the 1 January of `until`'s year, if getting there took
         long. Returns whether the staff changed."""
+        if self._storing is not None and self._storing.is_alive():
+            if deadline is not None:
+                return False  # the background preparation waits: the replay must not change what is being stored
+            self._storing.join()
+        self._storing = None
         changed = self._resume(until)
         started_at: float = time.perf_counter()
         checkpoint: datetime = datetime(until.year, 1, 1)
@@ -209,10 +216,14 @@ class Staffing:
                 return changed
             newer: bool = self._cached_at is None or self._cached_at < checkpoint
             if self._worked > staffing_cache.WORTH_SECONDS and newer:
-                if deadline is not None and replayed:
-                    return changed  # in the background the save has a call, and so a frame, of its own
-                staffing_cache.store(self.settlement, self._snapshot(checkpoint))
+                if deadline is None:
+                    staffing_cache.store(self.settlement, self._snapshot(checkpoint))
+                else:  # in the background, a thread: the pickling would hang a frame for a second
+                    self._storing = threading.Thread(target=self._store, args=(checkpoint,), daemon=True)
+                    self._storing.start()
                 self._cached_at, self._worked = checkpoint, 0.0
+                if self._storing is not None:
+                    return changed
             started_at = time.perf_counter()
         done, replayed = self._replay(until, deadline)
         changed = replayed or changed
@@ -371,6 +382,13 @@ class Staffing:
         self.teams[role] = self.teams.get(role, 0) + 1
         self._settle(when)
         return True
+
+    def _store(self, checkpoint: datetime) -> None:
+        """The thread of `_advance`: nothing else changes this replay until it ends."""
+        try:
+            staffing_cache.store(self.settlement, self._snapshot(checkpoint))
+        except Exception:
+            logger.exception(f"The staffing of settlement {self.settlement.seed} could not be cached")
 
     def _snapshot(self, until: datetime) -> dict:
         """The state of the replay at `until` as plain data: the people by their seeds and hire indices, and their

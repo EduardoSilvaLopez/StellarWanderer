@@ -655,7 +655,8 @@ class SettlementScreenDialog(Dialog):
         if self._ring is None:
             return []
         made_from = self._ring_people_of
-        sector_people = self.settlement.chat_sector_people(self._ring)  # a sector made from a template has its own
+        with frame_watch.timed('sector people'):
+            sector_people = self.settlement.chat_sector_people(self._ring)  # a sector made from a template has its own
         if sector_people is not None:
             return sector_people  # asked every frame: a new list grows as its people are made
         if made_from is None or made_from[0] is not people or made_from[1] != self._ring:
@@ -1242,7 +1243,8 @@ class SettlementScreenDialog(Dialog):
             import game_environment as gem  # local: as in _open_missions
             self.settlement.update_handle(self.ship, gem.current_environment.date_time)
         elif BUTTON_LABELS[self.selected] in ('Stroll', 'Offices'):
-            self._open_chat()
+            with frame_watch.timed('chat opened'):
+                self._open_chat()
 
     def _open_chat(self) -> None:
         """Stroll and Offices: the tags and an empty chat log, made when a person is selected; Stroll's people listed

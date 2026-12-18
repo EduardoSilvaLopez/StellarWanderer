@@ -205,7 +205,8 @@ def sync_settlement_screen(
     if inside is None:
         settlement_screen = None
     elif settlement_screen is None or settlement_screen.settlement is not inside:
-        settlement_screen = SettlementScreenDialog(inside)
+        with frame_watch.timed('settlement screen made'):
+            settlement_screen = SettlementScreenDialog(inside)
     gui.full_screen_source = None if settlement_screen is None \
         else partial(draw_settlement_view, settlement_screen, fonts)
     return settlement_screen
@@ -514,7 +515,8 @@ def main() -> None:
                                                                                  gem.current_environment.date_time)
                             player.leave_settlement()
                             audio.play(SettlementScreenDialog.CLOSE_SOUND)
-                            gem.current_environment.clock.advance(leaving_seconds)
+                            with frame_watch.timed('time to leave'):
+                                gem.current_environment.clock.advance(leaving_seconds)
                             break  # the screen is gone: the rest of the batch is not for it (its reputation is cleared)
             elif event.type == pygame.KEYDOWN:
                 # the inside of the settlement in the scanner: the other state of the game (see Player.inside)
@@ -528,8 +530,10 @@ def main() -> None:
                             f"[Com. Officer] Land the ship first, {outpost.com_officer.get_player_title()}."
                             )
                     elif outpost is not None:
-                        player.enter_settlement(outpost)
-                        gem.current_environment.clock.advance(Outpost.TIME_TO_ENTER)  # going in takes time
+                        with frame_watch.timed('enter settlement'):
+                            player.enter_settlement(outpost)
+                        with frame_watch.timed('time to enter'):
+                            gem.current_environment.clock.advance(Outpost.TIME_TO_ENTER)  # going in takes time
                         audio.play(SettlementScreenDialog.OPEN_SOUND)
                     elif (base := gem.current_environment.nearest_system.portal_base) is not None \
                             and ship.scanner.in_base_zone():  # fixed to the base: SPACE docks when stopped inside
@@ -543,9 +547,12 @@ def main() -> None:
                                 f"[Com. Officer] Slow down to under {PortalBase.DOCK_MAX_SPEED:g} m/s to dock"
                                 f" (now {speed:.2f} m/s).")
                         else:
-                            base.prepare()  # its staff on duty, and its place in the queue
-                            player.enter_settlement(base)
-                            gem.current_environment.clock.advance(base.TIME_TO_ENTER)  # going in takes time
+                            with frame_watch.timed('base prepare'):
+                                base.prepare()  # its staff on duty, and its place in the queue
+                            with frame_watch.timed('enter settlement'):
+                                player.enter_settlement(base)
+                            with frame_watch.timed('time to enter'):
+                                gem.current_environment.clock.advance(base.TIME_TO_ENTER)  # going in takes time
                             audio.play(SettlementScreenDialog.OPEN_SOUND)
                 elif event.key == pygame.K_KP_5:
                     player.ship.toggle_scoop()

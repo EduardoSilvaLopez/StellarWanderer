@@ -3,7 +3,7 @@
 ; Paths here are relative to this file's folder (tools), so the project folder is "..".
 
 #define AppName "Stellar Wanderer"
-#define AppVersion "0.1.0"
+#define AppVersion "2026-12-18"
 #define AppExe "StellarWanderer.exe"
 
 [Setup]
