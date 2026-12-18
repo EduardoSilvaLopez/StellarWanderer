@@ -37,6 +37,7 @@ class Mesh:
     (`light`); a baked one has the colours it is drawn with; a plain one has positions only."""
 
     white: int = 0           # a texture of white, for what is not textured (made when first needed)
+    ambient: float = SURFACE_STARLIGHT  # the brightness of a face the sun does not reach, where lit
 
     def __init__(self, positions: np.ndarray, normals: Optional[np.ndarray] = None,
                  colours: Optional[np.ndarray] = None, uvs: Optional[np.ndarray] = None, lit: bool = False,
@@ -65,7 +66,7 @@ class Mesh:
         if key == self._lit_key:
             return
         self._lit_key = key
-        brightness = SURFACE_STARLIGHT + (1.0 - SURFACE_STARLIGHT) * np.maximum(0.0, self._normals @ sun)
+        brightness = self.ambient + (1.0 - self.ambient) * np.maximum(0.0, self._normals @ sun)
         colours = np.clip(self._material * (tint * brightness[:, None]), 0, 255).astype(np.uint8)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._colour)
         GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, colours.nbytes, np.ascontiguousarray(colours))

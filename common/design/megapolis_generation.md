@@ -13,8 +13,8 @@ asteroid of a belt).
 ## Vocabulary 
 From the smallest: **block** (a few dozen people, the unit of Stroll, so a chat list is short; today's Docks1-6 and
 Vault1-8 are blocks) < **sector** (about 10K people at the end of its life, one template or the core: the unit of
-templates; couples, families and elections live inside it) < **quarter** (25 sectors, fixed, so that sector numbers and
-positions never move as the settlement grows) < **municipality** (what has a Major, one each; every settlement of size 7
+templates; couples, families and elections live inside it) < **quarter** (about 25 sectors, at most about 30; in a city's Dome
+they are redrawn at each size) < **municipality** (what has a Major, one each; every settlement of size 7
 and up; **one municipality is one dome**) < **metropolis** (many municipalities: from size 19 sectors move to another
 dome, not because there are more sectors but because there are more people; sectors then become physically larger).
 Quarters and sectors have no leaders: they are units that decide other offices (schools, Komisariat, police station and
@@ -24,6 +24,13 @@ the like). The Major is one per municipality.
   above (a "city" label is a municipality of 131 to 550 sectors).
 
 ## Notes
+- **Abandoned sectors** (city, from size 16): the sectors the table's T- takes away (9, 23 and 41 at sizes 16 to 18)
+  stay on the map. 40% of them, mostly near the middle and never next to each other, are rebuilt as one place as big as
+  the sector, in green, where nobody lives: a **Palace** (flat square building), **Offices** (a round tower, the tallest
+  in the city) or a **Lake**. The city builds as many new sectors more. In the code: `city_blocks.py`.
+- **Migration**: in seed 5 the sizes' immigration and emigration do not cancel out (about +7.6 million a year net, more
+  people arriving than leaving). Sol is the source that covers it. Trips to United Diversity are not in the game yet;
+  when they are, Sol must be specified.
 - Sectors have 10 blocks, save the core one (a guideline, for the user's own design).
 - 1 municipality is 1 dome. Sectors will move to another one, growing to Metropolis, at size 19, not because the number
   of sectors increases, but because the population does. Sectors will become physically larger, then.
@@ -100,6 +107,22 @@ stand side by side under the tunnel, of the same size).
   guide needs 123 in all).
 - 124 sectors: the core and 123 templates, the Pop. in 700 being 425,600.
 
+## Sizes 13 to 18, the cities
+In the game, tested (the maps as drawn in the game, 1920 x 1080: `common/design/images/megapolis/size13` to `size18`; the
+general map and the sector maps are those of size 13, each size has its Dome map and one quarter map).
+- The general map is that of size 12 plus the **Dome**, which is no unit: it stands for the quarters beyond the seventh.
+  A click opens its map, drawn from the city's physical layout (`city_blocks.py`), turned so that the Vault Tunnel
+  comes from the left and east is up.
+- The Dome has 4, 6, 9, 12, 16 and 20 quarters at sizes 13 to 18 (`Dome Quarter N`), cut anew for each size: straight
+  lines, about as many sectors in each, one rectangle a quarter, the empty places inside it being part of it. Nothing
+  but the maps knows a sector's quarter.
+- The Dome sectors follow the 123 of size 12 in order, a sector's number being its place in the city's layout
+  (`city_sectors.py`). Names as `W2N5`; a block is `W2N5-4`, numbered in reading order with north up.
+- A Dome sector has 3 x 3 blocks; its parks have no number, hold nobody and cannot be chosen.
+- **T- in the game** (sizes 16 to 18): the special sectors (Notes, below) are the abandoned ones, 4, 13 and 29 in all;
+  they cannot be chosen. The rest of the T- (5, 19 and 44) are resettled at once: the oldest sectors get new people,
+  who start as a sector founded on that date, and nothing changes on the map.
+
 ## Template variation
 In the game: four templates of Those-Who-Share (`those_who_share_0` to `3`, seeds 0 to 3, rate 1.95), and each sector
 opens 0 to 9 years into the one its seed takes (`Sector`). The other entities borrow them all.
@@ -134,7 +157,8 @@ opens 0 to 9 years into the one its seed takes (`Sector`). The other entities bo
   the new sectors open in 660 and are small, so that none reaches 10,000 before 760. The sectors needed are the target
   minus the core and minus the 124 designed ones (sizes 7 to 12, at their own dates), over 4,933; **S's in 700** is 124 plus
   that, and **New T's** its difference with the size before. **T+** is New T's plus T-.
-  **S's in 700**, the sectors, = 1 (the core) + templates. **Q's** is S's in 700 over 25, rounded up.
+  **S's in 700**, the sectors, = 1 (the core) + templates. **Q's**, up to size 12 and from 19, is S's in 700 over 25, rounded up; for the cities it is the 7
+  quarters of size 12 and the Dome's.
 - **Comments** give the blocks and their layout, decided size by size by the user (sizes 7 to 12 are set).
 - **Years** is the mean time an outpost stays at a size before the next (the history of three galaxies, only those
   that moved on). The median is much lower (size 7: 2.9, size 10: 4.6, size 11: 6.1). From size 19 there are under 70
@@ -163,12 +187,12 @@ opens 0 to 9 years into the one its seed takes (`Sector`). The other entities bo
 | 10 | 13.7 | 74,000 | -5.1 | 440 | 13 | 0 | 13 | 23 | 1 | 1 | 221 blocks: Docks 1; 22 sectors of 10: Vault-N1 to N8 and S1 to S8, Dock Tunnel 1 to 4, Vault Tunnel 1 and 2 |
 | 11 | 14.9 | 177,200 | -4.7 | 520 | 30 | 0 | 30 | 53 | 3 | 1 | 521 blocks: Docks Quarter (Docks N 1, Docks S 10, Dock Tunnel 8 sectors of 10); Vault Quarter (N, CN, CS, S 1 to 8, 10 each); Builders Quarter (Builders-1 to 11, 10 each) |
 | 12 | 15.7 | 425,600 | -4.4 | 610 | 71 | 0 | 71 | 124 | 7 | 1 | 1,228 blocks: Docks Quarter (Docks NW 1; NE, SW and SE 9 each; Middle N and S, Lower N and S 10 each; Dock Tunnel 8 sectors of 10 on each side); four Vault quarters (16 slabs of 10 each); Builders West (10 sectors of 10 on each side) and East (8 on each side) |
-| 13 | 15.9 | 1,000,000 | -0.30 | 710 | 97 | 0 | 97 | 221 | 9 | 1 | to decide |
-| 14 | 17.0 | 1,277,500 | -0.15 | 820 | 39 | 0 | 39 | 260 | 11 | 1 | to decide |
-| 15 | 17.7 | 1,612,200 | -0.02 | 940 | 68 | 0 | 68 | 328 | 14 | 1 | to decide |
-| 16 | 18.1 | 2,001,200 | 0.11 | 1,070 | 87 | 9 | 78 | 406 | 17 | 1 | to decide |
-| 17 | 17.8 | 2,432,600 | 0.22 | 1,190 | 111 | 23 | 88 | 494 | 20 | 1 | to decide |
-| 18 | 18.3 | 2,903,000 | 0.31 | 1,300 | 136 | 41 | 95 | 589 | 24 | 1 | to decide |
+| 13 | 15.9 | 1,000,000 | -0.30 | 710 | 97 | 0 | 97 | 221 | 11 | 1 | As 12; Dome: 97 sectors, 4 quarters, 755 blocks |
+| 14 | 17.0 | 1,277,500 | -0.15 | 820 | 39 | 0 | 39 | 260 | 13 | 1 | As 12; Dome: 136 sectors, 6 quarters, 1,045 blocks |
+| 15 | 17.7 | 1,612,200 | -0.02 | 940 | 68 | 0 | 68 | 328 | 16 | 1 | As 12; Dome: 204 sectors, 9 quarters, 1,586 blocks |
+| 16 | 18.1 | 2,001,200 | 0.11 | 1,070 | 87 | 9 | 78 | 406 | 19 | 1 | As 12; Dome: 286 sectors, 12 quarters, 4 special, 2,189 blocks |
+| 17 | 17.8 | 2,432,600 | 0.22 | 1,190 | 111 | 23 | 88 | 494 | 23 | 1 | As 12; Dome: 383 sectors, 16 quarters, 13 special, 2,838 blocks |
+| 18 | 18.3 | 2,903,000 | 0.31 | 1,300 | 136 | 41 | 95 | 589 | 27 | 1 | As 12; Dome: 494 sectors, 20 quarters, 29 special, 3,534 blocks |
 | 19 | 20.4 | 3,443,100 | 0.40 | 1,300 | 178 | 68 | 110 | 699 | 28 | 2 or more | to decide |
 | 20 | 16.7 | 3,989,500 | 0.48 | 1,300 | 188 | 77 | 111 | 810 | 33 | 2 or more | to decide |
 | 21 | 19.4 | 4,539,000 | 0.55 | 1,300 | 228 | 117 | 111 | 921 | 37 | 2 or more | to decide |
@@ -246,7 +270,7 @@ In the game:
   takes its Core from the `Life` (no patching), and `Person.listed_from_life` makes a names-only entry (not used by the
   Stroll, which lists full Persons: about 30 a block).
 - `universe/artifacts/settlements/haven_sectors.py` (`HavenSectors`, `Outpost.sectors`, `chat_sector_people`): founds
-  the template sectors (`TEMPLATE_SECTORS`, one list for each of the sizes 7 to 12) with templates of its entity and lists its people per block, kept for the hour. Headless: about
+  the template sectors (`template_sectors`: one list for each of the sizes 7 to 12, the city's layout beyond) with templates of its entity and lists its people per block, kept for the hour. Headless: about
   190 listed a year after the founding, about 700 after ten (39 a block); conversations with them run.
 - `presentation/dialogs/haven_map.py` (`SECTOR_LAYOUTS`): the maps of sizes 7 to 12, the general map, the quarters and one for
   each sector (a right-click goes back). In the Offices the Major's place is marked with `Municipality Raw.webp`, on the
@@ -266,14 +290,14 @@ Tools (`tools/`):
   `check`), with the steps for tuning a size.
 
 ## State of the game
-Sizes 7 to 12 are in the game, with 2, 4, 9, 22, 52 and 123 template sectors. `settlement.TEST_SIZE_LIMIT` is 13 and
-`Outpost.TBD_FROM_SIZE` is 13 (temporary: no settlement grows beyond it; remove it when the sizes are finished).
+Sizes 7 to 18 are in the game and closed. `settlement.TEST_SIZE_LIMIT` is 18 and `Outpost.TBD_FROM_SIZE` is 19 (temporary: no
+settlement grows beyond it; they stay until sizes 19 and up are done).
 
 The core grows at about the natural rate, from size 7 (`common/design/population.md`). The sectors a size adds open at
 template age 0; those that go on keep their own age. Children born in a sector after its founding have the haven as
 birthplace.
 
-Next: size 13, the first city (the number of blocks, the map, the offices above the sector), then the sizes after it.
+Next: the offices above the sector in a city, then sizes 19 and up.
 
 ## Offices of the sectors
 - The Offices tab first shows the sectors map (`HavenMap(..., sectors_only=True)`: a click chooses a sector or quarter,
@@ -307,7 +331,7 @@ Next: size 13, the first city (the number of blocks, the map, the offices above 
   from the sectors; a head over a metropolis.
 - Couples at the seam between the core and the sectors.
 - The 5-year arrival period against the founding date (small).
-- Naming of the sectors from size 13.
+- Sizes 19 and up: rows of the table from 19 keep the quarters of 25 sectors.
 
 ## Kept ideas, not used now
 - Fewer characteristics per person (a constant gain, maybe 2x).

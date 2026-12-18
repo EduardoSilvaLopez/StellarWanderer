@@ -1,22 +1,25 @@
 """The map of a haven (an outpost of size 7 and up, see Outpost.chat_sections), shown in the Stroll in place of the
 rings of a portal base. A blueprint of a city, first showing its sectors, or its quarters and then their sectors: the
 Docks, at the last sizes in layers; the Vault, in halves or many sectors round the pit; and the tunnels, part of the
-Vault or sectors of their own (the Vault's far one is the Builders' quarters). What a size shows is in SECTOR_LAYOUTS, with the blocks of
-Outpost.HAVEN_BLOCKS. A click opens the map of a quarter or of a sector's blocks (`enter`, `leave`), or chooses the
+Vault or sectors of their own (the Vault's far one is the Builders' quarters); and in a city the Dome, a map of its own
+with its quarters, drawn from the city's physical layout. What a size shows is in SECTOR_LAYOUTS, with the blocks of
+haven_sectors.template_blocks. A click opens the map of a quarter or of a sector's blocks (`enter`, `leave`), or chooses the
 core's single block of the Docks. The streets and buildings are drawn from the seed of the haven. A click chooses what
 is under the mouse, which is lit; the keyboard focus outlines one. Sketches: temp/ideas, a folder for each size."""
 
 from __future__ import annotations
+import math
 import random
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Dict, List, Optional, Tuple
 
 import pygame
 
 from common.paths import resource_path
-from universe.artifacts.settlements import excavation
+from universe.artifacts.settlements import city_blocks, excavation
+from universe.artifacts.settlements.city_sectors import CitySector, city_sectors
 from universe.artifacts.settlements.haven_sectors import block_name, haven_design
 from universe.structure import seeds
 from .dialog_fonts import title_font
@@ -62,6 +65,7 @@ class SectorMaps:
     builders_west: int = 0  # of them, in the Western Quarter, when layered (the rest are the Eastern's)
     # the Docks go deeper, the Vault has four quarters of slabs, and every tunnel sector is one side of its tunnel
     layered: bool = False
+    city: int = 0  # the size of the city under the Dome, 0 with none
 
 
 SECTOR_LAYOUTS: Dict[int, SectorMaps] = {
@@ -72,6 +76,7 @@ SECTOR_LAYOUTS[11] = SectorMaps(sectors_a_side=8, tunnel_columns=5, tunnel_secto
                                 builders_sectors=11)
 SECTOR_LAYOUTS[12] = SectorMaps(sectors_a_side=16, tunnel_columns=5, tunnel_sectors=8, quarters=True,
                                 builders_sectors=18, builders_west=10, layered=True)
+SECTOR_LAYOUTS.update({size: replace(SECTOR_LAYOUTS[12], city=size) for size in city_blocks.SECTORS})
 
 
 # A sector of a Vault of many: a rectangle of blocks with the deep pit along its inner side, drawn as a north one and
@@ -120,6 +125,14 @@ QUARTERS = ('Docks Quarter', 'Vault Quarter', 'Builders Quarter')
 VAULT_QUARTERS = ('Western Quarter', 'Western Central Quarter', 'Eastern Central Quarter', 'Eastern Quarter')
 BUILDERS_QUARTERS = ('Builders West Quarter', 'Builders East Quarter')
 ALL_QUARTERS = QUARTERS + VAULT_QUARTERS + BUILDERS_QUARTERS
+# The city's part, on the general map and on its own, with quarters of about DOME_QUARTER sectors
+DOME = 'Dome'
+DOME_QUARTER = 30  # the most sectors of one, about
+DOME_CENTRE, DOME_RADIUS = (2350.0, 460.0), 185.0
+DOME_EXTENT: Box = (0.0, 0.0, 2570.0, 660.0)  # the general map's, with the Dome
+PARK, PARK_LINE = (18, 66, 56), (80, 150, 120)
+QUARTER_FILL = (24, 58, 92)  # the empty places of a quarter
+SPECIAL_FILLS = {'Lake': (30, 90, 150), 'Palace': (112, 90, 40), 'Offices': (84, 74, 122)}
 QUARTERS_EXTENT: Box = (0.0, 0.0, 2130.0, 650.0)
 QUARTER_DOCKS: Box = (60.0, 110.0, 360.0, 410.0)
 QUARTER_PIT: Box = (1240.0, 80.0, 2040.0, 440.0)
@@ -154,6 +167,77 @@ MAJOR_NAME_ROOM = 22  # px, each side of a place's middle, left for its name
 
 def _centre(box: Box) -> Tuple[float, float]:
     return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+
+
+def _is_container(place: str) -> bool:
+    """Whether a click on `place` opens a map of sectors or quarters."""
+    return place in ALL_QUARTERS or place.startswith(DOME)
+
+
+@cache
+def _dome_quarters(size: int) -> Dict[str, Tuple[CitySector, ...]]:
+    """The city's sectors by quarter, cut anew for each size: nothing but the maps knows a sector's quarter."""
+    sectors = city_sectors(size)
+    parts, done = 0, 0
+    for step in (each for each in sorted(city_blocks.SECTORS) if each <= size):
+        parts += math.ceil((len(city_sectors(step)) - done) / DOME_QUARTER)
+        done = len(city_sectors(step))
+    return {f'{DOME} Quarter {number}': group for number, group in enumerate(_cut(sectors, parts), 1)}
+
+
+def _cut(group: Tuple[CitySector, ...], parts: int) -> List[Tuple[CitySector, ...]]:
+    """`group` cut by straight lines into `parts` of about as many sectors each, across its longer side if it can."""
+    if parts == 1:
+        return [group]
+    first = parts // 2
+    want = len(group) * first / parts
+    cuts = []
+    for axis in (lambda s: -s.row, lambda s: -s.column):  # across the maps, and down them
+        values = [axis(sector) for sector in group]
+        length = max(values) - min(values)
+        for line in range(min(values) + 1, max(values) + 1):
+            count = sum(value < line for value in values)
+            cuts.append((abs(count - want), -length, line, axis))
+    _, _, line, axis = min(cuts, key=lambda cut: cut[:3])
+    return (_cut(tuple(s for s in group if axis(s) < line), first)
+            + _cut(tuple(s for s in group if axis(s) >= line), parts - first))
+
+
+def _quarter_box(group: Tuple[CitySector, ...]) -> Box:
+    """A city's quarter on its maps: the empty places between its sectors are part of it."""
+    return _around([_cell(sector) for sector in group], 0.0)
+
+
+def _cell(sector: CitySector) -> Box:
+    """A city's sector on its maps, in metres, turned so that the Vault Tunnel comes from the left and east is up."""
+    half = city_blocks.SECTOR / 2
+    x, y = -sector.row * city_blocks.SECTOR, -sector.column * city_blocks.SECTOR
+    return x - half, y - half, x + half, y + half
+
+
+def _block_box(sector: CitySector, number: int) -> Box:
+    """A block of a city's sector on its map."""
+    east, north = (number - 1) % 3 - 1, 1 - (number - 1) // 3
+    x0, y0, x1, y1 = _cell(sector)
+    x, y = (x0 + x1) / 2 - north * city_blocks.PITCH, (y0 + y1) / 2 - east * city_blocks.PITCH
+    half = city_blocks.BLOCK / 2
+    return x - half, y - half, x + half, y + half
+
+
+@cache
+def _city_buildings(size: int) -> Dict[Tuple[int, int], List[Box]]:
+    """The buildings of the city, as their places on its maps, by the column and row of their sector."""
+    found: Dict[Tuple[int, int], List[Box]] = {}
+    for building in city_blocks.layout(size).buildings:
+        xs, zs = [corner[0] for corner in building.corners], [corner[1] for corner in building.corners]
+        cell = round(xs[0] / city_blocks.SECTOR), round(zs[0] / city_blocks.SECTOR)
+        found.setdefault(cell, []).append((-max(zs), -max(xs), -min(zs), -min(xs)))
+    return found
+
+
+def _around(boxes: List[Box], margin: float) -> Box:
+    return (min(box[0] for box in boxes) - margin, min(box[1] for box in boxes) - margin,
+            max(box[2] for box in boxes) + margin, max(box[3] for box in boxes) + margin)
 
 
 @cache
@@ -207,14 +291,39 @@ class HavenMap:
 
     def _shows_sectors(self) -> bool:
         """Whether the map shown is one of quarters or sectors, and no sector's blocks."""
-        return self.view == 'general' or self.view in ALL_QUARTERS
+        return self.view == 'general' or _is_container(self.view)
+
+    def _city_sector(self, name: str) -> Optional[CitySector]:
+        """The sector of the city with that name, None for any other place."""
+        if not self.sectors.city:
+            return None
+        return next((sector for sector in city_sectors(self.sectors.city) if sector.name == name), None)
+
+    def _city_view(self) -> bool:
+        """Whether the map shown is one of the city's."""
+        return self.view.startswith(DOME) or self._city_sector(self.view) is not None
 
     def _set_view(self, view: str) -> None:
         self.view = view
         sectors = self.sectors
-        if view == 'general':
+        city_sector = self._city_sector(view)
+        if view == DOME:
+            self._boxes = [(quarter, _quarter_box(group))
+                           for quarter, group in _dome_quarters(sectors.city).items()]
+            # room on the left for the tunnel's mouth
+            x0, y0, x1, y1 = _around([box for _, box in self._boxes], 80.0)
+            self._extent = (x0 - 620, y0, x1, y1)
+        elif view.startswith(DOME):
+            group = _dome_quarters(sectors.city)[view]
+            self._boxes = [(sector.name, _cell(sector)) for sector in group if not sector.special]
+            self._extent = _around([_quarter_box(group)], 80.0)
+        elif city_sector is not None:
+            self._boxes = [(block_name(view, number), _block_box(city_sector, number))
+                           for number in city_sector.built]
+            self._extent = _around([_cell(city_sector)], 20.0)
+        elif view == 'general':
             if sectors.quarters:
-                self._extent = QUARTERS_EXTENT
+                self._extent = DOME_EXTENT if sectors.city else QUARTERS_EXTENT
             else:
                 self._extent = WIDE_EXTENT if sectors.sectors_a_side == 8 else GENERAL_EXTENT
             self._boxes = self._general_blocks()
@@ -292,7 +401,7 @@ class HavenMap:
         """Opens the map of the quarter or sector chosen: True if `place` was one (and nothing is chosen yet)."""
         # the core's Docks are a single block, chosen as it is; the Offices go no further than a sector
         if (not self._shows_sectors() or place not in self.places or place == 'Docks'
-                or (self.sectors_only and place not in ALL_QUARTERS)):
+                or (self.sectors_only and not _is_container(place))):
             return False
         self._back.append(self.view)
         self._set_view(place)
@@ -380,7 +489,8 @@ class HavenMap:
             docks = QUARTERS[0]
             return ([(docks, QUARTER_DOCKS), (docks, QUARTER_TUNNEL)]
                     + list(zip(VAULT_QUARTERS, _side_by_side(QUARTER_PIT, 4)))
-                    + list(zip(BUILDERS_QUARTERS, _side_by_side(QUARTER_BUILDERS, 2))))
+                    + list(zip(BUILDERS_QUARTERS, _side_by_side(QUARTER_BUILDERS, 2)))
+                    + ([(DOME, _around([(*DOME_CENTRE, *DOME_CENTRE)], DOME_RADIUS))] if self.sectors.city else []))
         if self.sectors.quarters:
             docks, vault, builders = QUARTERS
             return [(docks, QUARTER_DOCKS), (docks, QUARTER_TUNNEL), (vault, QUARTER_PIT), (builders, QUARTER_BUILDERS)]
@@ -481,7 +591,8 @@ class HavenMap:
         heading = title_font(SECTOR_TITLE_SIZE).render(title, True, TEXT_COLOR)
         surface.blit(heading, (area.left + MARGIN, area.top + MARGIN // 2))
         if self._shows_sectors():
-            hint = 'Choose a quarter' if self.view == 'general' and self.sectors.quarters else 'Choose a sector'
+            quarters = self.view == DOME or self.view == 'general' and self.sectors.quarters
+            hint = 'Choose a quarter' if quarters else 'Choose a sector'
             if self.view == 'Vault Quarter' or self.view in VAULT_QUARTERS:
                 hint += f'. The pit is {excavation.HAVEN_LENGTH:,.0f} x {excavation.HAVEN_WIDTH:,.0f} m'
             surface.blit(title_font(LABEL_SIZE).render(hint, True, FAINT),
@@ -511,8 +622,9 @@ class HavenMap:
             number = text[len(text.rstrip(string.digits)):]
             across = self.sectors.sectors_a_side
             docks = self.view.startswith('Docks')
-            sector = docks or bool(across) and self.view.startswith('Vault-')
-            big = docks or across == 3
+            city = self._city_sector(self.view) is not None
+            sector = city or docks or bool(across) and self.view.startswith('Vault-')
+            big = city or docks or across == 3
             size = (SECTOR_NAME_SIZE if big else SPLIT_NAME_SIZE) if sector else LABEL_SIZE
             label = title_font(size).render(number, True, TEXT_COLOR)
             centred = label.get_rect(center=(plan.left + at[0], plan.top + at[1]))
@@ -525,6 +637,10 @@ class HavenMap:
         """Whether `place` of the map shown is the Major's sector, or the quarter it is in."""
         if self.major is None or place == self.major:
             return place == self.major
+        if place == DOME:
+            return any(self._holds_major(quarter) for quarter in _dome_quarters(self.sectors.city))
+        if place.startswith(DOME):
+            return any(sector.name == self.major for sector in _dome_quarters(self.sectors.city)[place])
         if place not in ALL_QUARTERS:
             return False
         view, self.view = self.view, place
@@ -574,8 +690,17 @@ class HavenMap:
         claimed = pygame.mask.Mask(size)
         masks: Dict[str, pygame.mask.Mask] = {}
         for name, box in self._boxes:
+            if self._city_view():  # nothing hides anything there, and there are many
+                rect = self._rect(box)
+                masks.setdefault(name, pygame.mask.Mask(size)).draw(pygame.mask.Mask(rect.size, fill=True),
+                                                                    rect.topleft)
+                continue
             shape = pygame.Surface(size, pygame.SRCALPHA)
-            shape.fill((255, 255, 255, 255), self._rect(box))
+            if name == DOME:
+                pygame.draw.circle(shape, (255, 255, 255, 255), self._px(*DOME_CENTRE),
+                                   round(DOME_RADIUS * self._scale))
+            else:
+                shape.fill((255, 255, 255, 255), self._rect(box))
             visible = pygame.mask.from_surface(shape)
             visible.erase(claimed, (0, 0))
             claimed.draw(visible, (0, 0))
@@ -645,6 +770,12 @@ class HavenMap:
                 self._render_quarters(surface)
             else:
                 self._render_general(surface)
+        elif self.view == DOME:
+            self._render_dome(surface)
+        elif self.view.startswith(DOME):
+            self._render_dome_quarter(surface)
+        elif self._city_sector(self.view) is not None:
+            self._render_city_sector(surface)
         elif self.view == 'Docks Quarter':
             self._render_docks_quarter(surface)
         elif self.view in VAULT_QUARTERS:
@@ -701,8 +832,14 @@ class HavenMap:
         """The quarters as shapes, and the way on from the Vault to the Builders."""
         for a, b in zip(BUILDERS_WAY, BUILDERS_WAY[1:]):
             self._dashed(surface, a, b)
-        for _, box in self._boxes:
-            self._box(surface, box, PIT_FILL, LINE, 3)
+        for name, box in self._boxes:
+            if name != DOME:
+                self._box(surface, box, PIT_FILL, LINE, 3)
+                continue
+            self._dashed(surface, (QUARTER_BUILDERS[2], 570.0), (DOME_CENTRE[0] - 150, 570.0))
+            for radius, colour, width in ((DOME_RADIUS, PIT_FILL, 0), (DOME_RADIUS, LINE, 3),
+                                          (DOME_RADIUS - 14, FAINT, 1)):
+                pygame.draw.circle(surface, colour, self._px(*DOME_CENTRE), round(radius * self._scale), width)
         # the Docks and their tunnel are one shape: no wall where they meet
         way_in = self._rect(QUARTER_TUNNEL)
         pygame.draw.rect(surface, PIT_FILL, (way_in.left - 3, way_in.top + 3, 6, way_in.height - 6))
@@ -717,6 +854,60 @@ class HavenMap:
                     self._text(surface, word, (x, y + (i - (len(words) - 1) / 2) * 36), SPLIT_NAME_SIZE)
             elif box != QUARTER_TUNNEL:
                 self._text(surface, name, (x, y), SECTOR_NAME_SIZE)
+
+    def _city_cell(self, surface: pygame.Surface, sector: CitySector, outlined: bool = False) -> None:
+        """A sector of the city: the buildings of its built blocks as they stand, and its parks."""
+        self._box(surface, _cell(sector), PIT_FILL, None)
+        if sector.special:
+            x0, y0, x1, y1 = _cell(sector)
+            inset = city_blocks.STREET
+            self._box(surface, (x0 + inset, y0 + inset, x1 - inset, y1 - inset), SPECIAL_FILLS[sector.special],
+                      FAINT)
+            return
+        for number in range(1, 10):
+            if number not in sector.built:
+                self._box(surface, _block_box(sector, number), PARK, PARK_LINE)
+        for box in _city_buildings(self.sectors.city)[(sector.column, sector.row)]:
+            self._box(surface, box, BLOCK, FAINT if outlined else None)
+
+    def _render_dome(self, surface: pygame.Surface) -> None:
+        """The whole city by its quarters, and the way in from the Vault."""
+        quarters = _dome_quarters(self.sectors.city)
+        for group in quarters.values():
+            self._box(surface, _quarter_box(group), QUARTER_FILL, None)
+            for sector in group:
+                self._city_cell(surface, sector)
+                self._box(surface, _cell(sector), None, STREET)
+        step = city_blocks.SECTOR
+        for name, group in quarters.items():
+            self._box(surface, _quarter_box(group), None, LINE, 3)
+            at = _centre(_quarter_box(group))
+            label = title_font(SPLIT_NAME_SIZE).render(name.split()[-1], True, TEXT_COLOR)
+            centred = label.get_rect(center=self._px(*at))
+            pygame.draw.rect(surface, PIT_FILL, centred.inflate(16, 8))
+            surface.blit(label, centred)
+        mouth = min(_cell(sector)[0] for group in quarters.values() for sector in group if sector.column == 0)
+        edge = min(_cell(sector)[0] for group in quarters.values() for sector in group)
+        self._line(surface, (edge - 2 * step, 0.0), (mouth, 0.0))
+        self._text(surface, 'From the Vault Tunnel', (edge - step, -0.4 * step), LABEL_SIZE, True)
+
+    def _render_dome_quarter(self, surface: pygame.Surface) -> None:
+        """A quarter of the city, its sectors by their names."""
+        group = _dome_quarters(self.sectors.city)[self.view]
+        self._box(surface, _quarter_box(group), QUARTER_FILL, LINE, 3)
+        for sector in group:
+            self._city_cell(surface, sector)
+            self._box(surface, _cell(sector), None, LINE, 2)
+            self._text(surface, sector.special or sector.name, _centre(_cell(sector)), LABEL_SIZE, True)
+
+    def _render_city_sector(self, surface: pygame.Surface) -> None:
+        """A sector of the city, to choose one of its built blocks."""
+        sector = self._city_sector(self.view)
+        assert sector is not None, "The view is a sector of the city"
+        self._city_cell(surface, sector, True)
+        for number in range(1, 10):
+            if number not in sector.built:
+                self._text(surface, 'Park', _centre(_block_box(sector, number)), LABEL_SIZE, True)
 
     def _render_docks_quarter(self, surface: pygame.Surface) -> None:
         """The Docks, the core with its city since it is a single block, the sectors of their tunnel and, with layers,

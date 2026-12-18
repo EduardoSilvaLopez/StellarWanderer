@@ -76,8 +76,8 @@ _DEPARTURE = 1  # the kinds of event, in the order they are handled at the same 
 _ENLARGEMENT = 2
 _RAISE = 4  # each 1 January: the people working here gain their reputation for the year (see _raise_staff)
 _TEAMS = 5  # the 1st of each month: the new teams the settlement opens then (see _monthly_teams)
-_ELECTION = 6  # the date the Major's term ends: its order is the number of elections held, so a stale one is skipped
-_MOVE_IN = 7  # the household of one of the staff moves in, on reaching the size of families: its order is the hire index
+_ELECTION = 6  # the date the Major's term ends: its order is the number of elections held; a stale one is skipped
+_MOVE_IN = 7  # the household of one of the staff moves in, on reaching the size of families: order = the hire index
 _GROWTH = 8  # one more team of the growth on reaching a size, at the same instant (see _grow): its order is in _growths
 _SECTOR_ELECTED = 'elected from sector'  # the chronicle's kinds for a Major of a template sector: the name is the text
 _SECTOR_RE_ELECTED = 're-elected from sector'
@@ -316,8 +316,8 @@ class Staffing:
                 return
 
     def _cover_unemployment(self, when: datetime, size: int) -> None:
-        """The year's teams: as many as give a post to everyone long jobless, one at least. The newly jobless are left to
-        fill the posts that fall free, or each of those would bring a newcomer and their family."""
+        """The year's teams: as many as give a post to everyone long jobless, one at least. The newly jobless are
+        left to fill the posts that fall free, or each of those would bring a newcomer and their family."""
         def posts() -> int:
             return sum(count * role.team_size for role, count in self.teams.items())
 
@@ -389,6 +389,7 @@ class Staffing:
             'retirements': [(when, index_of[id(person)]) for when, person in self.retirements],
             'arrests': [(when, index_of[id(person)]) for when, person in self.arrests],
             'events': [self._event_without_arrest(event, until) for event in self.events],
+            'growths': [list(growth) for growth in self._growths],
             'families': self.families,
             'newcomers': self._newcomers,
             'elections': self._elections,
@@ -455,7 +456,7 @@ class Staffing:
         self.events.extend((when, _ELECTION, self._elections) for when in self._sector_major_arrests(data['until']))
         heapq.heapify(self.events)
         self.families = data['families']
-        self._growths = []  # a snapshot is taken between two instants: no growth is under way
+        self._growths = [list(growth) for growth in data['growths']]  # the _GROWTH events index into them
         self._newcomers = data['newcomers']
         self._last_major = next((person for person in reversed(self.everyone) if person.role is MAJOR), None)
 
@@ -749,13 +750,14 @@ def _lives(system: StellarSystem, first: date, last: date) -> Iterator[tidings.E
         for when, kind, people, role_or_cause in residents.chronicle:
             if first <= when.date() <= last:
                 names = [residents.name_of(seed, when) for seed in people]
+                cause = role_or_cause
                 # a template's person is told by their name: they are not among the residents
                 if kind in (_SECTOR_ELECTED, _SECTOR_RE_ELECTED, _SECTOR_ARRESTED):
-                    names, role_or_cause = [role_or_cause], 're-elected' if kind == _SECTOR_RE_ELECTED else ''
+                    names, cause = [role_or_cause], 're-elected' if kind == _SECTOR_RE_ELECTED else ''
                 if kind in _CHRONICLED_ROLE:  # the chronicle keeps the role's seed_kind: the title is for the screen
-                    role_or_cause = ROLES_BY_SEED_KIND[role_or_cause].name
+                    cause = ROLES_BY_SEED_KIND[role_or_cause].name
                 yield tidings.Event(when.date(), _CHRONICLED[kind], system, subject=names[0], settlement=settlement,
-                                    facts={'names': names, 'role_or_cause': role_or_cause})
+                                    facts={'names': names, 'role_or_cause': cause})
 
 
 @tidings.source

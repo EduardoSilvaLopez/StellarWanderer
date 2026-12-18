@@ -91,6 +91,7 @@ class Residents:
         # that order, and a settlement keeps far more of the gone than it has residents (see _reindex)
         self.here: Dict[int, Resident] = {}
         self._unhired: Dict[int, Resident] = {}
+        self._unhired_stale: bool = False  # a job was dropped: `unhired` makes the dict again when it is next read
         self.departures: List[Tuple[datetime, Resident, str]] = []  # who left, when, and why
         self.deaths: List[Tuple[datetime, Resident]] = []
         self.returns: List[Tuple[datetime, Resident]] = []  # who came back, when
@@ -110,7 +111,16 @@ class Residents:
     def _reindex(self) -> None:
         """`here` and `_unhired` made again from by_seed: after a change that would put somebody back out of order."""
         self.here = {seed: resident for seed, resident in self.by_seed.items() if not resident.gone}
-        self._unhired = {seed: resident for seed, resident in self.here.items() if resident.person is None}
+        self._unhired_stale = True
+
+    @property
+    def unhired(self) -> Dict[int, Resident]:
+        """The residents here without a job, in the order of `here`. Dropped jobs are many in a year (see yearly) and
+        each would make the dict again, so it is made when read."""
+        if self._unhired_stale:
+            self._unhired = {seed: resident for seed, resident in self.here.items() if resident.person is None}
+            self._unhired_stale = False
+        return self._unhired
 
     # region Events
     def _schedule(self, when: datetime, what: str, subject: Any) -> None:
@@ -289,7 +299,7 @@ class Residents:
         """The residents who could take a job: alive, never hired here, of a working age and not studying (of `among`,
         if given, else of all)."""
         born_after, born_before = _born_between(when, COMING_OF_AGE, UNEMPLOYED_UNTIL)
-        return [resident for resident in (self._unhired.values() if among is None else among)
+        return [resident for resident in (self.unhired.values() if among is None else among)
                 if born_after <= resident.life.dob <= born_before
                 and COMING_OF_AGE <= resident.life.age_at(when) < UNEMPLOYED_UNTIL
                 and not self._studying(resident, when)]
@@ -310,7 +320,7 @@ class Residents:
         """Those still without a job once the jobs are given, teens who do not study as adults, become Unemployed (see
         _become_unemployed). Returns whether a job is free again (a teen who worked followed a progenitor who left)."""
         self._freed = False
-        never: List[Resident] = [resident for resident in self._unhired.values() if resident.jobless_since is None]
+        never: List[Resident] = [resident for resident in self.unhired.values() if resident.jobless_since is None]
         for resident in self.jobless(when, never):
             self._become_unemployed(resident, when, self.name_giver(resident.life.seed).reputation)
         return self._freed
@@ -435,7 +445,7 @@ class Residents:
         self.staffing.free_job(resident)
         resident.person, resident.hire_index = None, None
         self._shown.pop(resident.life.seed, None)
-        self._reindex()
+        self._unhired_stale = True
         return person
 
     def step_down(self, resident: Resident, when: datetime) -> None:

@@ -289,6 +289,11 @@ class HavenGl:
         return HavenGl._ensure().concrete
 
     @staticmethod
+    def facade() -> int:
+        """The window texture of the facades (FACADE_TILE of wall; its lit windows are the ones of the night)."""
+        return HavenGl._ensure().facade
+
+    @staticmethod
     def _ensure() -> _Shared:
         if HavenGl._shared is None:
             HavenGl._shared = _Shared()

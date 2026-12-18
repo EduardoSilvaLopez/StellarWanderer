@@ -2,7 +2,8 @@
 (city_basement.py): a grid of pedestrian streets of uneven length round an irregular town of about 1 km2, its blocks
 still unbuilt, and the metro entrances on them, beside crossings.
 
-From city_basement.DOME_FROM_SIZE the town is round, bigger and complete (round_streets).
+From city_basement.DOME_FROM_SIZE the town is round, bigger and complete (round_streets). From size 13 the city is
+the blocks of city_blocks.py instead, and only sizes 11 and 12 use this module.
 
 The same town in every haven, as the Vault's layouts are. Places are in the town's frame: metres from the middle of the
 basement, x across the Vault's axis and z toward the Vault. The rules of blocks and streets (user's design):

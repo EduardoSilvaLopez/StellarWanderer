@@ -9,7 +9,7 @@ from OpenGL import GL, GLU
 
 from common.frame_watch import frame_watch
 from presentation.constants import (
-    CITY_SHADOWS, CONSOLE_TOP, VIEW_VERTICAL_FOV_RADIANS, NEAR_CLIP, MAX_DEPTH, SHADOWS_BELOW_TIME_SCALE,
+    CITY_AMBIENT, CITY_SHADOWS, CONSOLE_TOP, VIEW_VERTICAL_FOV_RADIANS, NEAR_CLIP, MAX_DEPTH, SHADOWS_BELOW_TIME_SCALE,
 )
 from .ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
@@ -116,7 +116,8 @@ class Rocks:
                 frame_watch.mark('excavations')
         ExcavationGl.draw_unlit(excavations, ship.position.x, ship.position.z)
         if world is not None:
-            with ShadowedSurface.receiving(shadow if CITY_SHADOWS else None, light, rotation, textured=True):
+            with ShadowedSurface.receiving(shadow if CITY_SHADOWS else None, light, rotation, textured=True,
+                                           ambient=CITY_AMBIENT):
                 CityBasementGl.draw(basements, world, ship.position.x, ship.position.z, light)
         frame_watch.mark('ore fields, mines, outposts')
 

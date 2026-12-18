@@ -155,42 +155,53 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 ### 2026-12-17 (7/14)
 
-
-
-
-> STARTED: Extra time: 222h00' 8:45-
-
   * Names of cities: "WU's KINdness" (City)
   * Extract science from talk_ into wiki: « »
-  
+  * City: Present. Dome is ready (more lasers?), so Docks. Vault remains same.
+  * City: Enter. The general map with the dome, the quarters and sectors there. The Vault is not <former haven name>.
+  * Extra: Majors are elected. That means they draw from the existing people.
 
+
+
+
+> STARTED: Extra time: 222h00' 8:45-9:45 + 17:15-18:45 + 6:30 - 7:30
+
+  
 
 
 > BACKLOG
 
 * TRIP TO KAISELIN
+  * History must give a bigger capital.
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
+  * More posters, from views of the real architecture.
+    * The Three Columns are inside you.
+    * Protection (a laser)
+    * Stronger together (a Vault seen from inside)
+    * A size-1 outpost: "The Community is where a single Comrade is."
   * Open: contacts live somewhere... they should really.
-  * City: Present. Dome is ready (more lasers?), so Docks. Vault remains same.
-  * Extra: Fellows.
-  * Extra: Polischools.
-  * City: Enter. The general map with the dome, the quarters and sectors there. The Vault is not <former haven name>.
-  * Extra: Places like shops, schools and so on.
-  * Extra: NPCs cycle of activities between the places - where to find them.
-  * Names of metropolis: "WU's KINdness" => "Wukin" (Metropolis)
-  * Metropolis: Present.
-  * Metropolis: Enter.
   * Extra: Role: DOCTOR
   * Extra: Settlement with focus Medicine (after DOCTOR)
   * Extra: Binding slowly.
-  * Extra: Move more than one but less than max, by keeping the button pressed.
+  * Extra: Fellows.
+  * Extra: Cargo. Move more than one but less than max, by keeping the button pressed.
   * Extra: Missions:
     * Scraps from resources to industrial.
     * Pellets or air from resources to industrial.
     * Machines from industrial to all the rest.
-  * Extra: Majors are elected. That means they draw from the existing people.
+
+* A DAY IN THE LIFE
+  * Polischools.
+  * Homes.
+  * Shops.
+  * Schools.
+  * Coffee Shops.
+  * NPCs cycle of activities between the places - where to find them.
 
 * INTERNATIONAL TRAVEL
+  * Names of metropolis: "WU's KINdness" => "Wukin" (Metropolis)
+  * Metropolis: Present.
+  * Metropolis: Enter.
   * Ȼ are cargo in Shining Throne and as essential resource in UniDiv.
   * Filling up the other entities.
   * Sol system: the initial "100" were actually a full set of settlements on year 700, where they get converted to that and are allowed to grow with the rest. The settlements generated in the original run are new settlements, besides the built-in ones.

@@ -78,7 +78,7 @@ FOCUS_TEAM_WEIGHTS: Dict[SettlementFocus, Dict[Role, float]] = {
 # TEMPORARY test switch (search TEST_SIZE_LIMIT to remove it, with its one use in Settlement.__init__): no settlement
 # grows beyond this size, so that the sizes can be tested one by one in a game whose history goes further. None: no
 # limit.
-TEST_SIZE_LIMIT: Optional[int] = 13
+TEST_SIZE_LIMIT: Optional[int] = 18
 
 
 class Settlement(Updatable):

@@ -224,3 +224,4 @@ FIXED_STAR_DOT_RADIUS_PX = 1  # fixed stars are drawn in their own colour; they 
 NAKED_EYE_LIMIT_MAGNITUDE = 6.0
 LIT_WORLD_PIXEL_BUDGET = 80_000  # discs larger than this (in pixels) are shaded on a coarser grid
 CITY_SHADOWS = True               # the city basements cast and receive shadows: False if they cost too many frames
+CITY_AMBIENT = 0.6                # the shaded side of a city's buildings, under its dome that throws the light back

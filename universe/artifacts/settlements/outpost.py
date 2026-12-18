@@ -11,7 +11,7 @@ from common.vector3 import Vector3
 
 from universe.structure import seeds
 from universe.artifacts.settlements.focus_weights import FocusReason, focus_reasons, focus_weights
-from universe.artifacts.settlements.haven_sectors import HavenSectors, haven_design, template_blocks
+from universe.artifacts.settlements.haven_sectors import HavenSectors, template_blocks
 from universe.artifacts.settlements.outpost_solid import OutpostSolid, Part
 from universe.society.people.role import \
     BUILDER, BUREAUCRAT, CHIEF_CAPTAIN, COORDINATOR, ENGINEER, FARMER, CHIEF_KOMISAR, \
@@ -35,9 +35,6 @@ if TYPE_CHECKING:
 
 __all__ = ['Outpost', 'DATE_FORMAT', 'SHIFT_HOURS']
 
-# The blocks of a haven's map (presentation/dialogs/haven_map.py): the Docks, one block, and those of the template
-# sectors (haven_sectors.template_blocks).
-HAVEN_BLOCKS: Dict[int, Tuple[str, ...]] = {size: ('Docks',) + template_blocks(size) for size in range(7, 13)}
 FOCUS_INTENSITY = 10.0  # a haven's specialists of its focus weigh this many times their frequency in its ideal staff
 
 
@@ -73,7 +70,7 @@ class Outpost(Settlement):
     """
 
     kind = SettlementKind.OUTPOST
-    TBD_FROM_SIZE = 13
+    TBD_FROM_SIZE = 19
     HAVEN_FROM_SIZE = excavation.HAVEN_FROM_SIZE  # the size from which it is a haven, and its name changes
     CITY_FROM_SIZE = 13  # the size from which it is a city, named after its first Major and a virtue
     FAMILIES_FROM_SIZE = HAVEN_FROM_SIZE  # the staff's families move in, and need work
@@ -328,9 +325,9 @@ class Outpost(Settlement):
         return self.planet.surface_type is not SurfaceType.ICE
 
     def chat_sections(self) -> Tuple[str, ...]:
-        """The haven's blocks (HAVEN_BLOCKS), from the size of a haven on: the Stroll then shows its map and lists the
+        """The Docks and the template blocks, from the size of a haven on: the Stroll then shows its map and lists the
         people of the block the pilot chooses (see chat_place_of)."""
-        return HAVEN_BLOCKS[haven_design(self.size)] if self.size >= self.HAVEN_FROM_SIZE else ()
+        return ('Docks',) + template_blocks(self.size) if self.size >= self.HAVEN_FROM_SIZE else ()
 
     @cached_property
     def sectors(self) -> HavenSectors:
@@ -342,7 +339,7 @@ class Outpost(Settlement):
         return self.sectors.people(place, gem.current_environment.date_time)
 
     def chat_place_of(self, person: Person) -> Optional[str]:
-        """Where a person lives and works, for the haven's map: the core lives in the Docks. The base's rule elsewhere."""
+        """Where a person lives and works, for the haven's map: the core in the Docks. The base's rule elsewhere."""
         import game_environment as gem  # local: the environment imports the galaxy
         if not self.chat_sections():
             return super().chat_place_of(person)

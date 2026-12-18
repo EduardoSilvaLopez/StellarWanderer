@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-CACHE_VERSION = 12  # bumped whenever the layout of a file changes
+CACHE_VERSION = 13  # bumped whenever the layout of a file changes
 WORTH_SECONDS = 0.1  # a replay that took longer than this is kept
 
 

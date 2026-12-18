@@ -91,7 +91,8 @@ class ShadowedSurface:
         ShadowedSurface._uniforms = {name: GL.glGetUniformLocation(program, name) for name in names}
 
     @staticmethod
-    def begin(shadow: Optional[ShadowMap], light: SurfaceLight, rotation: np.ndarray, textured: bool) -> bool:
+    def begin(shadow: Optional[ShadowMap], light: SurfaceLight, rotation: np.ndarray, textured: bool,
+              ambient: float = SURFACE_STARLIGHT) -> bool:
         """Starts the program, if there are shadows (`shadow` the map, drawn this frame); False if there are none, and
         then nothing has changed. `rotation` is the camera's, the upper 3x3 of the view's modelview."""
         if shadow is None:
@@ -103,17 +104,17 @@ class ShadowedSurface:
         GL.glUniform1i(u["u_tex"], 0)
         GL.glUniform1i(u["u_textured"], 1 if textured else 0)
         GL.glUniform3f(u["u_sun"], light.sun.x, light.sun.y, light.sun.z)
-        GL.glUniform1f(u["u_starlight"], SURFACE_STARLIGHT)
+        GL.glUniform1f(u["u_starlight"], ambient)
         shadow.bind_texture()
         shadow.set_uniforms(u, True)
         return True
 
     @staticmethod
     @contextmanager
-    def receiving(shadow: Optional[ShadowMap], light: SurfaceLight, rotation: np.ndarray,
-                  textured: bool) -> Iterator[None]:
+    def receiving(shadow: Optional[ShadowMap], light: SurfaceLight, rotation: np.ndarray, textured: bool,
+                  ambient: float = SURFACE_STARLIGHT) -> Iterator[None]:
         """`begin` and `end` around a block (nothing happens when there are no shadows)."""
-        started = ShadowedSurface.begin(shadow, light, rotation, textured)
+        started = ShadowedSurface.begin(shadow, light, rotation, textured, ambient)
         try:
             yield
         finally:

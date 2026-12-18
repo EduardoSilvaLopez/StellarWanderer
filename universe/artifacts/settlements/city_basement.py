@@ -4,7 +4,8 @@ concrete, with about twenty entrances to metro stations scattered on it at rando
 From STREETS_FROM_SIZE the middle has the first streets (city_streets.py), and the entrances are the ones on them.
 From DOME_FROM_SIZE the town is round and complete, a street with lamps leads from it to the Vault's tunnel, the wall
 is thick, an unfinished dome stands on it (city_dome.py), laser turrets stand round it, and the airspace over it all
-is closed (airspace.py).
+is closed (airspace.py). From city_blocks.FROM_SIZE (13) the town is the city of city_blocks.py: sectors of blocks with
+their buildings, the open ground between them, woods round it, and the entrances on the crossings of its streets.
 
 It is part of the terrain like the Vault's pit (Terrain.add_pit), so nothing of it is saved. It has no boulders, and
 from STREETS_FROM_SIZE no rocks either (Outpost.bare_pits). The far end of the Vault's tunnel runs on under the basement, so it is not
@@ -15,9 +16,10 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, NamedTuple, Optional, Sequence, Tuple
 
-from universe.artifacts.settlements import city_streets
+from universe.artifacts.settlements import city_blocks, city_streets
+from universe.artifacts.settlements.city_blocks import Building
 from universe.artifacts.settlements.airspace import BAN_MARGIN, Airspace
 from universe.artifacts.settlements.excavation import HAVEN_VAULT_TUNNEL_LENGTH
 from universe.artifacts.settlements.city_dome import FULL_RISE
@@ -45,6 +47,20 @@ HOLE_LENGTH = 6.0         # m
 HOLE_WIDTH = 3.0          # m
 HOLE_SPACING = 400.0      # m between the centres of two holes
 HOLE_REACH = 0.8          # the holes lie within this share of the radius
+WOODS_COUNT = 30000      # the trees on the ground outside a city
+PARK_TREES = (4, 8)      # the trees of a park (a block left open in a city)
+PARK_REACH = 12.0        # m, from the middle of the block: the crowns stay clear of the buildings' inner edge
+PALACE_SIDE = 150.0      # m, the flat square building of a special sector
+PALACE_HEIGHT = 18.0     # m
+OFFICES_RADIUS = 32.0    # m, the round tower of a special sector
+OFFICES_HEIGHT = 300.0   # m, higher than any other building
+OFFICES_SIDES = 24
+LAKE_RADIUS = 100.0      # m
+LAKE_SIDES = 40
+PALACE_COLOUR = 6        # the buildings' colours of the two, after the city's own (city_basement_gl.py)
+OFFICES_COLOUR = 7
+# the trees round a special sector's place: how many, and how far from the middle of the sector they keep
+SPECIAL_TREES = {'Palace': (60, 95.0), 'Offices': (110, 55.0), 'Lake': (45, 112.0)}
 
 
 class MetroEntrance(NamedTuple):
@@ -74,10 +90,23 @@ class Street(NamedTuple):
     half_width: float
 
 
-@dataclass(frozen=True)
+class _Parts(NamedTuple):
+    """What the city of city_blocks makes in the basement, in its frame."""
+    holes: Tuple[MetroEntrance, ...]
+    streets: Tuple[Street, ...]
+    blocks: Tuple[Building, ...]
+    lawns: Tuple[Tuple[Tuple[float, float], ...], ...]
+    woods: Tuple[Tuple[float, float], ...]
+    lakes: Tuple[Tuple[Tuple[float, float], ...], ...]
+    start: float              # m, from the centre, where the ground of the city ends along the tunnel
+
+
+@dataclass(frozen=True, eq=False)
 class CityBasement:
     """The basement's round pit, the metro entrances on its floor and the streets, if any yet; `tunnel` is the
-    direction (an angle from x) of the Vault's tunnel from the centre."""
+    direction (an angle from x) of the Vault's tunnel from the centre. From city_blocks.FROM_SIZE the city is `blocks`
+    (buildings, with their corners in the basement's frame), `lawns` (open ground of the blocks and of the special
+    sectors, four corners each), `woods` (the trees of the city) and `lakes` (their shores). Compared by identity: the meshes are kept per basement."""
     pit: Pit
     holes: Tuple[MetroEntrance, ...]
     tunnel: float
@@ -86,6 +115,10 @@ class CityBasement:
     complete: bool = False    # the dome, if any
     lamps: Tuple[Tuple[float, float], ...] = ()
     lasers: Tuple[Laser, ...] = ()
+    blocks: Tuple[Building, ...] = ()
+    lawns: Tuple[Tuple[Tuple[float, float], ...], ...] = ()
+    woods: Tuple[Tuple[float, float], ...] = ()
+    lakes: Tuple[Tuple[Tuple[float, float], ...], ...] = ()
 
     @property
     def wall_thickness(self) -> float:
@@ -111,13 +144,18 @@ class CityBasement:
         tunnel = math.atan2(-vault.sin, -vault.cos)
         if size < STREETS_FROM_SIZE:
             return CityBasement(pit, _holes(pit, seed, math.atan2(vault.sin, vault.cos)), tunnel)
-        if size < DOME_FROM_SIZE:
-            holes, streets = _town(pit, vault, False)
-            return CityBasement(pit, holes, tunnel, streets)
-        holes, streets = _town(pit, vault, True)
-        road, lamps = _tunnel_street(pit, tunnel)
-        return CityBasement(pit, holes, tunnel, streets + road, True, size >= DOME_COMPLETE_FROM_SIZE, lamps,
-                            _lasers(pit, seed, tunnel))
+        if size < city_blocks.FROM_SIZE:
+            if size < DOME_FROM_SIZE:
+                holes, streets = _town(pit, vault, False)
+                return CityBasement(pit, holes, tunnel, streets)
+            holes, streets = _town(pit, vault, True)
+            road, lamps = _tunnel_street(pit, tunnel, city_streets.ROUND_RADIUS)
+            return CityBasement(pit, holes, tunnel, streets + road, True, size >= DOME_COMPLETE_FROM_SIZE, lamps,
+                                _lasers(pit, seed, tunnel))
+        city = _city(pit, vault, seed, size)
+        road, lamps = _tunnel_street(pit, tunnel, city.start)
+        return CityBasement(pit, city.holes, tunnel, city.streets + road, True, size >= DOME_COMPLETE_FROM_SIZE,
+                            lamps, _lasers(pit, seed, tunnel), city.blocks, city.lawns, city.woods, city.lakes)
 
 
 def _town(pit: Pit, vault: Pit, rounded: bool) -> Tuple[Tuple[MetroEntrance, ...], Tuple[Street, ...]]:
@@ -152,10 +190,89 @@ def _ring(pit: Pit, radius: float, parts: int) -> list:
     return out
 
 
-def _tunnel_street(pit: Pit, tunnel: float) -> Tuple[Tuple[Street, ...], Tuple[Tuple[float, float], ...]]:
-    """The street from the town to the mouth of the Vault's tunnel, and the lamps along it."""
+def _city(pit: Pit, vault: Pit, seed: int, size: int) -> _Parts:
+    """The city of city_blocks in the basement, turned to the Vault's axis: its sectors are the streets, its blocks
+    the open ground and the buildings, and the woods fill the rest of the basement."""
+    layout = city_blocks.layout(size)
+    cos, sin = vault.cos, vault.sin
+    across = (-sin, cos)
+
+    def place(x: float, z: float) -> Tuple[float, float]:
+        return pit.x - x * sin - z * cos, pit.z + x * cos - z * sin
+
+    def corners(points: Sequence[Tuple[float, float]]) -> Tuple[Tuple[float, float], ...]:
+        return tuple(place(x, z) for x, z in points)
+
+    cells = {(round(s.x / city_blocks.SECTOR), round(s.z / city_blocks.SECTOR)) for s in layout.sectors}
+    half = city_blocks.SECTOR / 2.0
+
+    def in_city(x: float, z: float) -> bool:
+        cell = (round(x / city_blocks.SECTOR), round(z / city_blocks.SECTOR))
+        return cell in cells and abs(x - cell[0] * city_blocks.SECTOR) <= half and \
+            abs(z - cell[1] * city_blocks.SECTOR) <= half
+
+    streets = tuple(Street(*place(s.x, s.z), across[0], across[1], half, half) for s in layout.sectors)
+    blocks = tuple(Building(corners(b.corners), b.height, b.colour) for b in layout.buildings)
+    def square(x: float, z: float, reach: float) -> Tuple[Tuple[float, float], ...]:
+        return corners(((x - reach, z - reach), (x + reach, z - reach), (x + reach, z + reach), (x - reach, z + reach)))
+
+    def ring(x: float, z: float, radius: float, sides: int) -> Tuple[Tuple[float, float], ...]:
+        return corners([(x + radius * math.cos(math.tau * k / sides), z + radius * math.sin(math.tau * k / sides))
+                        for k in range(sides)])
+
+    special = {(round(s.x / city_blocks.SECTOR), round(s.z / city_blocks.SECTOR)) for s in layout.specials}
+
+    def in_special(x: float, z: float) -> bool:
+        return (round(x / city_blocks.SECTOR), round(z / city_blocks.SECTOR)) in special
+
+    lawns = tuple(square(x, z, city_blocks.BLOCK / 2.0) for x, z in layout.blocks if not in_special(x, z))
+    green = (city_blocks.SECTOR - city_blocks.STREET) / 2.0
+    lawns += tuple(square(s.x, s.z, green) for s in layout.specials)
+    lakes = tuple(ring(s.x, s.z, LAKE_RADIUS, LAKE_SIDES) for s in layout.specials if s.kind == 'Lake')
+    blocks += tuple(Building(square(s.x, s.z, PALACE_SIDE / 2.0), PALACE_HEIGHT, PALACE_COLOUR)
+                    for s in layout.specials if s.kind == 'Palace')
+    blocks += tuple(Building(ring(s.x, s.z, OFFICES_RADIUS, OFFICES_SIDES), OFFICES_HEIGHT, OFFICES_COLOUR)
+                    for s in layout.specials if s.kind == 'Offices')
+    holes = tuple(MetroEntrance(*place(station.x, station.z), *(across if station.along_x else (cos, sin)))
+                  for station in layout.stations)
+    woods_generator = random.Random(seeds.derive(seed, 'city basement woods'))
+    woods: list = []
+    reach = pit.half_length - WALL_THICKNESS
+    while len(woods) < WOODS_COUNT:
+        x, z = woods_generator.uniform(-reach, reach), woods_generator.uniform(-reach, reach)
+        if x * x + z * z < reach * reach and not in_city(x, z):
+            woods.append(place(x, z))
+    for s in layout.specials:
+        grove = random.Random(f'{seed}:grove:{s.x}:{s.z}')
+        count, clear = SPECIAL_TREES[s.kind]
+        planted = 0
+        while planted < count:
+            dx, dz = grove.uniform(-green + 8.0, green - 8.0), grove.uniform(-green + 8.0, green - 8.0)
+            # round the palace's square, and round the others' circles
+            if (max(abs(dx), abs(dz)) if s.kind == 'Palace' else math.hypot(dx, dz)) < clear:
+                continue
+            woods.append(place(s.x + dx, s.z + dz))
+            planted += 1
+    for x, z in layout.parks:
+        if in_special(x, z):
+            continue
+        park = random.Random(f'{seed}:park:{x}:{z}')
+        for _ in range(park.randint(*PARK_TREES)):
+            woods.append(place(x + park.uniform(-PARK_REACH, PARK_REACH), z + park.uniform(-PARK_REACH, PARK_REACH)))
+    tunnel_cos, tunnel_sin = -cos, -sin
+    start = 0.0
+    while True:    # the tunnel's ray, in the city's frame (the inverse of place), out of the city
+        dx, dz = start * tunnel_cos, start * tunnel_sin
+        if not in_city(-sin * dx + cos * dz, -cos * dx - sin * dz):
+            break
+        start += 5.0
+    return _Parts(holes, streets, blocks, lawns, tuple(woods), lakes, start)
+
+
+def _tunnel_street(pit: Pit, tunnel: float, start: float) -> Tuple[Tuple[Street, ...], Tuple[Tuple[float, float], ...]]:
+    """The street from `start` (from the centre) to the mouth of the Vault's tunnel, and the lamps along it."""
     cos, sin = math.cos(tunnel), math.sin(tunnel)
-    start, end = city_streets.ROUND_RADIUS, pit.half_length - WALL_THICKNESS - 2.0
+    end = pit.half_length - WALL_THICKNESS - 2.0
     middle = 0.5 * (start + end)
     road = Street(pit.x + middle * cos, pit.z + middle * sin, cos, sin, 0.5 * (end - start), TUNNEL_STREET / 2.0)
     lamps = []

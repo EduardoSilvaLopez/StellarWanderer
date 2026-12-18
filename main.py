@@ -1,8 +1,8 @@
 """Stellar Wanderer — first-person cockpit view.
 
 Controls:
-    Keypad +   compress time 10x further, up to 1 000 000 s/s
-    Keypad -   step back down, no slower than 1 s/s
+    Keypad +, Insert   compress time 10x further, up to 1 000 000 s/s
+    Keypad -, Supr     step back down, no slower than 1 s/s
     W/X        thrust forward/backward
     A/D        thrust left/right
     Numpad 8/2 pitch down/up (unbound), thrust down/up (bound), or - and ` on a Spanish keyboard
@@ -64,6 +64,7 @@ from universe.artifacts.settlements.airspace import AirspaceDefence
 from universe.artifacts.spaceships.long_distance_advice import LongDistanceAdvisor
 from presentation.opengl_gui import OpenGLGui
 from presentation.scene.artificial.portal_base_hero import PortalBaseHero
+from presentation.scene.artificial.city_basement_gl import CityBasementGl
 from presentation.cockpit.instruments.clock import Clock
 from presentation.cockpit.instruments.notification import notification_bar
 from presentation.cockpit.instruments.cockpit_buttons import MISSIONS, SHIP, SYSTEMS, CockpitButtons
@@ -479,9 +480,9 @@ def main() -> None:
             if event.type == pygame.QUIT:
                 running = False
             # the time scale, the save and the load work in the settlement screen too
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_KP_PLUS:
+            elif event.type == pygame.KEYDOWN and event.key in (pygame.K_KP_PLUS, pygame.K_INSERT):
                 player.increase_time_scale()
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_KP_MINUS:
+            elif event.type == pygame.KEYDOWN and event.key in (pygame.K_KP_MINUS, pygame.K_DELETE):
                 player.decrease_time_scale()
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F5:
                 # Replaces a save of the same name, which is the same game day (no confirmation, as F5 is quick).
@@ -721,6 +722,8 @@ def main() -> None:
         frame_watch.mark('queue and advice')
         if PortalBaseHero.prepare(gem.current_environment.nearest_system.portal_base):
             frame_watch.discard()  # an expected wait: a game loaded, another system reached, or the base grown
+        if CityBasementGl.prepare(gem.current_environment.fixed_world):
+            frame_watch.discard()  # an expected wait: the meshes of a city basement, once
 
         gui.draw(screen, fonts, gem.current_environment, player)  # the settlement screen, if the pilot is inside one
         frame_watch.mark('draw')
