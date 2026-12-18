@@ -171,7 +171,7 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 > BACKLOG
 
-* TRIP TO KAISELIN
+* MAKING IT COOLER
   * History must give a bigger capital.
   * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
   * More posters, from views of the real architecture.
