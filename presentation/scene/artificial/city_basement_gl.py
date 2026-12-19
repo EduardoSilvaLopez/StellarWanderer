@@ -6,10 +6,13 @@ metro entrances; the dome, the lamps and the turrets are city_dome_gl.py's. From
 drawn too: the open ground of its blocks, its buildings in plain colours, and the woods (a green ground with trees)
 over the concrete outside it. Near, they are drawn in the basement's frame; far, floor, walls, streets, lawns and the
 woods are drawn again in the terrain's far pass (`draw_far`), curved away with the ground, so that they meet what the
-near pass draws. The buildings and the trees are not curved there: they stand on the flat floor and are too many to
-move each frame. At night the walls are dark, with their windows lit and points of light on them, which are what the
-city shows from afar. Only the near ones have shadows: received as on the outposts, cast by the wall, the
-buildings and the trees (`cast`).
+near pass draws. The buildings and the trees are not curved there point by point, as they are too many to move each
+frame: each tile is lowered as a whole (`Tiles.drops`). At night the walls are dark, with their windows lit and points
+of light on them, which are what the city shows from afar. Only the near ones have shadows: received as on the
+outposts, cast by the wall, the buildings and the trees (`cast`), and only by the cities up to CITY_SHADOWS_MAX_SIZE.
+The buildings, roofs, lights and trees are too many to draw whole in each pass: they are kept tile by tile (`Tiles`)
+and each pass draws the tiles its view reaches. The far pass's points follow the curve of the ground only when the
+camera has moved (`Curved`).
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from presentation.scene.artificial.haven_gl import FACADE_TILE, HavenGl, _rgba, 
 from presentation.scene.artificial.static_mesh import Mesh, Quads
 from universe.artifacts.settlements.city_basement import (HOLE_LENGTH, HOLE_WIDTH, OFFICES_COLOUR, PALACE_COLOUR,
                                                           RADIUS, CityBasement)
+from universe.artifacts.settlements.city_blocks import Building
 from universe.artifacts.settlements.excavation import ADIT_HEIGHT, ADIT_WIDTH
 
 if TYPE_CHECKING:
@@ -70,6 +74,10 @@ LIGHT_OUT = 0.3            # m, the points stand this far off the wall, so that 
 LIGHT_SIZE = 3.0           # px, the size of a point of light
 LIGHT_COLOUR = (255, 220, 150)
 LIGHT_SEED = 9
+FOLLOW_REPEAT = 25.0       # m the camera moves before the far pass's points follow the curve again
+TILE = 1104.0              # m, the side of the tiles the city's buildings and trees are drawn in (4 sectors)
+FAR_DROP_STEP = 5e-4        # of the distance: the far pass lowers tiles in steps this fine (about half a pixel)
+TILE_MARGIN = 100.0        # m, what a tile's sphere reaches beyond its square: a building is of the tile of its middle
 
 
 class Curved:
@@ -78,14 +86,84 @@ class Curved:
     def __init__(self, mesh: Mesh, positions: Sequence[Sequence[float]]) -> None:
         self.points = np.array(positions, dtype=np.float64)   # y is the height above the floor
         self.mesh = mesh
+        self._from: Optional[Tuple[float, float]] = None   # where the camera was when the points were last moved
 
     def follow(self, pit: Pit, shown: Callable[[np.ndarray, np.ndarray], np.ndarray], player_x: float,
                player_z: float) -> None:
-        """`shown` is TerrainGl.shown_heights from the camera (heights, distances)."""
+        """`shown` is TerrainGl.shown_heights from the camera (heights, distances). Moving this many points costs
+        milliseconds, and the curve changes by centimetres while the camera moves a few metres: they are moved again
+        only once it has gone FOLLOW_REPEAT from where it was."""
+        if self._from is not None and math.hypot(player_x - self._from[0], player_z - self._from[1]) < FOLLOW_REPEAT:
+            return
+        self._from = (player_x, player_z)
         distances = np.hypot(pit.x + self.points[:, 0] - player_x, pit.z + self.points[:, 2] - player_z)
         moved = self.points.copy()
         moved[:, 1] = shown(pit.floor + self.points[:, 1], distances) - pit.floor
         self.mesh.move(moved)
+
+
+class Tiles:
+    """The city's buildings, roofs, lights and treetops are one mesh each, whose quads are in the order of square tiles
+    of the city: a view draws only the runs of the tiles it reaches (`seen`, `runs`), as most of the city is behind
+    the pilot or beyond the far plane. Where each run is, for each mesh, is kept here, by the mesh's name."""
+
+    def __init__(self) -> None:
+        self._centres: List[Tuple[float, float, float]] = []
+        self._radii: List[float] = []
+        self._runs: Dict[str, Tuple[List[int], List[int]]] = {}
+        self._arrays: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        self._centres_array: np.ndarray = np.zeros((0, 3))
+        self._radii_array: np.ndarray = np.zeros(0)
+
+    @staticmethod
+    def key(x: float, z: float) -> Tuple[int, int]:
+        """The tile of a point of the basement's frame."""
+        return math.floor(x / TILE), math.floor(z / TILE)
+
+    def add(self, key: Tuple[int, int], height: float, runs: Dict[str, Tuple[int, int]]) -> None:
+        """A tile, whose tallest building is `height` high, with its run (first vertex, count) in each mesh."""
+        self._centres.append(((key[0] + 0.5) * TILE, 0.5 * height, (key[1] + 0.5) * TILE))
+        self._radii.append(math.sqrt(0.5 * TILE * TILE + 0.25 * height * height) + TILE_MARGIN)
+        for name, (first, count) in runs.items():
+            firsts, counts = self._runs.setdefault(name, ([], []))
+            firsts.append(first)
+            counts.append(count)
+
+    def seal(self) -> None:
+        """No more tiles: the runs are made arrays."""
+        self._centres_array = np.array(self._centres)
+        self._radii_array = np.array(self._radii)
+        self._arrays = {name: (np.array(firsts, dtype=np.int32), np.array(counts, dtype=np.int32))
+                        for name, (firsts, counts) in self._runs.items()}
+
+    def drops(self, pit: Pit, shown: Callable[[np.ndarray, np.ndarray], np.ndarray], player_x: float,
+              player_z: float) -> Tuple[np.ndarray, float]:
+        """How far below its place on the flat floor each tile is shown in the far pass, as the world curves away
+        (`shown` is TerrainGl.shown_heights from the camera, as for Curved), and the step to round the drops to:
+        FAR_DROP_STEP of the distance, so that a tile is never more than about half a pixel off."""
+        distances = np.hypot(pit.x + self._centres_array[:, 0] - player_x, pit.z + self._centres_array[:, 2] - player_z)
+        drops = shown(pit.floor + np.zeros(len(distances)), distances) - pit.floor
+        return drops, max(1.0, FAR_DROP_STEP * float(np.median(distances)))
+
+    def seen(self, sides_only: bool = False, drops: Optional[np.ndarray] = None) -> np.ndarray:
+        """Which tiles the view now set in OpenGL (the projection and the modelview, in the basement's frame) reaches,
+        each lowered by its drop if given. A shadow cascade is drawn with its depth clamped, so that the tiles beyond
+        its near and far planes still cast: `sides_only` leaves those two out."""
+        projection = np.array(GL.glGetDoublev(GL.GL_PROJECTION_MATRIX), dtype=np.float64)
+        modelview = np.array(GL.glGetDoublev(GL.GL_MODELVIEW_MATRIX), dtype=np.float64)
+        clip = projection.T @ modelview.T
+        planes = np.array([clip[3] + clip[0], clip[3] - clip[0], clip[3] + clip[1], clip[3] - clip[1],
+                           clip[3] + clip[2], clip[3] - clip[2]])[:4 if sides_only else 6]
+        planes /= np.linalg.norm(planes[:, :3], axis=1)[:, None]
+        centres = self._centres_array if drops is None else self._centres_array + np.outer(drops, (0.0, 1.0, 0.0))
+        points = np.hstack([centres, np.ones((len(self._radii_array), 1))])
+        return np.all(points @ planes.T + self._radii_array[:, None] >= 0.0, axis=1)
+
+    def runs(self, name: str, seen: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """The runs of the mesh `name` that are in the tiles `seen`."""
+        firsts, counts = self._arrays[name]
+        keep = seen & (counts > 0)
+        return firsts[keep], counts[keep]
 
 
 class _Shapes:
@@ -112,6 +190,7 @@ class _Shapes:
         self.crowns: Optional[Mesh] = None
         self.lakes: Optional[Mesh] = None
         self.far_lakes: Optional[Curved] = None
+        self.tiles: Optional[Tiles] = None         # where the buildings, roofs, lights and crowns are, tile by tile
 
 
 class CityBasementGl:
@@ -150,17 +229,7 @@ class CityBasementGl:
             shapes.walls.light(sun, tint)
             shapes.walls.draw(HavenGl.concrete())
             shapes.holes.light(sun, tint)
-            if shapes.buildings is not None:
-                if CityBasementGl._night(sun):
-                    CityBasementGl._draw_glowing(shapes)
-                else:
-                    shapes.buildings.light(sun, tint)
-                    shapes.buildings.draw(HavenGl.facade())
-                shapes.roofs.light(sun, tint)
-                shapes.roofs.draw()
-            if shapes.crowns is not None:
-                shapes.crowns.light(sun, tint)
-                shapes.crowns.draw()
+            CityBasementGl._draw_tiled(shapes, sun, tint)
             GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)
             if shapes.woods is not None:
                 shapes.woods.light(sun, tint)
@@ -225,17 +294,8 @@ class CityBasementGl:
             GL.glPolygonOffset(-1.0, LAKE_OFFSET_UNITS)
             shapes.far_lakes.mesh.draw()
             GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
-        if shapes.buildings is not None:    # on the flat floor, not bent: too many to move each frame
-            if CityBasementGl._night(sun):
-                CityBasementGl._draw_glowing(shapes)
-            else:
-                shapes.buildings.light(sun, LIGHT)
-                shapes.buildings.draw(HavenGl.facade())
-            shapes.roofs.light(sun, LIGHT)
-            shapes.roofs.draw()
-        if shapes.crowns is not None:
-            shapes.crowns.light(sun, LIGHT)
-            shapes.crowns.draw()
+        if shapes.tiles is not None:   # not bent point by point, too many: lowered tile by tile
+            CityBasementGl._draw_tiled(shapes, sun, LIGHT, shapes.tiles.drops(pit, shown, player_x, player_z))
         if shapes.far_streets is not None:
             shapes.far_streets.follow(pit, shown, player_x, player_z)
             shapes.far_streets.mesh.light(sun, LIGHT)
@@ -254,9 +314,11 @@ class CityBasementGl:
             GL.glPushMatrix()
             GL.glMultMatrixd(CityBasementGl._matrix(basement.pit, player_x, player_z))
             shapes.walls.draw_depth()
-            for mesh in (shapes.buildings, shapes.roofs, shapes.crowns):
-                if mesh is not None:
-                    mesh.draw_depth()
+            if shapes.tiles is not None:
+                seen = shapes.tiles.seen(sides_only=True)
+                for mesh, name in ((shapes.buildings, 'buildings'), (shapes.roofs, 'roofs'), (shapes.crowns, 'crowns')):
+                    if mesh is not None:
+                        mesh.draw_depth(shapes.tiles.runs(name, seen))
             GL.glPopMatrix()
 
     # region Helpers
@@ -266,15 +328,47 @@ class CityBasementGl:
         return bool(sun[1] < NIGHT_SUN_HEIGHT)
 
     @staticmethod
-    def _draw_glowing(shapes: _Shapes) -> None:
-        """What shines at night: the walls with their windows and the points of light. Outside the shadows' program, if
-        one is running, as no shadow darkens them."""
+    def _draw_tiled(shapes: _Shapes, sun: np.ndarray, tint: np.ndarray,
+                    drops: Optional[Tuple[np.ndarray, float]] = None) -> None:
+        """The buildings, roofs and crowns of the tiles the view reaches. In the far pass, with the tiles' `drops` (see
+        Tiles.drops), the tiles are lowered to the curved ground in groups of the same rounded drop, a draw for each."""
+        tiles = shapes.tiles
+        if tiles is None:
+            return
+        seen = tiles.seen(drops=None if drops is None else drops[0])
+        night = CityBasementGl._night(sun)
+        for mesh in (shapes.roofs, shapes.crowns, None if night else shapes.buildings):
+            if mesh is not None:
+                mesh.light(sun, tint)
+        groups: List[Tuple[float, np.ndarray]] = [(0.0, seen)]
+        if drops is not None and seen.any():
+            levels = np.round(drops[0] / drops[1])
+            groups = [(float(level) * drops[1], seen & (levels == level)) for level in np.unique(levels[seen])]
+        for drop, group in groups:
+            GL.glPushMatrix()
+            GL.glTranslated(0.0, drop, 0.0)
+            if shapes.buildings is not None:
+                if night:
+                    CityBasementGl._draw_glowing(shapes, group)
+                else:
+                    shapes.buildings.draw(HavenGl.facade(), tiles.runs('buildings', group))
+                shapes.roofs.draw(0, tiles.runs('roofs', group))
+            if shapes.crowns is not None:
+                shapes.crowns.draw(0, tiles.runs('crowns', group))
+            GL.glPopMatrix()
+
+    @staticmethod
+    def _draw_glowing(shapes: _Shapes, seen: np.ndarray) -> None:
+        """What shines at night: the walls with their windows and the points of light, of the tiles `seen`. Outside the
+        shadows' program, if one is running, as no shadow darkens them."""
+        if shapes.tiles is None:
+            return
         program = int(GL.glGetIntegerv(GL.GL_CURRENT_PROGRAM))
         GL.glUseProgram(0)
-        shapes.night_walls.draw(CityBasementGl.night_facade())
+        shapes.night_walls.draw(CityBasementGl.night_facade(), shapes.tiles.runs('buildings', seen))
         if shapes.lights is not None:
             GL.glPointSize(LIGHT_SIZE)
-            shapes.lights.draw()
+            shapes.lights.draw(0, shapes.tiles.runs('lights', seen))
             GL.glPointSize(1.0)
         GL.glUseProgram(program)
 
@@ -404,56 +498,83 @@ class CityBasementGl:
         walls = Quads()
         night = Quads()
         roofs = Quads()
+        crowns = Quads()
         lights_rng = random.Random(LIGHT_SEED)
         light_points: List[Tuple[float, float, float]] = []
+        by_tile: Dict[Tuple[int, int], Tuple[List[Building], List[Tuple[float, float]]]] = {}
         for building in basement.blocks:
-            corners = [(x - pit.x, z - pit.z) for x, z in building.corners]
-            colour = BUILDING_COLOURS[building.colour]
-            top = building.height
-            centre = (sum(x for x, _ in corners) / len(corners), sum(z for _, z in corners) / len(corners))
-            sides: List[Tuple[float, float, float, float, float, float]] = []
-            for (ax, az), (bx, bz) in zip(corners, corners[1:] + corners[:1]):
-                nx, nz = bz - az, ax - bx                       # the side's normal, turned out of the building
-                mx, mz = (ax + bx) / 2.0 - centre[0], (az + bz) / 2.0 - centre[1]
-                if nx * mx + nz * mz < 0.0:
-                    nx, nz = -nx, -nz
-                length = math.hypot(nx, nz)
-                run = math.hypot(bx - ax, bz - az)
-                uvs = [(0.0, 0.0), (run / FACADE_TILE, 0.0), (run / FACADE_TILE, top / FACADE_TILE),
-                       (0.0, top / FACADE_TILE)]
-                corners_3d = [(ax, 0.0, az), (bx, 0.0, bz), (bx, top, bz), (ax, top, az)]
-                walls.add(corners_3d, normal=(nx / length, 0.0, nz / length), colour=colour, uvs=uvs)
-                night.add(corners_3d, normal=(nx / length, 0.0, nz / length), colour=(255, 255, 255), uvs=uvs)
-                sides.append((ax, az, bx, bz, nx / length, nz / length))
-            lights = (SPECIAL_LIGHTS if building.colour in (PALACE_COLOUR, OFFICES_COLOUR)
-                      else int(LIGHTS_PER_BUILDING) + (lights_rng.random() < LIGHTS_PER_BUILDING % 1.0))
-            for _ in range(lights):
-                ax, az, bx, bz, ux, uz = sides[lights_rng.randrange(len(sides))]
-                along = lights_rng.random()
-                light_points.append((ax + (bx - ax) * along + ux * LIGHT_OUT, lights_rng.uniform(1.0, max(1.0, top)),
-                                     az + (bz - az) * along + uz * LIGHT_OUT))
-            if len(corners) == 4:
-                roofs.add([(x, top, z) for x, z in corners], normal=(0.0, 1.0, 0.0), colour=colour)
-            else:    # a round one: a fan from the middle
-                for (ax, az), (bx, bz) in zip(corners, corners[1:] + corners[:1]):
-                    roofs.add([(centre[0], top, centre[1]), (ax, top, az), (bx, top, bz), (bx, top, bz)],
-                              normal=(0.0, 1.0, 0.0), colour=colour)
+            x = sum(corner[0] for corner in building.corners) / len(building.corners) - pit.x
+            z = sum(corner[1] for corner in building.corners) / len(building.corners) - pit.z
+            by_tile.setdefault(Tiles.key(x, z), ([], []))[0].append(building)
+        for x, z in basement.woods:
+            by_tile.setdefault(Tiles.key(x - pit.x, z - pit.z), ([], []))[1].append((x, z))
+        tiles = Tiles()
+        for key in sorted(by_tile):
+            houses, trees = by_tile[key]
+            began = {'buildings': len(walls.positions), 'roofs': len(roofs.positions),
+                     'crowns': len(crowns.positions), 'lights': len(light_points)}
+            tallest = 0.0
+            for building in houses:
+                tallest = max(tallest, building.height)
+                CityBasementGl._add_building(building, pit, walls, night, roofs, light_points, lights_rng)
+            for x, z in trees:
+                cx, cz = x - pit.x, z - pit.z
+                low, high = cx - TREE_HALF, cx + TREE_HALF
+                crowns.add([(low, TREE_HEIGHT, cz - TREE_HALF), (high, TREE_HEIGHT, cz - TREE_HALF),
+                            (high, TREE_HEIGHT, cz + TREE_HALF), (low, TREE_HEIGHT, cz + TREE_HALF)],
+                           normal=(0.0, 1.0, 0.0), colour=TREE)
+            ended = {'buildings': len(walls.positions), 'roofs': len(roofs.positions),
+                     'crowns': len(crowns.positions), 'lights': len(light_points)}
+            tiles.add(key, max(tallest, TREE_HEIGHT),
+                      {name: (began[name], ended[name] - began[name]) for name in began})
+        tiles.seal()
+        shapes.tiles = tiles
         shapes.buildings = walls.mesh(lit=True) if walls.positions else None
         shapes.night_walls = night.mesh() if night.positions else None
         shapes.roofs = roofs.mesh(lit=True) if roofs.positions else None
         if light_points:
             shapes.lights = Mesh(np.array(light_points), colours=np.array([LIGHT_COLOUR] * len(light_points)),
                                  primitive=GL.GL_POINTS)
-        crowns = Quads()
-        for x, z in basement.woods:
-            cx, cz = x - pit.x, z - pit.z
-            crowns.add([(cx - TREE_HALF, TREE_HEIGHT, cz - TREE_HALF), (cx + TREE_HALF, TREE_HEIGHT, cz - TREE_HALF),
-                        (cx + TREE_HALF, TREE_HEIGHT, cz + TREE_HALF), (cx - TREE_HALF, TREE_HEIGHT, cz + TREE_HALF)],
-                       normal=(0.0, 1.0, 0.0), colour=TREE)
         shapes.crowns = crowns.mesh(lit=True) if crowns.positions else None
         for mesh in (shapes.buildings, shapes.roofs, shapes.crowns):
             if mesh is not None:
                 mesh.ambient = CITY_AMBIENT
+
+    @staticmethod
+    def _add_building(building: Building, pit: Pit, walls: Quads, night: Quads, roofs: Quads,
+                      light_points: List[Tuple[float, float, float]], lights_rng: random.Random) -> None:
+        """The walls (and the night's, unlit), the roof and the points of light of one building."""
+        corners = [(x - pit.x, z - pit.z) for x, z in building.corners]
+        colour = BUILDING_COLOURS[building.colour]
+        top = building.height
+        centre = (sum(x for x, _ in corners) / len(corners), sum(z for _, z in corners) / len(corners))
+        sides: List[Tuple[float, float, float, float, float, float]] = []
+        for (ax, az), (bx, bz) in zip(corners, corners[1:] + corners[:1]):
+            nx, nz = bz - az, ax - bx                       # the side's normal, turned out of the building
+            mx, mz = (ax + bx) / 2.0 - centre[0], (az + bz) / 2.0 - centre[1]
+            if nx * mx + nz * mz < 0.0:
+                nx, nz = -nx, -nz
+            length = math.hypot(nx, nz)
+            run = math.hypot(bx - ax, bz - az)
+            uvs = [(0.0, 0.0), (run / FACADE_TILE, 0.0), (run / FACADE_TILE, top / FACADE_TILE),
+                   (0.0, top / FACADE_TILE)]
+            corners_3d = [(ax, 0.0, az), (bx, 0.0, bz), (bx, top, bz), (ax, top, az)]
+            walls.add(corners_3d, normal=(nx / length, 0.0, nz / length), colour=colour, uvs=uvs)
+            night.add(corners_3d, normal=(nx / length, 0.0, nz / length), colour=(255, 255, 255), uvs=uvs)
+            sides.append((ax, az, bx, bz, nx / length, nz / length))
+        lights = (SPECIAL_LIGHTS if building.colour in (PALACE_COLOUR, OFFICES_COLOUR)
+                  else int(LIGHTS_PER_BUILDING) + (lights_rng.random() < LIGHTS_PER_BUILDING % 1.0))
+        for _ in range(lights):
+            ax, az, bx, bz, ux, uz = sides[lights_rng.randrange(len(sides))]
+            along = lights_rng.random()
+            light_points.append((ax + (bx - ax) * along + ux * LIGHT_OUT, lights_rng.uniform(1.0, max(1.0, top)),
+                                 az + (bz - az) * along + uz * LIGHT_OUT))
+        if len(corners) == 4:
+            roofs.add([(x, top, z) for x, z in corners], normal=(0.0, 1.0, 0.0), colour=colour)
+        else:    # a round one: a fan from the middle
+            for (ax, az), (bx, bz) in zip(corners, corners[1:] + corners[:1]):
+                roofs.add([(centre[0], top, centre[1]), (ax, top, az), (bx, top, bz), (bx, top, bz)],
+                          normal=(0.0, 1.0, 0.0), colour=colour)
 
     @staticmethod
     def tops(basement: CityBasement, world: World, points: Sequence[Tuple[float, float]]) -> List[float]:

@@ -119,6 +119,7 @@ class CityBasement:
     lawns: Tuple[Tuple[Tuple[float, float], ...], ...] = ()
     woods: Tuple[Tuple[float, float], ...] = ()
     lakes: Tuple[Tuple[Tuple[float, float], ...], ...] = ()
+    size: int = 0             # of the settlement it belongs to
 
     @property
     def wall_thickness(self) -> float:
@@ -143,19 +144,19 @@ class CityBasement:
         pit = Pit(centre_x, centre_z, 1.0, 0.0, RADIUS, RADIUS, floor, round=True, open=True)
         tunnel = math.atan2(-vault.sin, -vault.cos)
         if size < STREETS_FROM_SIZE:
-            return CityBasement(pit, _holes(pit, seed, math.atan2(vault.sin, vault.cos)), tunnel)
+            return CityBasement(pit, _holes(pit, seed, math.atan2(vault.sin, vault.cos)), tunnel, size=size)
         if size < city_blocks.FROM_SIZE:
             if size < DOME_FROM_SIZE:
                 holes, streets = _town(pit, vault, False)
-                return CityBasement(pit, holes, tunnel, streets)
+                return CityBasement(pit, holes, tunnel, streets, size=size)
             holes, streets = _town(pit, vault, True)
             road, lamps = _tunnel_street(pit, tunnel, city_streets.ROUND_RADIUS)
             return CityBasement(pit, holes, tunnel, streets + road, True, size >= DOME_COMPLETE_FROM_SIZE, lamps,
-                                _lasers(pit, seed, tunnel))
+                                _lasers(pit, seed, tunnel), size=size)
         city = _city(pit, vault, seed, size)
         road, lamps = _tunnel_street(pit, tunnel, city.start)
         return CityBasement(pit, city.holes, tunnel, city.streets + road, True, size >= DOME_COMPLETE_FROM_SIZE,
-                            lamps, _lasers(pit, seed, tunnel), city.blocks, city.lawns, city.woods, city.lakes)
+                            lamps, _lasers(pit, seed, tunnel), city.blocks, city.lawns, city.woods, city.lakes, size)
 
 
 def _town(pit: Pit, vault: Pit, rounded: bool) -> Tuple[Tuple[MetroEntrance, ...], Tuple[Street, ...]]:

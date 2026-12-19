@@ -6,7 +6,7 @@ only (for the depth passes). `Quads` collects quads one by one to make a mesh.
 """
 
 from __future__ import annotations
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 from OpenGL import GL
@@ -78,7 +78,10 @@ class Mesh:
         GL.glBufferSubData(GL.GL_ARRAY_BUFFER, 0, data.nbytes, data)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
 
-    def draw(self, texture: int = 0) -> None:
+    def draw(self, texture: int = 0, runs: Optional[Tuple[np.ndarray, np.ndarray]] = None) -> None:
+        """All of the mesh, or only `runs` of it: the first vertex and the count of each piece to draw."""
+        if runs is not None and not len(runs[0]):
+            return
         GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._position)
         GL.glVertexPointer(3, GL.GL_FLOAT, 0, None)
@@ -94,16 +97,24 @@ class Mesh:
             GL.glEnableClientState(GL.GL_TEXTURE_COORD_ARRAY)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._uv)
             GL.glTexCoordPointer(2, GL.GL_FLOAT, 0, None)
-        GL.glDrawArrays(self.primitive, 0, self.count)
+        self._draw_arrays(self.primitive, runs)
         self._end()
 
-    def draw_depth(self) -> None:
-        """The positions alone, for the depth passes."""
+    def draw_depth(self, runs: Optional[Tuple[np.ndarray, np.ndarray]] = None) -> None:
+        """The positions alone, for the depth passes; all of the mesh, or only `runs` of it (see draw)."""
+        if runs is not None and not len(runs[0]):
+            return
         GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._position)
         GL.glVertexPointer(3, GL.GL_FLOAT, 0, None)
-        GL.glDrawArrays(GL.GL_QUADS, 0, self.count)
+        self._draw_arrays(GL.GL_QUADS, runs)
         self._end()
+
+    def _draw_arrays(self, primitive: int, runs: Optional[Tuple[np.ndarray, np.ndarray]]) -> None:
+        if runs is None:
+            GL.glDrawArrays(primitive, 0, self.count)
+        else:
+            GL.glMultiDrawArrays(primitive, runs[0], runs[1], len(runs[0]))
 
     @staticmethod
     def _end() -> None:

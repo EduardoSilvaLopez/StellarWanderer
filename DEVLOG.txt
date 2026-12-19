@@ -164,9 +164,11 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 
 
 
-> STARTED: Extra time: 222h00' 8:45-9:45 + 17:15-18:45 + 6:30 - 7:30 + 12:00 - 
+> STARTED: Extra time: 222h00' 8:45-9:45 + 17:15-18:45 + 6:30 - 7:30 + 12:00 - 14:15 + 19:00 - 19:45
 
 * MAKING IT COOLER
+  * History must give a bigger capital.
+  * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
 
 
   
@@ -175,16 +177,14 @@ DEVELOPER'S DIARY since last release 2026-11-11 (4/12)
 > BACKLOG
 
 * MAKING IT COOLER
-  * History must give a bigger capital.
-  * talk_: CHIEF_COMMANDER (= CHIEF_CAPTAIN)
+  * Open: contacts live somewhere... they should really.
+  * Extra: Role: DOCTOR
+  * Extra: Settlement with focus Medicine (after DOCTOR)
   * More posters, from views of the real architecture.
     * The Three Columns are inside you.
     * Protection (a laser)
     * Stronger together (a Vault seen from inside)
     * A size-1 outpost: "The Community is where a single Comrade is."
-  * Open: contacts live somewhere... they should really.
-  * Extra: Role: DOCTOR
-  * Extra: Settlement with focus Medicine (after DOCTOR)
   * Extra: Binding slowly.
   * Extra: Fellows.
   * Extra: Cargo. Move more than one but less than max, by keeping the button pressed.

@@ -94,6 +94,7 @@ class OpenGLGui:
         # While the pilot is inside an outpost, what takes the whole window in place of the cockpit: it is given the
         # window's size and returns the layer to show. Dialogs are drawn over it (see draw).
         self.full_screen_source: Optional[Callable[[Tuple[int, int]], pygame.Surface]] = None
+        self._cockpit_world: Any = None  # the world the cockpit was last drawn for (see draw)
 
     @staticmethod
     def preload_textures() -> None:
@@ -117,6 +118,13 @@ class OpenGLGui:
         drawn above everything else. With a `full_screen_source`, that layer is all there is to draw, and top_layer goes
         over it."""
         if self.full_screen_source is not None:
+            if self._cockpit_world is not environment.fixed_world:
+                # A game loaded into a settlement: the cockpit's first frame builds the textures and meshes of the
+                # world, a hang of seconds, so it is drawn once here, where the pilot expects a wait (not shown).
+                source, self.full_screen_source = self.full_screen_source, None
+                self.draw(screen, fonts, environment, player)
+                self.full_screen_source = source
+                frame_watch.discard()
             layer = self.full_screen_source(pygame.display.get_window_size())
             if top_layer is not None:
                 layer.blit(top_layer, (0, 0))
@@ -128,6 +136,7 @@ class OpenGLGui:
         # (the window frame takes part of it), cropping the frame and shifting mouse positions.
         width, height = pygame.display.get_window_size()
         self._ensure_surfaces(width, height)
+        self._cockpit_world = environment.fixed_world
         DebugFps.tick()
 
         ship = player.ship

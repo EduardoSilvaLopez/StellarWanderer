@@ -14,14 +14,20 @@ which the code visits the systems. An action dated at or after the horizon is no
 
 The pending action of a system is rolled from its own generator (SystemHistory.next_action). The slots of its entity's
 profile decide between a new star, an enlargement and a new settlement; the time each takes is a Gaussian draw, divided
-by the tech factor, which grows with time for everybody. An enlargement is of an ordinary settlement only. The portal
-base is not drawn: it steps up with the total size of its system (common/design/portal_base_size.md).
+by the tech factor, which grows with time for everybody. An enlargement is of an ordinary settlement only, chosen as
+the entity's growth asks (expansion_profile.Growth); a centralist entity's capital takes its share of them from any of
+its systems, so its total size does not change. The portal base is not drawn: it steps up with the total size of its
+system (common/design/portal_base_size.md).
 
 A new star (settling.py). The settling system draws a candidate from the stars in reach, weighted by colour, by
 direction away from Sol and by distance. If the drawn star is already settled, the settling is dropped: the action is
 used up and nothing else changes. Otherwise the star is settled by the system, which takes the entity of its settling
-system, except that the first system of Those-Who-Share (founded on or after 555) and the first of The Shining Throne
-(on or after 575) are the first of their entity.
+system, except that the first system of Those-Who-Share (founded on or after 555) is the first of its entity. So is
+the future capital of The Shining Throne: the next system founded on or after TST_CAPITAL_FROM, which the history marks
+(`future_tst`, as everything it settles before TST_FOUNDED), and which stays United Diversity, with its profile, until
+TST_FOUNDED. Then all of them become The Shining Throne at once and re-roll what they were about to do with its
+profile. Nothing before TST_FOUNDED differs for the mark; `entity` is the one from TST_FOUNDED on, the only one the
+game knows (it starts after).
 
 The initial system is not chosen by the run: it is the anchor, which is the last system of Those-Who-Share founded on
 or before EPOCH with at least two settlements by then (ExpansionHistory.initial_system). Its star is the galaxy's
@@ -50,19 +56,25 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 
 from common.paths import data_path
 from universe.bodies.star import Star
+from universe.society.politics.expansion_profile import CAPITAL_SHARE_FADE, Growth
 from universe.society.politics import settling
 from universe.structure import seeds
 from universe.structure.constants import SOL_REFERENCE_POSITION
 from universe.structure.fixed_stars import Cell, Position, StarField
 
 if TYPE_CHECKING:
+    from universe.society.politics.expansion_profile import ExpansionProfile
     from universe.society.politics.political_entity import PoliticalEntity
 
 logger = logging.getLogger(__name__)
 
 HORIZON = datetime(750, 1, 1)  # the history runs at least to here, or to the game date if that is later
 SOL_FOUNDED = datetime(518, 1, 1)
-CACHE_VERSION = 4  # bumped whenever the run or the cache's layout changes, so an old cache is not read as the new history
+TST_FOUNDED = datetime(575, 1, 1)  # the date The Shining Throne becomes an entity
+TST_CAPITAL_FROM = datetime(555, 1, 1)  # from when on a system may be marked as its future capital
+# Bumped whenever the run or the cache's layout changes, so an old cache is not read as the new history, and a save made
+# for the old one is refused (savefile.py)
+CACHE_VERSION = 6
 
 
 def portal_base_size_for(total: int) -> int:
@@ -133,6 +145,7 @@ class SystemHistory:
         self.settlements: List[List[datetime]] = [[founded_at]]  # the portal base is founded with the system
         self.total_size: int = 1  # what the settlements add up to, kept by the run (not by a restore)
         self.pending: Optional[Pending] = None
+        self.future_tst: bool = origin is not None and origin.future_tst and founded_at < TST_FOUNDED
 
         import universe.society.politics.political_entity as pe
         self.entity: PoliticalEntity = pe.UNITED_DIVERSITY if origin is None else origin.entity
@@ -141,14 +154,27 @@ class SystemHistory:
             self.entity = pe.THOSE_WHO_SHARE
             self.full_history.was_ths_founded = True
         elif self.entity == pe.UNITED_DIVERSITY \
-                and self.founded_at >= datetime(575, 1, 1) and not self.full_history.was_tst_founded:
+                and self.founded_at >= TST_CAPITAL_FROM and not self.full_history.was_tst_founded:
             self.entity = pe.THE_SHINING_THRONE
+            self.future_tst = self.founded_at < TST_FOUNDED
             self.full_history.was_tst_founded = True
 
     def next_action(self) -> Pending:
         """Rolls the next action from the current time: an action of the entity's profile, dated when it is done. A
-        new star is only rolled once the system has the size it needs; until then the roll is redone."""
-        profile = self.entity.expansion_profile
+        future TST system rolls with United Diversity's until TST_FOUNDED, and re-rolls from then if its action falls
+        after it."""
+        import universe.society.politics.political_entity as pe
+        if not self.future_tst or self.cur_time >= TST_FOUNDED:
+            return self._roll(self.entity.expansion_profile)
+        pending: Pending = self._roll(pe.UNITED_DIVERSITY.expansion_profile)
+        if pending.when >= TST_FOUNDED:
+            self.cur_time = TST_FOUNDED
+            pending = self._roll(self.entity.expansion_profile)
+        return pending
+
+    def _roll(self, profile: ExpansionProfile) -> Pending:
+        """One roll of `profile` from the current time. A new star is only rolled once the system has the size it
+        needs; until then the roll is redone."""
         while True:
             tech_factor: float = self._time_tech_factor(self.cur_time, profile.tech_factor)
             # One slot per ordinary settlement: the portal base is not enlarged by the draw (see the module docstring).
@@ -213,6 +239,7 @@ class ExpansionHistory:
         self.was_tst_founded: bool = False
         self.dropped_already_settled: List[datetime] = []  # when each settling was dropped, and why
         self.dropped_no_candidate: List[datetime] = []
+        self.first_systems: Dict[str, SystemHistory] = {}  # by entity, for its capital; known to the run only
 
         cached: Optional[dict] = _read_cache(galaxy_seed, self.horizon)
         self.run_now: bool = cached is None  # not read from the cache: its results text is new (see write_results)
@@ -381,17 +408,32 @@ class ExpansionHistory:
                 system.children_count += 1
                 system.children.append(child)
                 self.settled[child.cell] = child
+                self.first_systems.setdefault(child.entity.name, child)
                 self._schedule(child, queue)
         elif pending.action is Action.ENLARGEMENT:
-            system.grow(pending.when)
-            system.settlements[pending.index].append(pending.when)
-            system.total_size += 1
-            self._grow_portal_base(system, pending.when)
+            enlarged, index = self._capital_instead(system) or (system, pending.index)
+            enlarged.grow(pending.when)
+            enlarged.settlements[index].append(pending.when)
+            enlarged.total_size += 1
+            self._grow_portal_base(enlarged, pending.when)
         else:
             system.grow(pending.when)
             system.settlements.append([pending.when])
             system.total_size += 1
             self._grow_portal_base(system, pending.when)
+
+    def _capital_instead(self, system: SystemHistory) -> Optional[tuple[SystemHistory, int]]:
+        """The capital's system and index, when a centralist entity's capital takes this enlargement for itself; its
+        share fades as it grows, and is gone by the size where the fade reaches it."""
+        profile = system.entity.expansion_profile
+        if profile.growth is not Growth.CENTRALIST or (system.future_tst and system.cur_time < TST_FOUNDED):
+            return None
+        drawn: float = system.my_random.random()
+        capital: Optional[SystemHistory] = self.first_systems.get(system.entity.name)
+        if capital is None or len(capital.settlements) < 2:
+            return None
+        share: float = profile.capital_share * (1 - CAPITAL_SHARE_FADE * len(capital.settlements[1]))
+        return (capital, 1) if drawn < share else None
 
     @staticmethod
     def _grow_portal_base(system: SystemHistory, when: datetime) -> None:

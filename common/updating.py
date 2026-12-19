@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import List
+from typing import Iterator, List
 
 from common.frame_watch import frame_watch
 
@@ -37,6 +37,9 @@ class UpdateQueue:
     def clear(self) -> None:
         """Empties the queue: a new game or a load fills it again."""
         self._queue.clear()
+
+    def __iter__(self) -> Iterator[Updatable]:
+        return iter(list(self._queue))
 
     def __contains__(self, updatable: object) -> bool:
         return updatable in self._queue

@@ -74,8 +74,6 @@ How-to for Claude. Read it when the user asks for a new (or a reworked) method i
 - Type hints on every parameter and return; `-> str` for the talk methods. No one-line helper methods:
   inline what fits in a line. Comments say what the code cannot; docstrings brief.
 - No new files, no changes to other methods unless asked.
-- Wiki numbers: Those-Who-Share has 15 systems with cities and United Diversity 50. `talk_the_network` says
-  "two dozen" on purpose (people exaggerate their own nation; there are systems without cities). Leave it.
 
 ## Test (headless, no window)
 Run with `PYTHONPATH=.`, `PYTHONPYCACHEPREFIX=<scratchpad>/pycache`, `SDL_VIDEODRIVER=dummy`,

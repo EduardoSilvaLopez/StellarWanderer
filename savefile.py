@@ -11,6 +11,9 @@ import game_environment as gem
 from universe.society.people import knowledge
 import universe.society.people.player as pem
 from common.paths import data_path, SAVEFILES_DIR
+from common.updating import update_queue
+# The version of the expansion history that made the galaxy: a save of another one is of another galaxy.
+from universe.society.politics.expansion_history import CACHE_VERSION as HISTORY_VERSION
 
 if TYPE_CHECKING:
     from universe.artifacts.settlements.settlement import Settlement
@@ -24,6 +27,18 @@ SAVE_NAME_MAX_LENGTH = 60
 # A save asks about their people only the settlements made up to this long before the game date: bringing them forward
 # is quick (see _found_persons)
 SAVE_CHECKS_SINCE = timedelta(days=30)
+
+
+class SavefileError(Exception):
+    """A save that cannot be loaded. `text` is for the pilot; the game is left as it was."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.text: str = text
+
+
+class OutdatedSavefile(SavefileError):
+    """A save made for a galaxy that the game does not generate any more."""
 
 
 class Savefile:
@@ -81,6 +96,7 @@ class Savefile:
                 'persons': Savefile._found_persons(),
                 'target_index': env.target_index(player.ship.position.as_vector())
             }
+            , 'history_version': HISTORY_VERSION
             , 'player': player.serialize()
             , 'knowledge': knowledge.current_knowledge.serialize()
         }
@@ -152,14 +168,42 @@ class Savefile:
     def load_from_file(filepath: str) -> None:
         '''Loads a specific savefile into GameEnvironment and Player singletons.
 
-        WARNING: if you retrieved them before calling this method, remember to re-assign those variables.'''
-        from common.updating import update_queue
-        update_queue.clear()
+        WARNING: if you retrieved them before calling this method, remember to re-assign those variables.
 
+        Never crashes the game: a save that cannot be loaded raises SavefileError (OutdatedSavefile when it is of a
+        galaxy that is not generated any more), with a text for the pilot, and the game is as it was before the call.
+        The cause of any other failure is in the log.'''
         logger.info(f"Loading savefile: {filepath}")
-        with open(filepath, encoding='utf-8') as f:
-            load_object = json.load(f)
+        previous = (gem.current_environment, pem.current_player, knowledge.current_knowledge, list(update_queue))
+        try:
+            with open(filepath, encoding='utf-8') as f:
+                load_object = json.load(f)
+            saved_version = load_object.get('history_version')
+            if saved_version != HISTORY_VERSION:
+                raise OutdatedSavefile(
+                    "This savegame was made for a galaxy the game does not generate any more. Since it was saved, "
+                    "the history of the political entities and their settlements has changed, so its systems, "
+                    "settlements and Portals are not the same.\n\nIt cannot be loaded. Start a new game, or load "
+                    f"another save. (History version of the save: {saved_version or 'none'}, of the game: "
+                    f"{HISTORY_VERSION}.)")
+            update_queue.clear()
+            Savefile._load(load_object)
+        except Exception as error:
+            gem.current_environment, pem.current_player, knowledge.current_knowledge = previous[:3]
+            update_queue.clear()
+            for updatable in previous[3]:
+                update_queue.add(updatable)
+            if isinstance(error, SavefileError):
+                logger.warning(f"Savefile '{filepath}' not loaded: {error.text}")
+                raise
+            logger.exception(f"Loading savefile '{filepath}' failed")
+            raise SavefileError(
+                f"This savegame could not be loaded ({type(error).__name__}: {error}).\n\nIt may be damaged, or made "
+                "by another version of the game. The details are in the log.") from error
 
+    @staticmethod
+    def _load(load_object: dict) -> None:
+        '''Puts the state of a save read from its file in place (load_from_file).'''
         # Before the environment: the systems it generates add to the knowledge.
         knowledge.current_knowledge = knowledge.Knowledge.deserialize(load_object['knowledge'])
         game_date_time = datetime.strptime(load_object['environment']['date_time'], '%Y-%m-%d %H:%M:%S.%f')

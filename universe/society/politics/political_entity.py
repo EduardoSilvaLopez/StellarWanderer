@@ -445,7 +445,7 @@ THE_SHINING_THRONE: PoliticalEntity = PoliticalEntity(
             'New Earth',
         ]
         , oldest_settlements=[
-            ('Glorious Seat', Ethnicity.BLACK),
+            ('Glorious Seat', Ethnicity.WHITE),
         ]
         , portal_base_names= [
             ("TBD", "TBD"),

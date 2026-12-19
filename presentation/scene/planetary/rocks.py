@@ -9,7 +9,8 @@ from OpenGL import GL, GLU
 
 from common.frame_watch import frame_watch
 from presentation.constants import (
-    CITY_AMBIENT, CITY_SHADOWS, CONSOLE_TOP, VIEW_VERTICAL_FOV_RADIANS, NEAR_CLIP, MAX_DEPTH, SHADOWS_BELOW_TIME_SCALE,
+    CITY_AMBIENT, CITY_SHADOWS, CITY_SHADOWS_MAX_SIZE, CONSOLE_TOP, VIEW_VERTICAL_FOV_RADIANS, NEAR_CLIP, MAX_DEPTH,
+    SHADOWS_BELOW_TIME_SCALE,
 )
 from .ore_fields import OreFields
 from presentation.scene.artificial.ore_mines import OreMines
@@ -116,9 +117,13 @@ class Rocks:
                 frame_watch.mark('excavations')
         ExcavationGl.draw_unlit(excavations, ship.position.x, ship.position.z)
         if world is not None:
-            with ShadowedSurface.receiving(shadow if CITY_SHADOWS else None, light, rotation, textured=True,
-                                           ambient=CITY_AMBIENT):
-                CityBasementGl.draw(basements, world, ship.position.x, ship.position.z, light)
+            for shadowed in (True, False):
+                group = [b for b in basements if (CITY_SHADOWS and b.size <= CITY_SHADOWS_MAX_SIZE) == shadowed]
+                if not group:
+                    continue
+                with ShadowedSurface.receiving(shadow if shadowed else None, light, rotation, textured=True,
+                                               ambient=CITY_AMBIENT):
+                    CityBasementGl.draw(group, world, ship.position.x, ship.position.z, light)
         frame_watch.mark('ore fields, mines, outposts')
 
         RockBatches.draw(km2s, ship.position.x, ship.position.z, light, ship.position.y, shadow, rotation)
@@ -160,7 +165,7 @@ class Rocks:
         near_basements = []
         if CITY_SHADOWS and world is not None:
             basements = [o.city_basement for o in getattr(world, 'outposts', {}).values()
-                         if o.city_basement is not None]
+                         if o.city_basement is not None and o.city_basement.size <= CITY_SHADOWS_MAX_SIZE]
             if basements:
                 middles = np.array([(b.pit.x - x, b.pit.floor - y, b.pit.z - z) for b in basements])
                 reach = np.array([b.pit.half_length + 100.0 for b in basements])

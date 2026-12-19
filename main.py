@@ -51,7 +51,7 @@ from presentation import audio
 from common.paths import resource_path
 from common.units import format_compact_distance
 import universe.society.people.player as player_module
-from savefile import Savefile
+from savefile import Savefile, SavefileError
 from presentation.dialogs import (
     Dialog, DialogResult, KnownSystemsDialog, Message, MessageDialog, KnownPeopleDialog, ShipSpecificationsDialog,
     StartingDialog, PilotIdentityDialog, ContactsDialog, confirm,
@@ -175,6 +175,64 @@ def run_modal_dialog(
     return result, screen
 
 
+def run_dialog_alone(
+        dialog: Dialog, screen: pygame.Surface, gui: OpenGLGui, fonts: FontCache, clock: pygame.time.Clock
+        ) -> Tuple[DialogResult, pygame.Surface]:
+    """Show `dialog` on a black window, for when there is no game to show behind it (before the first one, or after
+    a load that failed and left none). Returns the result and the (possibly resized) window."""
+    result = None
+    while result is None:
+        for event in pygame.event.get():
+            if event.type == pygame.VIDEORESIZE:
+                screen = resize_window(event.w, event.h)
+                continue
+            result = dialog.handle_event(dialog.localize_event(event, pygame.display.get_window_size()))
+            if result is not None:
+                break
+        size = pygame.display.get_window_size()
+        layer = pygame.Surface(size, pygame.SRCALPHA)
+        layer.fill((0, 0, 0, 255))
+        layer.blit(dialog.compose_overlay(size), (0, 0))
+        gui.draw_full_screen(layer)
+        pygame.display.flip()
+        clock.tick(FPS)
+    return result, screen
+
+
+def start_game_safely(
+        choice: DialogResult, screen: pygame.Surface, gui: OpenGLGui, fonts: FontCache, clock: pygame.time.Clock,
+        game_running: bool
+        ) -> Tuple[bool, pygame.Surface]:
+    """start_game(*choice). A save that cannot be loaded (SavefileError) leaves the game as it was: the pilot is told
+    why, and asked again what to do (the starting dialog). Returns (keep running, window)."""
+    while True:
+        try:
+            start_game(*choice)
+            return True, screen
+        except SavefileError as error:
+            if gem.current_environment is not None:
+                frame_watch.collect_and_freeze()  # the game that stays
+            # Over the game that is still there, or alone when there is none.
+            show = run_modal_dialog if gem.current_environment is not None else run_dialog_alone
+            result, screen = show(MessageDialog(Message(title='SAVEGAME NOT LOADED', text=error.text)),
+                                  screen, gui, fonts, clock)
+            if result[0] == 'exit':
+                return False, screen
+        while True:
+            result, screen = show(StartingDialog(game_running=game_running), screen, gui, fonts, clock)
+            if result[0] == 'exit':
+                return False, screen
+            if result[0] != 'save':
+                break
+            keep_running, screen = save_from_menu(result[1], screen, gui, fonts, clock)
+            if not keep_running:
+                return False, screen
+        if result[0] not in ('new', 'load'):
+            return True, screen  # back to the game
+        choice = result
+        show_loading(gui, fonts)
+
+
 def draw_settlement_view(settlement_screen: SettlementScreenDialog, fonts: FontCache,
                          size: Tuple[int, int]) -> pygame.Surface:
     """What the window shows while the pilot is inside a settlement: its screen, with the clock over its name, on the
@@ -267,9 +325,8 @@ def manage_missions(
 
 def start_game(action: str, value: str | int) -> None:
     """Replace the current game with a new one ('new', seed) or a saved one ('load', path)."""
-    update_queue.clear()
     audio.stop_loops()
-    gc.unfreeze()  # the game being left is garbage now
+    gc.unfreeze()  # the game being left is garbage now (if the load fails it is not: start_game_safely freezes it again)
     if action == 'load':
         if not isinstance(value, str):
             raise Exception("A saved game is loaded from its file path.")
@@ -280,6 +337,7 @@ def start_game(action: str, value: str | int) -> None:
     else:
         if not isinstance(value, int):
             raise Exception("A new game starts from its galactic seed.")
+        update_queue.clear()  # a load does it itself, after it has checked that the save can be loaded
         log_to_seed(value)
         logger.info(f"New game with seed: {value}")
         knowledge.current_knowledge = knowledge.Knowledge()  # before the environment: its systems add to it
@@ -380,7 +438,7 @@ def open_start_menu(
         return keep_running, screen
     if result[0] in ('new', 'load'):
         show_loading(gui, fonts)
-        start_game(*result)
+        return start_game_safely(result, screen, gui, fonts, clock, game_running)
     return True, screen
 
 
@@ -432,7 +490,10 @@ def main() -> None:
     fonts = FontCache()
     gui = OpenGLGui()
     show_loading(gui, fonts)
-    start_game(*choice)
+    keep_running, screen = start_game_safely(choice, screen, gui, fonts, clock, False)
+    if not keep_running:
+        pygame.quit()
+        return
     gui.preload_textures()
 
     running = True
